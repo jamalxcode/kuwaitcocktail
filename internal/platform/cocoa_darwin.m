@@ -57,6 +57,7 @@ static NSEvent *lastDown;
 @property BOOL loaded;
 @end
 static NSMutableDictionary<NSNumber *, Win *> *wins;
+static void nameWindows(void);
 static Win *winOf(NSWindow *w) { return [w.delegate isKindOfClass:Win.class] ? (Win *)w.delegate : nil; }
 static Win *keyWin(void) { // the window in use
   Win *w = winOf(NSApp.keyWindow) ?: winOf(NSApp.mainWindow);
@@ -670,6 +671,7 @@ static void endLoad(WKDownload *d, NSString *state, NSString *error) {
   self.ui.UIDelegate = nil;
   emit("winclose", self.ident, @"");
   [wins removeObjectForKey:@(self.ident)];
+  nameWindows();
 }
 @end
 
@@ -808,8 +810,18 @@ void kcTabsMenuText(int token) {
     NSMutableArray *a = [NSMutableArray new];
     for (NSMenuItem *i in tabsMenu.itemArray)
       if ([i.representedObject hasPrefix:@"pick"]) [a addObject:[NSString stringWithFormat:@"%@%@", i.state ? @"*" : @"", i.title]];
+      else if (i.action == @selector(makeKeyAndOrderFront:)) [a addObject:[@"window: " stringByAppendingString:i.title]];
     reply(token, J(a), nil);
   });
+}
+
+// The system lists windows below the tabs. One window says nothing new there and looks
+// like a second tab, so windows are listed only when there are several.
+static void nameWindows(void) {
+  for (Win *w in wins.allValues) {
+    w.win.title = wins.count > 1 ? [NSString stringWithFormat:@"Kuwait Cocktail, window %d", w.ident] : @"Kuwait Cocktail";
+    w.win.excludedFromWindowsMenu = wins.count < 2;
+  }
 }
 
 static void openWindow(int ident) {
@@ -860,6 +872,7 @@ static void openWindow(int ident) {
   win.contentView = root;
   win.delegate = w;
   wins[@(ident)] = w;
+  nameWindows();
   [w.ui loadHTMLString:uiHTML baseURL:nil];
   [win makeKeyAndOrderFront:nil];
 }

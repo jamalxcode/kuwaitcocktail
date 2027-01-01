@@ -79,7 +79,7 @@ func toolSpecs(auto bool) []map[string]any {
 		spec("run_command", "Run a command in the current terminal tab and return its output. The user approves anything that is not plainly read-only.", param{"command", "string", "Shell command", true}, param{"why", "string", "What it does, in one plain line for the user", true}, param{"seconds", "integer", "Wait at most this long, default 30, max 300", false}),
 		spec("read_terminal", "Read what the current terminal tab shows."),
 		spec("terminal_keys", "Answer or control a program running in the terminal.", param{"text", "string", "Text to type", false}, param{"key", "string", "enter, ctrl_c, ctrl_d, escape, tab, space, backspace, up, down, left, right, page_up or page_down", false}),
-		spec("make_media", "Make a picture, a spoken recording or a short video with another AI model, and show it in this chat. The user sees the price and must agree.", param{"kind", "string", "image, speech or video", true}, param{"text", "string", "Full description of the picture or video, or the exact words to speak", true}, param{"shape", "string", "Such as 1:1, 16:9 or 9:16", false}, param{"seconds", "string", "Length of a video", false}, param{"style", "string", "How to say it, for speech", false}, param{"model", "string", "Model ID, only if the user named one", false}),
+		spec("make_media", "Make a picture, a spoken recording, a song or a short video with another AI model, and show it in this chat. The user sees the price and must agree.", param{"kind", "string", "image, speech, music or video", true}, param{"text", "string", "Full description of the picture, video or song (style, mood, and original words to sing), or the exact words to speak", true}, param{"shape", "string", "Such as 1:1, 16:9 or 9:16", false}, param{"seconds", "string", "Length of a video", false}, param{"style", "string", "How to say it, for speech", false}, param{"model", "string", "Model ID, only if the user named one", false}),
 		spec("ask_user", "Ask the user something you need to continue, or to do something only they can (sign in, CAPTCHA, payment details). Waits for the reply.", param{"question", "string", "Question", true}, param{"options", "strings", "Short answers to offer", false}),
 	}
 	if auto {
@@ -216,7 +216,7 @@ func label(name string, a map[string]any) string {
 	case "browser_control":
 		return "Browser: " + strings.ReplaceAll(short("action"), "_", " ")
 	case "make_media":
-		return map[string]string{"image": "Make a picture", "speech": "Make a recording", "video": "Make a video"}[str(a, "kind")]
+		return map[string]string{"image": "Make a picture", "speech": "Make a recording", "music": "Make a song", "video": "Make a video"}[str(a, "kind")]
 	case "ask_user":
 		return "Ask you"
 	}

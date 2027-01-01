@@ -3,6 +3,7 @@ module github.com/jamalxcode/kuwaitcocktail
 go 1.26.0
 
 require (
+	github.com/braheezy/shine-mp3 v0.2.0
 	github.com/cenkalti/log v1.0.0
 	github.com/cenkalti/rain/v2 v2.5.10
 	golang.org/x/net v0.65.0

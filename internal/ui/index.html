@@ -233,6 +233,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 #form .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 9px; align-items: start; } #form label.tg { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
 #form .files { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } #form .files span { display: flex; align-items: center; gap: 5px; background: var(--hover); border-radius: 7px; padding: 3px 4px 3px 7px; font-weight: 400; max-width: 100%; overflow-wrap: anywhere; } #form .files img { width: 30px; height: 30px; object-fit: cover; border-radius: 5px; } #form .files svg { width: 13px; height: 13px; }
 #form details > div { display: flex; flex-direction: column; gap: 9px; margin-top: 9px; } #form summary { font-size: 12.5px; color: var(--dim); } #form .foot { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: 8px; background: var(--raise); padding: 8px 0 11px; margin-top: -4px; } #form a { color: var(--accent); }
+#form .page { display: flex; flex-direction: column; gap: 5px; background: var(--hover); border-radius: 9px; padding: 8px 10px; } #form .page b { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #form .page .acts { display: flex; flex-wrap: wrap; gap: 6px; } #form .page small:empty { display: none; }
 #form.fold { padding-bottom: 10px; } #form.fold > :not(header) { display: none; } #form:not(.fold) .show { display: none; }
 #form.over { box-shadow: inset 0 0 0 2px var(--accent); }
 #form .warn { background: light-dark(#d9480f14, #ff914220); border-radius: 9px; padding: 8px 10px; font-size: 12.5px; } #form .warn label { flex-direction: row; gap: 7px; align-items: center; margin-top: 6px; } #form .bad { color: var(--bad); font-size: 12.5px; }
@@ -598,6 +599,16 @@ for (const e of [$('#strip'), $('#bar')]) {
 $('#newtab').onclick = () => { closePanels(); post('new'); focusUrl(); };
 $('#back').onclick = () => post('nav', { text: 'back' }); $('#fwd').onclick = () => post('nav', { text: 'forward' });
 $('#homeb').onclick = () => { closePanels(); post('home'); };
+let homepage = ''; const web = () => /^https?:/.test(cur().url), setHome = u => post('setHome', { text: u });
+$('#homeb').oncontextmenu = e => {
+  e.preventDefault(); const at = $('#homeb').getBoundingClientRect();
+  pop(at, [web() && cur().url !== homepage && item('house', 'Make this page my home page', () => { setHome(cur().url); toast('The home button now opens this page'); }), item('new', 'Type an address', () => pop(at, [asks('Address of your home page', homepage, setHome)], 300)),
+    homepage && item('undo', 'Use Kuwait Cocktail’s own page', () => setHome('')), item('spark', 'Settings', () => show('settings'))]);
+};
+function homeRow() {
+  const i = el('input', { value: homepage, placeholder: 'Kuwait Cocktail’s own page', ariaLabel: 'Home page address', dir: 'ltr', autocomplete: 'off', spellcheck: false, onchange: () => setHome(i.value) });
+  return row('Home page', 'What the house button and ⇧⌘H open. Leave it empty for Kuwait Cocktail’s own page, which new tabs always show. Encrypted on this Mac.', el('div.stack.hp', {}, i, web() && el('button.btn', { onclick: () => setHome(cur().url) }, 'Use the open page'), homepage && el('button.btn', { onclick: () => setHome('') }, 'Reset')));
+}
 $('#reload').onclick = () => post('nav', { text: cur().loading ? 'stop' : 'reload' });
 // A page that did not load, or one that was stopped and why.
 const STOPPED = { threats: 'Dangerous site', own: 'On your block list', shops: 'Fake shop', gambling: 'Gambling site', adult: 'Adult site', typo: 'Did you mean another address?', lookalike: 'This may be a fake', brand: 'This may be a fake', bank: 'Open your bank another way', new: 'Brand-new site', short: 'Where this link goes', scam: 'Fake virus warning' };
@@ -826,6 +837,7 @@ function drawSettings() {
     row('Import bookmarks', imported || 'From another browser on this Mac, with its folders. Only its bookmarks are read, once, and nothing leaves this Mac. Ones you already have are skipped.', found ? el('div.stack', {}, ...found.map(b => el('button.btn', { onclick: () => { imported = 'Reading the bookmarks of ' + b.name; post('import', { text: b.id }); drawSettings(); } }, 'From ' + b.name)), el('button.btn', { onclick: () => imFile.click() }, 'From a file'), imFile) : el('button.btn.pri', { onclick: () => post('importList') }, 'Import')),
     row('Export bookmarks', 'A standard file that Safari, Chrome, Firefox, Opera and others can import. It is not encrypted.', el('button.btn', { disabled: !book.items.length, onclick: () => post('export') }, 'Export')),
     row('Delete all bookmarks', `${book.items.length} saved, encrypted on this Mac.`, el('button.btn.danger', { onclick: wipe }, 'Delete')),
+    homeRow(),
     row('Search engine', '', choose('search', [['duckduckgo', 'DuckDuckGo'], ['brave', 'Brave Search'], ['startpage', 'Startpage'], ['kagi', 'Kagi'], ['google', 'Google'], ['bing', 'Bing']])),
     row('Erase everything', 'Closes all tabs and forgets cookies, every chat, the ledger, sites visited once and every kept sign-in. Bookmarks and settings stay.', el('button.btn.danger', { onclick: erase }, 'Erase now')),
     el('h2', {}, 'Move to another Mac'), el('p', {}, 'A backup holds your bookmarks, settings and saved computers, encrypted with a password you choose. It never holds your API key, sign-ins, tabs or chats. Without the password nobody can open it, not even you.'),
@@ -983,6 +995,7 @@ const KINDS = [
   ['image', 'Images', 'Make or edit pictures', 'Make picture'],
   ['video', 'Video', 'Make or edit video. This is the slowest and most expensive kind', 'Make video'],
   ['speech', 'Speech', 'Read text aloud', 'Read aloud'],
+  ['music', 'Music', 'Make a song or a tune from your words', 'Make song'],
   ['transcription', 'Transcription', 'Turn a recording into text', 'Write it down'],
   ['decisions', 'Decision', 'Answer one question with odds, without writing', 'Decide'],
   ['embeddings', 'Embeddings', 'Measure how close texts are in meaning', 'Compare'],
@@ -1100,13 +1113,38 @@ function drawAIs() {
   b.scrollLeft = x;
 }
 
+// The page on screen can fill the form: as it is, or summed up by a chat model first.
+const PAGE = { image: ['Make a picture of it', 'Whole page', 'Summary'], speech: ['Read it to me', 'Whole page', 'Summary'], music: ['Make a song of it', 'Whole page', 'Summary, with lyrics'] };
+let pageAsk = null; // the one request in progress
+function pageBox(m, put) {
+  const w = PAGE[m.kind]; if (!w) return null;
+  const note = el('small', { role: 'status' }), acts = el('div.acts'), name = el('b', { dir: 'auto' }), box = el('div.page', { role: 'group', ariaLabel: w[0] }, el('small', {}, 'The page you are on: ' + w[0].toLowerCase()), name, acts, note);
+  const draw = () => { const c = cur(), ok = /^https?:/.test(c.url); name.textContent = ok ? c.title || c.url : 'Open a web page to use it here'; for (const b of acts.children) if (b.tagName === 'BUTTON') b.disabled = !ok; };
+  const start = () => { acts.replaceChildren(el('button.btn', { type: 'button', title: 'Puts the text of the page in the form. Nothing is sent yet', onclick: () => go(false) }, w[1]), el('button.btn', { type: 'button', title: 'A chat model sums up the page first', onclick: () => go(true) }, w[2])); draw(); };
+  const go = (short, allow = false, over = false, site = '') => {
+    const id = ++makeId; note.textContent = short ? 'Summing up the page…' : 'Reading the page…';
+    acts.replaceChildren(el('button.btn', { type: 'button', onclick: () => post('makeStop', { id }) }, 'Stop'));
+    pageAsk = { id, done(d) {
+      pageAsk = null; start(); note.textContent = d.error || '';
+      const yesNo = (yes, f) => acts.replaceChildren(el('button.btn.pri', { type: 'button', onclick: f }, yes), el('button.btn', { type: 'button', onclick: () => { note.textContent = ''; start(); } }, 'No'));
+      if (d.ask) { note.textContent = d.ask + ' ' + d.detail; yesNo('Share', () => go(short, true, over, d.site)); acts.firstChild.focus(); return; }
+      if (d.over) { yesNo('Go over my limit this once', () => go(short, allow, true, site)); return; }
+      if (d.error || !d.text) return;
+      put(d.text);
+      note.textContent = [short ? `Summary of ${d.site}${d.cost ? ', ' + usd(d.cost) : ''}.` : `Text of ${d.site}.`, 'Change it below if you like. It is sent when you press the button.', d.cut ? 'The page is long, so the end was left out.' : '', d.hid ? 'Personal details were left out.' : ''].filter(Boolean).join(' ');
+    } };
+    post('pageText', { id, text: m.id, value: { kind: m.kind, short, allow, over, site } });
+  };
+  start(); box.draw = draw; return box;
+}
+
 // ---- specialized models
 // The form comes from what OpenRouter says the model accepts. Results stay in the
 // chat, in memory, until it is cleared or the user saves them.
-let spec = null, makeId = (1 + Math.floor(Math.random() * 1e6)) * 1000, estId = 0, handoff = null; // IDs never meet those of other windows
+let afterMade = '', spec = null, makeId = (1 + Math.floor(Math.random() * 1e6)) * 1000, estId = 0, handoff = null; // IDs never meet those of other windows
 const made = new Map(), blobs = new Set();
 const fold = v => { $('#form').classList.toggle('fold', v); log.scrollTop = log.scrollHeight; }; // leaves room for the result
-function closeForm() { spec = null; $('#form').hidden = true; $('#form').replaceChildren(); $('#comp').hidden = false; if (S) drawModel(); }
+function closeForm() { if (pageAsk) post('makeStop', { id: pageAsk.id }); pageAsk = null; spec = null; $('#form').hidden = true; $('#form').replaceChildren(); $('#comp').hidden = false; if (S) drawModel(); }
 let typed = () => ({});
 function openForm(m, keep = spec?.kind === m.kind ? typed() : {}) {
   spec = m; const [kind, , , verb] = kindOf(m.kind), F = $('#form'), get = {}, boxes = {}; let pics = null;
@@ -1140,17 +1178,19 @@ function openForm(m, keep = spec?.kind === m.kind ? typed() : {}) {
   let costT; function cost() { clearTimeout(costT); costT = setTimeout(() => { if (spec === m) post('estimate', { id: ++estId, text: m.id, value: { kind: m.kind, values: Object.fromEntries(Object.entries(values()).map(([n, v]) => [n, Array.isArray(v) ? v.map(x => ({ name: x.name })) : v])) } }); }, 350); }
   const sift = () => { const k = get.type?.(); for (const b of Object.values(boxes)) if (b.when) b.hidden = b.when !== k; };
   const group = l => { const out = []; for (const f of l) { const b = field(f); if (!b.small) out.push(b); else { const last = out.at(-1); if (last?.className === 'two') last.append(b); else out.push(el('div.two', {}, b)); } } return out; };
+  const page = pageBox(m, t => { const i = boxes[m.kind === 'speech' ? 'input' : 'prompt']?.querySelector('textarea'); if (i) { i.value = t; i.scrollTop = 0; cost(); } });
+  const then = ['speech', 'music'].includes(kind) ? el('select', { onchange: e => { e.stopPropagation(); afterMade = then.value; } }, ...[['', 'Show it here'], ['play', 'Play it'], ['save', 'Save it to a file']].map(([v, t]) => el('option', { value: v }, t))) : null; if (then) then.value = afterMade;
   const more = m.fields.filter(f => f.more), risky = S.zdr && !m.zdr, ok = el('input', { type: 'checkbox', onchange: () => bad.hidden = true }), bad = el('div.bad', { role: 'alert', hidden: true }), est = el('b', { id: 'est', role: 'status' }, 'Cost: working it out');
   F.replaceChildren(...[
     el('header', {}, el('div', {}, el('small', {}, kindOf(kind)[1]), el('b', { title: m.name }, m.name)), el('button.btn.show', { type: 'button', onclick: () => fold(false) }, 'Show form'), el('button.btn', { type: 'button', onclick: () => openPicker('', kind) }, 'Change'), el('button.ib', { type: 'button', title: 'Back to chat', ariaLabel: 'Back to chat', onclick: () => { closeForm(); ta.focus(); } }, icon('x'))),
-    ...group(m.fields.filter(f => !f.more)),
+    page, ...group(m.fields.filter(f => !f.more)), then && el('label', {}, 'When it is ready', then, el('small', {}, kind === 'speech' ? 'You get an MP3 file. It stays in the chat until you clear it' : 'It stays in the chat until you clear it')),
     more.length ? el('details', {}, el('summary', {}, 'More options'), el('div', {}, ...group(more))) : null,
     risky ? el('div.warn', {}, 'This model’s providers may keep what you send. Your zero data retention setting normally blocks it.', el('label', {}, ok, 'Allow it for this request')) : null,
     el('div.foot', {}, el('div.with', { id: 'recbar', hidden: true }), bad, est, el('button.btn.pri', {}, verb),
     el('small', {}, `Sends what you fill in here to OpenRouter. ${m.price ? `Its price: ${m.price}. ` : ''}`, el('a', { href: '#', onclick: e => { e.preventDefault(); post('open', { text: 'https://openrouter.ai/' + m.id }); } }, 'See price')))].filter(Boolean));
   fold(false); sift();
   const values = () => Object.fromEntries(Object.entries(get).filter(([n]) => !boxes[n].hidden).map(([n, g]) => [n, g()]));
-  typed = () => Object.fromEntries(Object.entries(get).map(([n, g]) => [n, g()])); F.addPicture = x => pics?.add(x);
+  typed = () => Object.fromEntries(Object.entries(get).map(([n, g]) => [n, g()])); F.addPicture = x => pics?.add(x); F.page = page;
   F.oninput = F.onchange = cost; cost();
   if (handoff?.kind === kind) {
     const h = handoff; handoff = null; let done = !h.text && !h.file;
@@ -1166,14 +1206,14 @@ function openForm(m, keep = spec?.kind === m.kind ? typed() : {}) {
     for (const f of m.fields) if (f.need && !boxes[f.name].hidden && (f.type === 'files' ? v[f.name].length < Math.max(1, f.min || 0) : !String(v[f.name]).trim())) return say(f.type === 'files' ? `${f.label}: choose a file` : `${f.label}: fill this in`, f.name);
     if (risky && !ok.checked) { say('Allow it for this request first, or choose a model that is not dimmed in the list.'); ok.closest('.warn').scrollIntoView({ block: 'center' }); return; }
     if (!key.set) return say('Add your OpenRouter key in Settings first.');
-    bad.hidden = true; make(m, v, ok.checked); ok.checked = false; fold(true);
+    bad.hidden = true; make(m, v, ok.checked, false, then?.value); ok.checked = false; fold(true);
   };
   F.hidden = false; $('#comp').hidden = true; drawModel(); if (!sideOpen) toggleSide(true); setTimeout(() => F.querySelector('textarea, input:not([type=file]), select')?.focus(), 80);
 }
-function make(m, values, allow, over) {
+function make(m, values, allow, over, then) {
   const id = ++makeId, said = ['prompt', 'input', 'instructions', 'query'].map(n => values[n]).find(Boolean) || Object.values(values).find(v => Array.isArray(v) && v.length)?.map(x => x.name).join(', ') || kindOf(m.kind)[1];
   add(el('div.me', { dir: 'auto' }, said.length > 400 ? said.slice(0, 400) + '…' : said)); log.scrollTop = log.scrollHeight;
-  const note = el('span', {}, 'Working…'), t0 = Date.now(), x = { m, step: '', again: () => make(m, values, allow, true) };
+  const note = el('span', {}, 'Working…'), t0 = Date.now(), x = { m, step: '', then, again: () => make(m, values, allow, true, then) };
   x.e = add(el('div.made', {}, el('small', {}, m.name), el('div.st.run', {}, el('i'), note), el('div.acts', {}, el('button.btn', { onclick: () => post('makeStop', { id }) }, 'Stop')), m.kind === 'video' ? el('small', {}, 'Takes a few minutes. You can go on using the chat. Stopping does not cancel the charge once OpenRouter has started.') : null));
   x.t = setInterval(() => note.textContent = `Working… ${Math.round((Date.now() - t0) / 1000)} s${x.step ? ', ' + x.step : ''}`, 1000);
   usedAI({ id: m.id, name: nameOf(m), kind: m.kind }); made.set(id, x); log.scrollTop = log.scrollHeight; post('make', { id, text: m.id, value: { kind: m.kind, values, allow, over } });
@@ -1191,11 +1231,12 @@ function showMade(d) {
         const src = `data:${f.mime};base64,${f.data}`; kids.push(el('img', { src, alt: 'Result' + n }));
         if (f.mime !== 'image/svg+xml' && x.m.fields.some(y => y.name === 'pictures')) acts.append(el('button.btn', { onclick: () => { if (spec?.id !== x.m.id) openForm(x.m); fold(false); $('#form').addPicture({ name: f.name, data: src }); $('#form textarea')?.focus(); } }, 'Edit' + n));
       } else if (t === 'audio' || t === 'video') {
-        const u = URL.createObjectURL(new Blob([b64(f.data)], { type: f.mime })); blobs.add(u); kids.push(el(t, { src: u, controls: true, preload: 'auto' }));
+        const u = URL.createObjectURL(new Blob([b64(f.data)], { type: f.mime })); blobs.add(u); const pl = el(t, { src: u, controls: true, preload: 'auto' }); kids.push(pl); if (x.then === 'play' && i === 0) setTimeout(() => pl.play().catch(() => toast('Press play to listen')));
       }
       acts.prepend(el('button.btn', { onclick: () => post('makeSave', { id: d.id, value: i }) }, (t === 'application' ? 'Save numbers' : 'Save') + n));
     });
-    if (o.text && x.m.kind === 'transcription') acts.append(el('button.btn', { onclick: () => copyText(o.text) }, 'Copy'));
+    if (x.then === 'save' && o.files?.length) post('makeSave', { id: d.id, value: 0 });
+    if (o.text && ['transcription', 'music'].includes(x.m.kind)) acts.append(el('button.btn', { onclick: () => copyText(o.text) }, 'Copy'));
     const f0 = (o.files || [])[0], mime = f0?.mime.split('/')[0];
     if (mime && mime !== 'application' && f0.mime !== 'image/svg+xml') acts.append(sendTo({ name: 'Result of ' + x.m.name, file: { name: f0.name, data: `data:${f0.mime};base64,${f0.data}` } }));
     else if (o.text) acts.append(sendTo({ name: 'Result of ' + x.m.name, text: o.text }));
@@ -1205,7 +1246,7 @@ function showMade(d) {
 }
 // A result of one AI becomes the input of another.
 function sendTo(r) {
-  const k = r.file?.data.slice(5).split('/')[0], to = k === 'image' ? ['', 'image', 'video'] : k === 'audio' ? ['transcription', 'video'] : k === 'video' ? ['video'] : ['', 'image', 'video', 'speech', 'decisions', 'rerank', 'embeddings'];
+  const k = r.file?.data.slice(5).split('/')[0], to = k === 'image' ? ['', 'image', 'video', 'music'] : k === 'audio' ? ['transcription', 'video'] : k === 'video' ? ['video'] : ['', 'image', 'video', 'speech', 'music', 'decisions', 'rerank', 'embeddings'];
   const s = el('select', { ariaLabel: 'Send to another AI' }, el('option', { value: '-' }, 'Send to…'), ...to.map(x => el('option', { value: x }, x ? kindOf(x)[1] : 'Chat')));
   s.onchange = () => { const v = s.value; s.value = '-'; give(v, r); }; return s;
 }
@@ -1214,7 +1255,7 @@ function give(kind, r) {
   handoff = { kind, text: r.text, file: r.file }; const a = (S.ais || []).find(x => x.kind === kind); if (a) switchAI(a); else openPicker('', kind);
 }
 function copyText(t) { const a = el('textarea', { value: t }); document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); toast('Copied'); }
-function dropMade() { for (const x of made.values()) clearInterval(x.t); made.clear(); for (const u of blobs) URL.revokeObjectURL(u); blobs.clear(); }
+function dropMade() { pageAsk?.done({}); for (const x of made.values()) clearInterval(x.t); made.clear(); for (const u of blobs) URL.revokeObjectURL(u); blobs.clear(); }
 
 // ---- chat
 // Personal details the AI did not see come back here, on this Mac only.
@@ -1352,7 +1393,7 @@ let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.hidd
 
 // ---- messages from Go
 window.kc = {
-  tabs(d) { const sw = d.active !== active; tabs = d.tabs; panes = d.panes || []; active = d.active; mark = d.mark; if (sw) { closeMenu(); closeSug(); $('#site').hidden = $('#find').hidden = $('#caution').hidden = true; } draw(); if (sw && cur().term && !busy && !panel) setTimeout(() => T.get(active)?.x.focus(), 60); },
+  tabs(d) { const sw = d.active !== active; setTimeout(() => $('#form').page?.draw()); tabs = d.tabs; panes = d.panes || []; active = d.active; mark = d.mark; if (sw) { closeMenu(); closeSug(); $('#site').hidden = $('#find').hidden = $('#caution').hidden = true; } draw(); if (sw && cur().term && !busy && !panel) setTimeout(() => T.get(active)?.x.focus(), 60); },
   quote: drawQuote,
   browsers(l) { found = l; if (panel === 'settings') drawSettings(); },
   imported(t) { imported = t; if (panel === 'settings') drawSettings(); else toast(t); },
@@ -1360,6 +1401,7 @@ window.kc = {
   cleared() { clearChat(); },
   replay(l) { clearChat(); for (const e of l) kc.agent(e); log.scrollTop = log.scrollHeight; },
   chats(l) { past = l || []; if (!$('#past').hidden) drawPast(); },
+  pageText(d) { if (pageAsk?.id === d.id) pageAsk.done(d); },
   estimate(d) { const e = $('#est'); if (e && d.id === estId) e.textContent = 'Cost: ' + d.text.replace(/^About/, 'about'); },
   local(d) { localMsg = d.error || `Found ${d.found} ${d.found === 1 ? 'AI' : 'AIs'}. Choose one in the model list, under This Mac.`; models = null; if (panel === 'settings') drawSettings(); else toast(localMsg); },
   settings(d) { const first = !S; const had = S?.localAI; S = d.s; slots = d.slots; version = d.version; if (first) { width = S.sidebarWidth; if (!S.toured && !panel) setTimeout(() => panel || show('tour')); } if (had !== undefined && had !== S.localAI) models = null; if (!$('#past').hidden) drawPast(); $('#appr').value = S.approval; drawModel(); if (panel === 'settings') drawSettings(); draw(); },
@@ -1376,6 +1418,7 @@ window.kc = {
   termRead(d) { const t = T.get(d.tab), say = s => post('termText', { id: d.id, text: s }); if (!t) say(''); else t.x.write('', () => say(termText(t, d.what))); },
   computers(d) { computers = d.list || []; if (panel === 'remote') drawRemote(); },
   nearby(d) { near = d; if (panel === 'remote') drawRemote(); },
+  homepage(u) { homepage = u; $('#homeb').title = 'Home page' + (u ? ': ' + u : '') + ' (⇧⌘H). Right-click to change it'; if (panel === 'settings') drawSettings(); },
   results(d) { results = d.results || {}; tips = d.tips || []; if (panel === 'settings') drawSettings(); },
   tip(t) {
     const c = el('div.card.tip', {}, el('b', {}, `${shortName(t.model)} may suit you better for ${slots.find(s => s.id === t.slot)?.name || t.slot}`), el('p', {}, `It ${t.why}.`), el('div.acts', {}, el('button.btn.pri', { onclick: () => { useTip(t); c.remove(); } }, 'Use it'), el('button.btn', { onclick: () => c.remove() }, 'Not now')));

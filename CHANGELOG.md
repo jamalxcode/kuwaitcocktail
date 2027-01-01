@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.11.0 – 2027-01-01
+
+The page you are on
+- Make a picture of it, have it read aloud, or make a song of it: two buttons at the top of those forms use the whole page or a summary. You see the text before it is sent, and personal details are left out.
+- A recording or song can play by itself when it is ready, or be saved to a file.
+
+Music
+- A tab for AIs that make songs, which were among the chat models before. The price for each song is shown. The assistant can make songs too.
+
+Reading aloud
+- Recordings are MP3 files with every model. Where a model only gives plain sound, this Mac converts it.
+- Long texts are read in parts and joined into one file.
+
+Home page
+- Choose your own in Settings, or right-click the house button. The address is encrypted.
+
+Fixed
+- The Window menu showed a single tab twice: once as the tab and once as its window. Windows are now listed only when there are several.
+
 ## 0.10.0 – 2027-01-01
 
 Calmer pages

@@ -21,6 +21,7 @@ const specialLists = `{"data":[
  {"id":"a/cut","name":"A: Cut","input_modalities":[{"type":"image","supported_inputs":{"references":{"min":1,"max":1}}}],"output_modalities":[{"type":"image"}]},
  {"id":"a/film","name":"A: Film","input_modalities":[{"type":"text"},{"type":"image","supported_inputs":{"role":{"values":["first_frame","last_frame"]}}},{"type":"video"}],"required_input_modalities":["text"],"supported_frame_images":["first_frame","last_frame"],"supported_durations":[-1,5,10],"generate_audio":true,"seed":null,"pricing_skus":{"duration_seconds_480p":"0.07","cents_per_second_output":"28","video_tokens":"9"}},
  {"id":"a/say","name":"A: Say","input_modalities":[{"type":"text","max_characters":20}],"output_modalities":[{"type":"speech","languages":["ar","en"],"supported_parameters":{"voice":{"type":"enum","values":["noor","sam"]},"response_format":{"values":["pcm"]},"speed":{"min":0.5,"max":2}}}]},
+ {"id":"a/sing","name":"A: Sing","description":"Makes songs.","architecture":{"input_modalities":["text","image"],"output_modalities":["text","audio"]},"supported_parameters":["seed"],"pricing":{"request":"0.1"}},
  {"id":"a/hear","name":"A: Hear","input_modalities":[{"type":"audio"}],"output_modalities":[{"type":"transcription","supported_parameters":{"diarize":{"type":"boolean"},"response_format":{"values":["json","verbose_json"]},"keyterms":{"type":"array"}}}]},
  {"id":"a/judge","name":"A: Judge","architecture":{"input_modalities":["text","image"]}},
  {"id":"a/vec","name":"A: Vec","input_modalities":[{"type":"text"}]},
@@ -65,6 +66,9 @@ func special(t *testing.T, kind, id, form string, allow bool, s settings.Setting
 			w.Header().Set("Content-Type", "audio/pcm;rate=16000")
 			w.Header().Set("X-Generation-Id", "gen-1")
 			say("abcd")
+		case p == "/chat/completions":
+			w.Header().Set("Content-Type", "text/event-stream")
+			say(": wait\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"[Verse] La\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"audio\":{\"data\":\"SUQzBA==\"}}}]}\n\ndata: {\"choices\":[{\"delta\":{\"audio\":{\"data\":\"AAAAAA==\"}}}],\"usage\":{\"cost\":0.1}}\n\ndata: [DONE]\n\n")
 		case p == "/generation":
 			say(`{"data":{"total_cost":0.002}}`)
 		case p == "/audio/transcriptions":
@@ -119,8 +123,11 @@ func TestSpecials(t *testing.T) {
 		{"video", "video", "a/film", `{"prompt":"waves","duration":"5","generate_audio":false,"first":[{"name":"p","data":"` + pic + `"}]}`, true,
 			[]string{`"duration":5`, `"generate_audio":false`, `"frame_type":"first_frame"`, `!zdr`}, `"cost":0.5`},
 		{"video from http", "video", "a/film", `{"prompt":"x","video":"http://x.com/a.mp4"}`, true, nil, "starts with https"},
-		{"speech", "speech", "a/say", `{"input":"مرحبا","voice":"noor","speed":"1,5"}`, false, []string{`"response_format":"pcm"`, `"speed":1.5`, `"voice":"noor"`}, `.wav","mime":"audio/wav","data":"UklGR`},
-		{"too long", "speech", "a/say", `{"input":"` + strings.Repeat("م", 21) + `"}`, false, nil, "21 characters, and this model takes 20"},
+		{"speech", "speech", "a/say", `{"input":"مرحبا","voice":"noor","speed":"1,5"}`, false, []string{`"response_format":"pcm"`, `"speed":1.5`, `"voice":"noor"`}, `.mp3","mime":"audio/mpeg","data":"//`},
+		{"song", "music", "a/sing", `{"prompt":"the sea","instrumental":true,"seed":"7"}`, true, []string{`"path":"/chat/completions"`, `"modalities":["audio","text"]`, `"stream":true`, `without vocals`, `"seed":7`}, `.mp3","mime":"audio/mpeg","data":"SUQzBAAAAAA="}],"text":"[Verse] La","rows":null,"cost":0.1`},
+		{"not a song model", "music", "a/hear", `{}`, true, nil, "no longer offers"},
+		{"in parts", "speech", "a/say", `{"input":"` + strings.Repeat("One two. ", 5) + `"}`, false, []string{`"input":"One two."`}, `"cost":0.006`},
+		{"too long", "speech", "a/say", `{"input":"` + strings.Repeat("م", 801) + `"}`, false, nil, "801 characters, and this model takes 800"},
 		{"transcript", "transcription", "a/hear", `{"file":[{"name":"n.m4a","data":"` + rec + `"}],"diarize":true,"keyterms":"Diwaniya\n\n Mubarakiya "}`, false,
 			[]string{`"format":"m4a"`, `"data":"UkVDT1JE"`, `"verbose_json"`, `["Diwaniya","Mubarakiya"]`}, `0:01  Speaker 1: hi there\n1:05  Speaker 2: yes`},
 		{"yes or no", "decisions", "a/judge", `{"type":"noul","instructions":"Spam?","state":"win money","options":"ignored"}`, false, []string{`"state":"win money"`, `!criteria`}, `"text":"Yes","rows":[{"label":"Yes","value":"90%"`},

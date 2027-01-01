@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/jamalxcode/kuwaitcocktail/internal/agent"
+	"github.com/jamalxcode/kuwaitcocktail/internal/privacy"
 )
 
 // made holds running requests to specialized models and what they returned. Results
@@ -50,6 +52,36 @@ func (a *App) makeCommand(win int, cmd string, id int, text string, value json.R
 				a.toWin(win, "estimate", map[string]any{"id": id, "text": a.Client.Estimate(ctx, v.Kind, text, v.Values).String()})
 			}()
 		}
+	case "pageText":
+		var v struct {
+			Kind  string `json:"kind"`
+			Short bool   `json:"short"`
+			Site  string `json:"site"` // the one the user agreed to share
+			agent.Consent
+		}
+		if json.Unmarshal(value, &v) != nil {
+			return true
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+		a.madeMu.Lock()
+		a.made.init()
+		a.made.stop[id] = cancel
+		a.madeMu.Unlock()
+		go func() {
+			defer cancel()
+			r := a.pageText(ctx, win, v.Kind, text, v.Short, v.Site, v.Consent)
+			a.madeMu.Lock()
+			_, wanted := a.made.stop[id]
+			delete(a.made.stop, id)
+			a.madeMu.Unlock()
+			if wanted {
+				r["id"] = id
+				a.toWin(win, "pageText", r)
+			}
+			if v.Short {
+				a.balance()
+			}
+		}()
 	case "make":
 		var v struct {
 			Kind   string                     `json:"kind"`
@@ -117,4 +149,64 @@ func (a *App) dropMade() {
 		stop()
 	}
 	a.made = made{}
+}
+
+// pageText turns the page on screen into words for a form: all of it, which sends
+// nothing, or a summary by a chat model. The user sees the result before it goes on.
+func (a *App) pageText(ctx context.Context, win int, kind, model string, short bool, agreed string, ok agent.Consent) map[string]any {
+	fail := func(s string) map[string]any { return map[string]any{"error": s} }
+	a.mu.Lock()
+	var t *tab
+	if w := a.wins[win]; w != nil {
+		t = a.get(w.active)
+	}
+	id, url := 0, ""
+	if t != nil && t.Term == "" {
+		if id, url = t.ID, t.URL; t.web != "" && t.Err == "" {
+			url = t.web
+		}
+	}
+	a.mu.Unlock()
+	if privacy.Site(url) == "" {
+		return fail("Open a web page first.")
+	}
+	c := control{a}
+	if why := c.Danger(url); why != "" {
+		return fail(why)
+	}
+	var p agent.Page
+	if err := c.Call(ctx, id, 0, "article", map[string]any{}, &p); err != nil {
+		return fail("This page could not be read: " + err.Error())
+	}
+	if strings.TrimSpace(p.Text) == "" {
+		return fail("There is no text to read on this page.")
+	}
+	if privacy.Site(p.URL) != privacy.Site(url) {
+		return fail("The page changed meanwhile. Try again.")
+	}
+	ok.Keep = ok.Keep && agreed == privacy.Site(p.URL) // another tab may be in front by now
+	hid := false
+	if a.Store.Get().HidePersonal {
+		was := p
+		p.Text, p.Title = agent.Masked(p.Text), agent.Masked(p.Title)
+		hid = was != p
+	}
+	r := map[string]any{"site": privacy.Site(p.URL), "short": short, "hid": hid}
+	var err error
+	if !short {
+		r["text"], r["cut"], err = a.Client.Whole(ctx, kind, model, p)
+	} else {
+		r["text"], r["cost"], err = a.Agent.Retell(ctx, kind, p, ok)
+	}
+	var need agent.NeedsOK
+	switch {
+	case err == nil:
+	case errors.As(err, &need):
+		r["ask"], r["detail"] = need.Title, need.Detail
+	case errors.Is(err, context.Canceled):
+		r["error"] = "Stopped."
+	default:
+		r["error"], r["over"] = err.Error(), errors.As(err, new(agent.OverLimit))
+	}
+	return r
 }

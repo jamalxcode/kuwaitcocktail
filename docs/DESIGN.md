@@ -99,6 +99,11 @@ Once a day the browser reads the changelog in this repository and lights up a bu
 ### Forms for specialized models come from the catalogue
 OpenRouter lists which fields, sizes, voices and lengths each image, video or speech model takes. The form is built from that list, and the filled form is checked against it again before anything is sent, so new models work without a new version. Requests are never repeated automatically, because making something twice costs twice. Most of these models cannot promise zero retention, so the permission is asked for each request instead of in Settings. **Cost:** a limit OpenRouter does not list shows up only as an error from the model.
 
+### A page goes through the form, not around it
+Turning a page into a picture, a recording or a song fills in the form instead of sending the page straight to the model. So the user sees exactly what will leave the Mac, and the same checks on price and retention apply. A summary is a separate request to a chat model, without tools and with its own consent, which names the site and counts once: if another tab is in front by then, it asks again. Personal details become words such as “an email address”, because a placeholder cannot be swapped back inside a picture or a voice.
+
+macOS cannot write MP3, and some speech models only give plain sound, so a small encoder in Go is built in. It is only good with one channel, which is all a voice needs; songs are kept as the model made them.
+
 ### Estimates admit what they do not know
 The cost of a form is worked out from published prices only. If a price depends on something not chosen yet, a range is shown; if it is not published, the form says so rather than guess. The monthly limit uses OpenRouter's own figure for the key plus what was spent since, and when that cannot be checked nothing is sent. **Cost:** some models show no figure.
 

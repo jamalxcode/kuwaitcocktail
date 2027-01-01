@@ -161,6 +161,8 @@ func main() {
 				http.SetCookie(w, &http.Cookie{Name: "login", Value: "jaber", HttpOnly: true, Path: "/"})
 				io.WriteString(w, "<title>m</title>Signed in")
 			}
+		case "/story":
+			io.WriteString(w, story)
 		case "/popup":
 			io.WriteString(w, "<title>Details</title><h1>Popup details</h1>")
 		default:
@@ -265,6 +267,12 @@ func main() {
 			slot := "browse"
 			if step > 2 {
 				slot = "reason"
+			}
+			if strings.Contains(string(b), "web page below") {
+				delta(map[string]any{"content": "A short summary for the ear."})
+				send(map[string]any{"choices": []any{}, "usage": map[string]any{"cost": 0.001}})
+				io.WriteString(w, "data: [DONE]\n\n")
+				return
 			}
 			delta(map[string]any{"content": `{"slot":"` + slot + `","why":"operates a site"}`})
 		} else {
@@ -725,6 +733,16 @@ func main() {
 		check(got == "true", "and in what was sent", got)
 		host.EvalUI("find.querySelector('[data-x]').click(); closePanels()")
 		specialChecks(host, peek, out)
+		app.Agent.Browser.Navigate(front().ID, shop.URL+"/story")
+		for range 50 {
+			if time.Sleep(100 * time.Millisecond); front().Title == "The last dhow builder" {
+				break
+			}
+		}
+		app.Agent.Reset() // what was shared before is forgotten
+		pageChecks(host, peek, out)
+		app.Agent.Browser.Navigate(front().ID, shop.URL+"/")
+		time.Sleep(time.Second)
 		host.EvalUI("find.querySelector('[data-x]').click(); closePanels(); nearAt = Date.now(); near = { list: [{ name: 'Living Room', host: 'living-room.local', login: true, screen: true }, { name: '192.168.1.20', host: '192.168.1.20', login: true }] }; kc.menu('remote')")
 		time.Sleep(300 * time.Millisecond)
 		shot(host, 0, out+"/remote.jpg")
@@ -768,6 +786,21 @@ func main() {
 		home := front()
 		check(home.URL == "" && home.ID != two[1], "the home button shows the home page", home)
 		shot(host, 0, out+"/home.jpg")
+		host.EvalUI("setHome('" + shop.URL + "/popup'); post('home')")
+		for range 50 {
+			if time.Sleep(100 * time.Millisecond); front().Title == "Details" {
+				break
+			}
+		}
+		check(front().Title == "Details" && front().ID == home.ID, "a chosen home page opens in the same tab", front())
+		host.EvalUI("$('#homeb').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))")
+		got = peek("$('#pop').innerText.replace(/\\s+/g, ' ')")
+		check(strings.Contains(got, "own page") && !strings.Contains(got, "Make this page"), "its menu changes it", got)
+		shot(host, 0, out+"/home-menu.jpg")
+		host.EvalUI("closeMenu(); show('settings'); document.querySelector('.hp').scrollIntoView({ block: 'center' })")
+		time.Sleep(300 * time.Millisecond)
+		shot(host, 0, out+"/home-setting.jpg")
+		host.EvalUI("setHome(''); closePanels()")
 		ui("close", "tab", home.ID)
 		ui("close", "tab", two[0])
 		app.Agent.Browser.Activate(arranged)

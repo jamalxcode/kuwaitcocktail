@@ -541,7 +541,7 @@ func (c *Client) Models(ctx context.Context) ([]Model, error) {
 	var out []Model
 	for _, m := range raw.Data {
 		// :batch variants cannot answer interactively.
-		if strings.HasSuffix(m.ID, ":batch") || (len(m.Arch.Out) > 0 && !has(m.Arch.Out, "text")) {
+		if strings.HasSuffix(m.ID, ":batch") || (len(m.Arch.Out) > 0 && !has(m.Arch.Out, "text")) || has(m.Arch.Out, "audio") && sings.MatchString(m.ID+" "+m.Name+" "+m.About) {
 			continue
 		}
 		text, good := about(m.About)

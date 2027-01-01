@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -31,6 +32,7 @@ var kinds = map[string]struct{ list, purpose string }{
 	"image":         {"/images/models", "Make a picture"},
 	"video":         {"/videos/models", "Make a video"},
 	"speech":        {"/audio/speech/models", "Read text aloud"},
+	"music":         {"/models?output_modalities=audio", "Make a song"},
 	"transcription": {"/audio/transcriptions/models", "Turn a recording into text"},
 	"decisions":     {"/models?output_modalities=decisions", "Decide"},
 	"embeddings":    {"/embeddings/models", "Compare meaning"},
@@ -46,7 +48,8 @@ type Special struct {
 	Price  string  `json:"price"` // "" when OpenRouter's figures do not say it plainly
 	Fields []Field `json:"fields"`
 
-	only   string         // sound format unless another is chosen
+	sounds []string       // the formats a speech model gives
+	part   int            // letters a speech model reads in one request
 	prices map[string]any // as OpenRouter lists them
 }
 
@@ -143,6 +146,7 @@ type listed struct {
 	Seed        bool              `json:"seed"`
 	Creativity  []int             `json:"creativity"`
 	Upscale     *limits           `json:"upscale_factor"`
+	Params      any               `json:"supported_parameters"` // a list, or an object for pictures
 	Prices      map[string]string `json:"pricing_skus"`
 	Rates       map[string]any    `json:"pricing"`
 }
@@ -182,7 +186,13 @@ func (c *Client) Specials(ctx context.Context, kind string) ([]Special, error) {
 			}
 		}
 		if kind == "speech" {
-			x.only = m.format()
+			x.sounds, x.part = m.sounds()
+		}
+		if kind == "music" {
+			if !sings.MatchString(m.ID + " " + m.Name + " " + m.About) {
+				continue // it talks
+			}
+			x.Price = each(m.Rates["request"], "song")
 		}
 		out = append(out, x)
 	}
@@ -193,6 +203,9 @@ func (c *Client) Specials(ctx context.Context, kind string) ([]Special, error) {
 	c.specials[kind] = out
 	return out, nil
 }
+
+// sings tells music models from those that only answer aloud; OpenRouter lists them together.
+var sings = regexp.MustCompile(`(?i)\b(music|songs?|lyria)\b`)
 
 // perSecond reads the price of a second of finished video. Some models are priced in
 // other ways; then nothing is said rather than something wrong.
@@ -390,7 +403,7 @@ func (m listed) fields(kind string) (f []Field) {
 		}
 
 	case "speech":
-		t := Field{Name: "input", Label: "Text to read", Type: "text", Need: true, Max: float64(chars)}
+		t := Field{Name: "input", Label: "Text to read", Type: "text", Need: true, Max: float64(cmp.Or(chars, usualPart) * maxParts)} // read in parts
 		if n := len(langs); n > 0 && n <= 12 {
 			t.Hint = "Speaks " + strings.Join(langs, ", ")
 		} else if n > 0 {
@@ -417,7 +430,29 @@ func (m listed) fields(kind string) (f []Field) {
 			_, hi := count["audio"].or(1, 1)
 			files("sample", "Recording of a voice to copy", "audio/*", 0, hi, true)
 		}
-		pick("response_format", "File type", slices.DeleteFunc(ps["response_format"].strings(), func(s string) bool { return s == "pcm" }), true)
+		l := []string{"mp3"}
+		for _, s := range ps["response_format"].strings() {
+			if s != "pcm" && s != "mp3" {
+				l = append(l, s)
+			}
+		}
+		if len(l) > 1 {
+			o := options("", l)
+			add(Field{Name: "response_format", Label: "File type", Type: "choice", Values: o, Start: "mp3", More: true})
+		}
+
+	case "music":
+		add(Field{Name: "prompt", Label: "Describe the song", Type: "text", Need: true, Hint: "The style, the mood, how long, and the words if you have them"})
+		add(Field{Name: "instrumental", Label: "Without singing", Type: "toggle"})
+		if takes["image"] {
+			files("pictures", "Pictures to follow", "image/*", 0, 4, true)
+		}
+		if takes["audio"] {
+			files("audio", "Sound to follow", "audio/*", 0, 1, true)
+		}
+		if l, _ := m.Params.([]any); slices.Contains(l, any("seed")) {
+			add(seed)
+		}
 
 	case "transcription":
 		files("file", "Recording", "audio/*", 1, 1, false)
@@ -623,10 +658,13 @@ func (m Special) request(f form) (path string, b map[string]any, err error) {
 		}
 	case "speech":
 		path = "/audio/speech"
-		put("input", "voice", "instructions", "speed", "response_format")
-		if b["response_format"] == nil {
-			b["response_format"] = m.only
+		put("voice", "instructions", "speed")
+		l := spoken(f.text("input"), m.part)
+		if len(l) > maxParts {
+			return "", nil, fmt.Errorf("Text to read: too long for this model. It would take %d requests, and %d is the most.", len(l), maxParts)
 		}
+		b["input"] = l[0]
+		b["response_format"] = m.ask(m.wanted(f))
 		var refs []any
 		for _, i := range f.files["sample"] {
 			d, form := i.sound()
@@ -636,6 +674,24 @@ func (m Special) request(f form) (path string, b map[string]any, err error) {
 			b["input_references"] = refs
 			delete(b, "voice") // the recording is the voice
 		}
+	case "music":
+		path = "/chat/completions"
+		put("seed")
+		t := f.text("prompt")
+		if f.on("instrumental") {
+			t += "\n\nInstrumental only, without vocals."
+		}
+		var say any = t
+		refs := pictureParts(f.files["pictures"])
+		for _, i := range f.files["audio"] {
+			d, form := i.sound()
+			refs = append(refs, map[string]any{"type": "input_audio", "input_audio": map[string]any{"data": d, "format": form}})
+		}
+		if refs != nil {
+			say = append([]any{map[string]any{"type": "text", "text": t}}, refs...)
+		}
+		b["messages"] = []any{map[string]any{"role": "user", "content": say}}
+		b["modalities"], b["stream"], b["usage"] = []string{"audio", "text"}, true, map[string]any{"include": true}
 	case "transcription":
 		path = "/audio/transcriptions"
 		put("language")
@@ -712,19 +768,39 @@ func (m Special) request(f form) (path string, b map[string]any, err error) {
 	return
 }
 
-// format is the best one a speech model offers: small, and playable here.
-func (m listed) format() string {
-	for _, o := range m.Out {
-		if l := o.Params["response_format"].strings(); len(l) > 0 {
-			for _, want := range []string{"mp3", "wav"} {
-				if slices.Contains(l, want) {
-					return want
-				}
-			}
-			return l[0]
+// sounds is what a speech model can give and how much it reads at once.
+func (m listed) sounds() (l []string, part int) {
+	part = usualPart
+	for _, i := range m.In {
+		if i.Type == "text" && i.Chars > 0 {
+			part = i.Chars
 		}
 	}
-	return "pcm" // OpenRouter's default
+	for _, o := range m.Out {
+		if l = o.Params["response_format"].strings(); len(l) > 0 {
+			return
+		}
+	}
+	return []string{"pcm"}, part // OpenRouter's default
+}
+
+// wanted is the kind of file the user gets. Some kinds cannot be joined from parts.
+func (m Special) wanted(f form) string {
+	w := cmp.Or(f.text("response_format"), "mp3")
+	if w != "wav" && len(spoken(f.text("input"), m.part)) > 1 {
+		return "mp3"
+	}
+	return w
+}
+
+// ask is the format to request for the one wanted. MP3 can be made here from plain sound.
+func (m Special) ask(want string) string {
+	for _, f := range []string{cmp.Or(want, "mp3"), "wav", "pcm"} {
+		if slices.Contains(m.sounds, f) {
+			return f
+		}
+	}
+	return m.sounds[0]
 }
 
 // Consent is what the user allowed for one request.
@@ -794,7 +870,13 @@ func (c *Client) Make(ctx context.Context, s settings.Settings, kind, id string,
 	case "video":
 		err = c.video(ctx, &out, m, r.body, name, step)
 	case "speech":
-		err = c.speech(ctx, &out, r, body["response_format"].(string), name)
+		err = c.speech(ctx, &out, m, f, body, r, name, step)
+	case "music":
+		if err = out.song(r.body, name); err != nil {
+			c.Ledger.Finish(r.id, err.Error(), 0, out.Cost)
+		} else {
+			c.Ledger.Finish(r.id, "ok", 0, out.Cost)
+		}
 	case "transcription":
 		err = out.transcript(r.body)
 	case "decisions":
@@ -1025,28 +1107,95 @@ func (c *Client) video(ctx context.Context, o *Output, m Special, b []byte, name
 	}
 }
 
-func (c *Client) speech(ctx context.Context, o *Output, r reply, format, name string) error {
-	t, p, _ := mime.ParseMediaType(r.head.Get("Content-Type"))
-	if len(r.body) == 0 || t == "application/json" {
-		return errors.New("the model returned no sound")
-	}
-	data := r.body
-	if format == "pcm" {
-		rate, _ := strconv.Atoi(p["rate"])
-		if rate <= 0 {
-			rate = 24000
+// speech turns the answers of a speech model into one recording. r answers the first part
+// of the text; the other parts are asked for here.
+func (c *Client) speech(ctx context.Context, o *Output, m Special, f form, body map[string]any, r reply, name string, step func(string)) error {
+	format, want := body["response_format"].(string), m.wanted(f)
+	parts := spoken(f.text("input"), m.part)
+	var files [][]byte
+	var voice []int16
+	var asked []reply
+	rate, done := 0, 0
+	take := func(r reply) error {
+		asked = append(asked, r)
+		t, p, _ := mime.ParseMediaType(r.head.Get("Content-Type"))
+		if len(r.body) == 0 || t == "application/json" {
+			return errors.New("the model returned no sound")
 		}
-		data, format = Wav(data, rate), "wav"
-	}
-	typ := map[string]string{"mp3": "audio/mpeg", "wav": "audio/wav", "flac": "audio/flac", "opus": "audio/ogg"}[format]
-	o.Files = []File{{name + "." + format, cmp.Or(typ, "audio/mpeg"), data}}
-	// The price is not in the reply, which is only sound.
-	if g := r.head.Get("X-Generation-Id"); g != "" {
-		select {
-		case <-time.After(1500 * time.Millisecond):
-		case <-ctx.Done():
-			return nil
+		var s []int16
+		var err error
+		switch hz := 0; format {
+		case "pcm":
+			if hz, _ = strconv.Atoi(p["rate"]); hz <= 0 {
+				hz = voiceRate
+			}
+			s, rate = samples(r.body, 1), hz
+		case "wav":
+			if want == "wav" && len(parts) == 1 {
+				files, done = append(files, r.body), 1 // as it came
+				return nil
+			}
+			if s, hz, err = plainSound(r.body); err != nil {
+				return err
+			}
+			rate = hz
+		default:
+			files = append(files, r.body)
 		}
+		voice, done = append(voice, s...), done+1
+		return nil
+	}
+	err := take(r)
+	for i := 1; i < len(parts) && err == nil; i++ {
+		step(fmt.Sprintf("part %d of %d", i+1, len(parts)))
+		body["input"] = parts[i]
+		b, _ := json.Marshal(body)
+		if r, err = c.call(ctx, "POST", c.API+"/audio/speech", privacy.Entry{Purpose: fmt.Sprintf("%s, part %d of %d", kinds["speech"].purpose, i+1, len(parts)), Model: m.ID, Bytes: len(b), Body: string(b)}, b); err == nil {
+			err = take(r)
+		}
+	}
+	c.heard(ctx, o, asked)
+	if len(files) == 0 && len(voice) == 0 {
+		return cmp.Or(err, errors.New("the model returned no sound"))
+	}
+	if err != nil { // what was made is paid for, so it is kept
+		o.Text = fmt.Sprintf("Only %d of %d parts were read. %s", done, len(parts), err)
+	}
+	var data []byte
+	ext := format
+	switch {
+	case len(voice) > 0 && want == "mp3":
+		if data, err = toMP3(voice, rate); err != nil {
+			return err
+		}
+		ext = "mp3"
+	case len(voice) > 0:
+		var b bytes.Buffer
+		binary.Write(&b, binary.LittleEndian, voice)
+		data, ext = Wav(b.Bytes(), rate), "wav"
+	case ext == "mp3":
+		data = oneMP3(files)
+	default:
+		data = bytes.Join(files, nil)
+	}
+	typ := map[string]string{"mp3": "audio/mpeg", "wav": "audio/wav", "flac": "audio/flac", "opus": "audio/ogg"}[ext]
+	o.Files = []File{{name + "." + ext, cmp.Or(typ, "audio/mpeg"), data}}
+	return nil
+}
+
+// heard asks what recordings cost: the replies are only sound and do not say.
+func (c *Client) heard(ctx context.Context, o *Output, l []reply) {
+	l = slices.DeleteFunc(l, func(r reply) bool { return r.head.Get("X-Generation-Id") == "" })
+	if len(l) == 0 {
+		return
+	}
+	select {
+	case <-time.After(1500 * time.Millisecond):
+	case <-ctx.Done():
+		return
+	}
+	for _, r := range l {
+		g := r.head.Get("X-Generation-Id")
 		x, err := c.call(ctx, "GET", c.API+"/generation?id="+url.QueryEscape(g), privacy.Entry{Purpose: "Check what it cost", Body: "GET /generation?id=" + g + "\n(no content was sent)"}, nil)
 		var u struct {
 			Data struct {
@@ -1054,11 +1203,10 @@ func (c *Client) speech(ctx context.Context, o *Output, r reply, format, name st
 			} `json:"data"`
 		}
 		if err == nil && json.Unmarshal(x.body, &u) == nil {
-			o.Cost = u.Data.Cost
-			c.Ledger.Finish(r.id, "ok", 0, o.Cost)
+			o.Cost += u.Data.Cost
+			c.Ledger.Finish(r.id, "ok", 0, u.Data.Cost)
 		}
 	}
-	return nil
 }
 
 // Wav puts a header on plain 16-bit mono sound so that it can be played.

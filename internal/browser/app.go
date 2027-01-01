@@ -80,6 +80,7 @@ type App struct {
 	keeper
 	terminals
 	scores
+	homepage string // "" for the browser's own
 	shield
 	saver
 	madeMu   sync.Mutex
@@ -115,6 +116,7 @@ func New(h platform.Host, st *settings.Store, sec platform.Secrets, api string) 
 	a.openShield()
 	a.openComputers()
 	a.openResults()
+	a.openHome()
 	a.openChats()
 	return a
 }
@@ -660,23 +662,6 @@ func (a *App) menu(cmd string) {
 	}
 }
 
-// home puts the home page in place of the page in use, which Reopen brings back.
-// A terminal keeps its tab. Call with mu held.
-func (a *App) home() {
-	t := a.get(a.active)
-	if t == nil || t.URL == "" && t.Term == "" {
-		a.show()
-		return
-	}
-	if i := slices.Index(a.panes, t.ID); i >= 0 && t.Term == "" {
-		a.panes[i] = a.nextTab + 1 // the same place on screen
-	}
-	a.open("", true, t.ID)
-	if t.Term == "" {
-		a.closeTab(t.ID)
-	}
-}
-
 // reopen brings back the last closed tab. Call with mu held.
 func (a *App) reopen() {
 	if k := len(a.closed); k > 0 {
@@ -875,6 +860,7 @@ func (a *App) handle(win int, raw string) {
 		for _, d := range a.loads {
 			a.toWin(win, "download", d)
 		}
+		a.sendHome()
 		go a.sendBook()
 		go a.remind()
 		a.sendShield()
@@ -943,6 +929,8 @@ func (a *App) handle(win int, raw string) {
 		}
 	case "home":
 		a.home()
+	case "setHome":
+		a.setHome(c.Text)
 	case "nav":
 		a.command(t.ID, c.Text)
 	case "reopen":

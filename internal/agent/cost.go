@@ -57,6 +57,10 @@ func (c *Client) Estimate(ctx context.Context, kind, id string, vals map[string]
 		e = videoCost(m, v, string(vals["generate_audio"]) != "false", len(files("pictures"))+len(files("video")) > 0 || v("video") != "")
 	case "image":
 		e = c.imageCost(ctx, m, v, len(files("pictures")))
+	case "music":
+		if p, ok := m.rate("request"); ok {
+			e.Low, e.High = p, p
+		}
 	case "embeddings", "rerank", "decisions":
 		n := 0
 		for k, r := range vals {
@@ -81,6 +85,11 @@ func (c *Client) Estimate(ctx context.Context, kind, id string, vals map[string]
 			e.Say = "Your last one cost " + money(last) + "."
 		} else {
 			e.Say = "OpenRouter does not publish a figure for this model."
+		}
+	}
+	if kind == "speech" {
+		if n := len(spoken(v("input"), m.part)); n > 1 {
+			e.Say = fmt.Sprintf("The text is long, so it is read in %d requests and joined. ", n) + e.Say
 		}
 	}
 	return

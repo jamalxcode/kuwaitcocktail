@@ -19,6 +19,7 @@ import (
 var favored = map[string][]string{
 	"image":         {"google/gemini-3.1-flash-image", "google/", "openai/"},
 	"speech":        {"google/gemini-3.8-flash-tts", "google/", "elevenlabs/"},
+	"music":         {"google/lyria-4", "google/"},
 	"video":         {"google/veo-3.1-lite", "google/veo-3.1-fast"},
 	"transcription": {"openai/whisper-large-v3-turbo", "openai/whisper", "openai/"},
 }
@@ -109,9 +110,9 @@ func (m Special) fill(text string, more map[string]string) map[string]json.RawMe
 
 func (a *Agent) media(ctx context.Context, args map[string]any) (output, error) {
 	kind, text := str(args, "kind"), strings.TrimSpace(str(args, "text"))
-	verb := map[string]string{"image": "Make a picture", "speech": "Read this aloud", "video": "Make a video"}[kind]
+	verb := map[string]string{"image": "Make a picture", "speech": "Read this aloud", "video": "Make a video", "music": "Make a song"}[kind]
 	if verb == "" {
-		return output{}, errors.New("kind must be image, speech or video")
+		return output{}, errors.New("kind must be image, speech, music or video")
 	}
 	if text == "" {
 		return output{}, errors.New("text is empty")

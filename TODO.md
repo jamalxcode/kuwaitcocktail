@@ -20,6 +20,7 @@ Open work, most useful first within each group. Finished work is in the [changel
 
 - [ ] Sign and notarize the app, so macOS opens it without a warning. Needs a paid Apple Developer account.
 - [ ] Keep local storage too for sites where the user stays signed in.
+- [ ] Tor browsing: a Tor window whose tabs reach sites only through the Tor network, `.onion` addresses included. WebKit can send a tab's traffic through a SOCKS proxy from macOS 14 (`WKWebsiteDataStore.proxyConfigurations`). To settle first: shipping Tor with the app or using one already installed; nothing may go around it (name lookups, WebRTC, downloads, torrents, the AI); a page must fail rather than load without Tor; and the window must say plainly that WebKit does not hide a computer as well as Tor Browser does.
 - [ ] Choose which tools appear in the tools bar.
 
 ## Windows
@@ -30,7 +31,7 @@ Open work, most useful first within each group. Finished work is in the [changel
 
 ## Project
 
-- [ ] Choose a licence for the code. Until then the default applies: others may read it but not reuse it. The tracker, ad and banner lists keep their own licence, CC BY-SA 3.0.
+- [ ] Choose a licence for the code. Until then the default applies: others may read it but not reuse it. The tracker, ad and banner lists keep their own licence, CC BY-SA 3.0, and the MP3 encoder (shine-mp3) keeps the LGPL.
 - [ ] Refresh the tracker, ad and banner lists before each release with `make blocklist`.
 
 ## Not planned

@@ -3,6 +3,7 @@ package browser
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jamalxcode/kuwaitcocktail/internal/platform"
 	"github.com/jamalxcode/kuwaitcocktail/internal/settings"
@@ -30,15 +31,32 @@ func TestEasedSites(t *testing.T) {
 	if h.answer() != "" {
 		t.Error(h.answer())
 	}
+	saved := func(ok func() bool) { // writing happens in the background
+		t.Helper()
+		for range 200 {
+			a.saveMu.Lock()
+			yes := ok()
+			a.saveMu.Unlock()
+			if yes {
+				return
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		t.Error("not saved", sec["guard"])
+	}
+	saved(func() bool {
+		return strings.Contains(sec["guard"], `"ads"`) && strings.Contains(sec["guard"], `"plain"`)
+	})
 	if b := New(h, a.Store, sec, ""); len(b.adSites) != 1 || len(b.plainSites) != 1 {
 		t.Error("forgotten", b.adSites, b.plainSites)
 	}
 	a.HandleUI(`{"cmd":"siteAds","text":"example.com"}`)
 	a.HandleUI(`{"cmd":"sitePlain"}`)
 	gateTo(a, "https://example.com/", false)
-	if h.answer() != "" || sec["guard"] != "" {
-		t.Error(h.answer(), sec["guard"])
+	if h.answer() != "" {
+		t.Error(h.answer())
 	}
+	saved(func() bool { return sec["guard"] == "" })
 	a.HandleUI(`{"cmd":"siteBanners"}`)
 	gateTo(a, "https://example.com/", false)
 	if h.answer() != "~c" {

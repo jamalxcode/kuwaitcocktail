@@ -54,11 +54,14 @@ Ask a question and the answer comes in the chat, with links when they help. It s
 | --- | --- | --- |
 | Images | A description, and pictures to edit | Pictures |
 | Video | A description, first and last pictures, length, shape | A video, after a few minutes |
-| Speech | Text and a voice | Sound |
+| Speech | Text and a voice | An MP3 file. Long texts are read in parts and joined |
+| Music | A description, and words to sing | A song, with its words |
 | Transcription | A recording | Its text, with times or speakers if the model can |
 | Decision | A question, the kind of answer, and what to judge | The answer with its odds |
 | Embeddings | Texts | How close they are in meaning, and the numbers as a file |
 | Rerank | A question and texts | The texts in order of relevance |
+
+**Use the page you are on.** The forms for images, speech and music start with the page in front. *Whole page* puts its text in the form and sends nothing yet. *Summary* has your *Quick* model sum it up first, as a picture to draw, words to hear or lyrics to sing; it asks before sending the page. Either way you can change the text before you press the button. Menus, ads and anything you typed into the page are left out. Under *When it is ready*, a recording or song can play by itself or be saved to a file.
 
 Files can be chosen, dropped or pasted, up to 25 MB each. Most video models take a starting video or sound only from a public https address. Results stay in memory until you clear the chat; *Save* keeps one. These models follow the monthly limit, not the one per task: each press of the button is one request, its cost is shown with the result, and it is never repeated automatically.
 
@@ -213,6 +216,8 @@ Set `VERSION` in the `Makefile`, add the version to `CHANGELOG.md`, then run `ma
 All icons in the browser are 3D scenes rendered on a Mac with `swift assets/icons/render.swift internal/ui/icons`. Run it again after changing the script.
 
 ## Terminal emulator
+
+MP3 files are made with [shine-mp3](https://github.com/braheezy/shine-mp3), used unchanged under the GNU Library General Public License, version 2 ([text](licenses/shine-mp3.txt)).
 
 Torrents use [rain](https://github.com/cenkalti/rain) under the MIT licence.
 

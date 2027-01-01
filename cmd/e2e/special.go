@@ -18,17 +18,19 @@ import (
 	"sync"
 	"time"
 
+	"github.com/braheezy/shine-mp3/pkg/mp3"
 	"github.com/jamalxcode/kuwaitcocktail/internal/agent"
 	"github.com/jamalxcode/kuwaitcocktail/internal/platform"
 )
 
-const specialZDR = `{"model_id":"krea/krea-2-large"},{"model_id":"resembleai/chatterbox-turbo"},{"model_id":"elevenlabs/scribe-v3"},{"model_id":"google/gemini-decision-2"},{"model_id":"cohere/embed-5-fast"},{"model_id":"cohere/rerank-5-pro"}`
+const specialZDR = `{"model_id":"krea/krea-2-large"},{"model_id":"resembleai/chatterbox-turbo"},{"model_id":"google/lyria-4"},{"model_id":"elevenlabs/scribe-v3"},{"model_id":"google/gemini-decision-2"},{"model_id":"cohere/embed-5-fast"},{"model_id":"cohere/rerank-5-pro"}`
 
 var specialLists = map[string]string{
 	"/images/models":               `{"id":"krea/krea-2-large","name":"Krea: Krea 2 Large","input_modalities":[{"type":"text"},{"type":"image","supported_inputs":{"references":{"min":0,"max":4}}}],"output_modalities":[{"type":"image","supported_parameters":{"aspect_ratio":{"values":["1:1","16:9"]},"seed":{}}}]}`,
 	"/videos/models":               `{"id":"google/veo-3.1-fast","name":"Google: Veo 3.1 Fast","input_modalities":[{"type":"text"}],"required_input_modalities":["text"],"supported_durations":[4,6,8],"generate_audio":true}`,
 	"/audio/speech/models":         `{"id":"resembleai/chatterbox-turbo","name":"Resemble AI: Chatterbox Turbo","input_modalities":[{"type":"text"}],"output_modalities":[{"type":"speech","supported_parameters":{"voice":{"values":["default"]},"response_format":{"values":["wav"]}}}]}`,
 	"/audio/transcriptions/models": `{"id":"elevenlabs/scribe-v3","name":"ElevenLabs: Scribe v3","input_modalities":[{"type":"audio"}],"output_modalities":[{"type":"transcription","supported_parameters":{"response_format":{"values":["json","verbose_json"]}}}]}`,
+	"/models?audio":                `{"id":"google/lyria-4","name":"Google: Lyria 4","description":"A music model.","architecture":{"input_modalities":["text"],"output_modalities":["text","audio"]},"pricing":{"request":"0.1"}},{"id":"openai/gpt-audio","name":"OpenAI: GPT Audio","architecture":{"output_modalities":["text","audio"]}}`,
 	"/models":                      `{"id":"google/gemini-decision-2","name":"Google: Gemini Decision 2","architecture":{"input_modalities":["text"]}}`,
 	"/embeddings/models":           `{"id":"cohere/embed-5-fast","name":"Cohere: Embed 5 Fast"}`,
 	"/rerank/models":               `{"id":"cohere/rerank-5-pro","name":"Cohere: Rerank 5 Pro"}`,
@@ -52,9 +54,30 @@ func specialAPI(w http.ResponseWriter, r *http.Request) bool {
 			b, _ := os.ReadFile(filepath.Join(d, name+".json"))
 			return say("application/json", string(b))
 		}
+		if strings.HasSuffix(r.URL.RawQuery, "=audio") {
+			l = specialLists["/models?audio"]
+		}
 		return say("application/json", `{"data":[`+l+`]}`)
 	}
 	if r.Method == "POST" {
+		if p == "/chat/completions" { // a song; everything else is for the chat
+			b, _ := io.ReadAll(r.Body)
+			r.Body = io.NopCloser(bytes.NewReader(b))
+			if !bytes.Contains(b, []byte(`"modalities"`)) {
+				return false
+			}
+			specialMu.Lock()
+			specialSent["song"] = string(b)
+			specialMu.Unlock()
+			var mp bytes.Buffer
+			tune := make([]int16, 48000)
+			for i := range tune {
+				tune[i] = int16(3000 * math.Sin(float64(i)/10))
+			}
+			mp3.NewEncoder(24000, 1).Write(&mp, tune)
+			j, _ := json.Marshal(mp.Bytes())
+			return say("text/event-stream", `data: {"choices":[{"delta":{"content":"[Chorus] Sail on"}}]}`+"\n\n"+`data: {"choices":[{"delta":{"audio":{"data":`+string(j)+`}}}],"usage":{"cost":0.1}}`+"\n\ndata: [DONE]\n\n")
+		}
 		switch p {
 		case "/images", "/videos", "/audio/speech", "/audio/transcriptions", "/decisions", "/embeddings", "/rerank":
 			b, _ := io.ReadAll(r.Body)
@@ -120,7 +143,7 @@ func specialChecks(host platform.Host, peek func(string) string, out string) {
 	time.Sleep(700 * time.Millisecond)
 	shot(host, 0, out+"/kinds.jpg")
 	got := peek("[...document.querySelectorAll('#ktabs button')].map(b => b.textContent).join(',')")
-	check(got == "Text,Images,Video,Speech,Transcription,Decision,Embeddings,Rerank", "a tab for each kind of AI", got)
+	check(got == "Text,Images,Video,Speech,Music,Transcription,Decision,Embeddings,Rerank", "a tab for each kind of AI", got)
 
 	// open chooses a tab and a model, as a person does.
 	open := func(kind, tab, id string) {
@@ -236,4 +259,84 @@ func specialChecks(host platform.Host, peek func(string) string, out string) {
 	shot(host, 0, out+"/again.jpg")
 	host.EvalUI("$('#picker [data-x]').click(); clearChat()")
 	check(peek("made.size + blobs.size") == "0", "clearing the chat drops the results")
+}
+
+const story = `<!doctype html><title>The last dhow builder</title><nav><a href=/a>Home</a> <a href=/b>Sport</a> <a href=/c>Weather</a></nav>
+<main><article><h1>The last dhow builder</h1><p>Every morning he opens the yard in Doha village before the sun is up. He learned the work from his father, who learned it from his own.</p>
+<p>A large boat takes a year. The planks are teak, and no drawing is used. Write to yard@example.com to visit.</p><textarea>my private note</textarea><button>Subscribe now</button>
+<p>He hopes that a school will open beside the yard, so that the craft stays alive.</p></article><aside>Advertisement: buy a car</aside></main><footer>All rights</footer>`
+
+// pageChecks turns the page on screen into a picture, a recording and a song.
+func pageChecks(host platform.Host, peek func(string) string, out string) {
+	press := func(text string) {
+		host.EvalUI("[...document.querySelectorAll('#form .page button')].find(b => b.textContent.startsWith('" + text + "')).click()")
+		for range 50 {
+			time.Sleep(100 * time.Millisecond)
+			if peek("!pageAsk") == "true" {
+				return
+			}
+		}
+	}
+	open := func(kind string) {
+		host.EvalUI("post('specials', { text: '" + kind + "' })")
+		for range 30 {
+			time.Sleep(100 * time.Millisecond)
+			if peek("!!specials."+kind) == "true" {
+				break
+			}
+		}
+		id := map[string]string{"image": "krea/krea-2-large", "speech": "resembleai/chatterbox-turbo", "music": "google/lyria-4"}[kind]
+		host.EvalUI("openForm(specials." + kind + ".find(m => m.id === '" + id + "'))")
+		time.Sleep(300 * time.Millisecond)
+	}
+	run := func() {
+		host.EvalUI("{ const w = $('#form .warn input'); if (w) w.checked = true; }") // the real Lyria may keep what it is sent
+		host.EvalUI("$('#form').requestSubmit()")
+		for range 50 {
+			time.Sleep(100 * time.Millisecond)
+			if peek("!log.lastElementChild.querySelector('.run')") == "true" {
+				break
+			}
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	field := "$('#form > label textarea').value"
+
+	open("speech")
+	press("Whole page")
+	got := peek(field)
+	check(strings.HasPrefix(got, "The last dhow builder\nEvery morning") && strings.Contains(got, "stays alive.") && strings.Contains(got, "(an email address)") &&
+		!strings.Contains(got, "private note") && !strings.Contains(got, "Sport") && !strings.Contains(got, "Subscribe") && !strings.Contains(got, "Advert"), "the article goes into the form, without menus or what was typed", got)
+	shot(host, 0, out+"/page-speech.jpg")
+	host.EvalUI("const th = [...document.querySelectorAll('#form label')].find(l => l.textContent.startsWith('When it is ready')).querySelector('select'); th.value = 'play'; th.dispatchEvent(new Event('change'))")
+	run()
+	got = peek("(a => [a.readyState > 0, a.duration.toFixed(0), a.played.length > 0].join())(log.lastElementChild.querySelector('audio'))")
+	check(got == "true,1,true", "the page is read aloud by itself", got)
+	got = peek("atob('').length + [...made.values()].at(-1).m.kind")
+	check(strings.Contains(sentTo("/audio/speech"), "dhow builder"), "its text was sent once the button was pressed", got)
+
+	press("Summary")
+	got = peek("$('#form .page').innerText.replace(/\\s+/g, ' ')")
+	check(strings.Contains(got, "Share 127.0.0.1 with the AI?") && strings.Contains(got, "anthropic"), "a summary asks before the page is sent", got)
+	shot(host, 0, out+"/page-ask.jpg")
+	press("Share")
+	got = peek(field)
+	check(got == "A short summary for the ear.", "and then fills the form", got)
+
+	open("image")
+	press("Whole page")
+	got = peek(field)
+	check(strings.HasPrefix(got, "Make one clear, attractive picture") && strings.Contains(got, "planks are teak"), "the page becomes a picture", got)
+	shot(host, 0, out+"/page-image.jpg")
+
+	open("music")
+	press("Summary")
+	press("Share")
+	shot(host, 0, out+"/page-music.jpg")
+	run()
+	got = peek("(a => a.readyState > 0 ? a.duration.toFixed(0) : a.error?.message)(log.lastElementChild.querySelector('audio')) + log.lastElementChild.innerText.replace(/\\s+/g, ' ')")
+	check(strings.HasPrefix(got, "2") && strings.Contains(got, "$0.10") && strings.Contains(got, "[Chorus] Sail on") && strings.Contains(sentTo("song"), "A short summary"), "the page becomes a song, with its words", got, sentTo("song"))
+	shot(host, 0, out+"/made-music.jpg")
+	host.EvalUI("afterMade = ''; closeForm(); clearChat()")
+	time.Sleep(200 * time.Millisecond)
 }

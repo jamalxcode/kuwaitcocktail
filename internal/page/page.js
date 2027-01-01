@@ -134,6 +134,39 @@
     return lines.filter((l, i) => l !== lines[i - 1]).join('\n');
   }
 
+  // What a person would read on the page, without menus, buttons, side columns or
+  // anything typed into it.
+  function article() {
+    const size = e => clean(e.innerText).length, whole = size(document.body);
+    const biggest = (q, r) => [...r.querySelectorAll(q)].filter(visible).sort((a, b) => size(b) - size(a))[0];
+    let root = biggest('main, [role=main]', document.body) || document.body;
+    if (size(root) < Math.min(300, whole / 3)) root = document.body;
+    const one = biggest('article, [role=article], [itemprop=articleBody]', root);
+    if (one && size(one) > Math.max(300, size(root) * .5)) root = one;
+    const read = strict => {
+      const lines = []; let line = '';
+      const flush = () => { const s = line.replace(/\s+/g, ' ').trim(); if (s && s !== lines.at(-1)) lines.push(s); line = ''; };
+      const walk = n => {
+        if (n.nodeType === 3) { line += n.data; return; }
+        if (n.nodeType !== 1 || SKIP.has(n.tagName) || /^(INPUT|TEXTAREA|SELECT|BUTTON|IFRAME|VIDEO|AUDIO|SVG|SUP)$/i.test(n.tagName) || n.isContentEditable || n.getAttribute('aria-hidden') === 'true') return;
+        const d = getComputedStyle(n).display;
+        if (d !== 'contents' && !visible(n)) return;
+        if (strict && n !== root) {
+          if (/^(NAV|ASIDE|FOOTER|FORM|DIALOG)$/.test(n.tagName) || n.tagName === 'HEADER' && root === document.body || /^(navigation|banner|complementary|contentinfo|search|dialog|toolbar|menu|menubar|button)$/.test(n.getAttribute('role') || '')) return;
+          if (/^(UL|OL|DIV|SECTION)$/.test(n.tagName)) { // a list of links is a menu
+            const all = size(n), links = [...n.querySelectorAll('a')]; if (links.length > 2 && links.reduce((s, a) => s + size(a), 0) > all * .7) return;
+          }
+        }
+        if (n.tagName === 'BR') return flush();
+        const block = BLOCK.test(d); if (block) flush();
+        for (const k of n.shadowRoot ? n.shadowRoot.childNodes : n.tagName === 'SLOT' && n.assignedNodes().length ? n.assignedNodes() : n.childNodes) walk(k);
+        if (block) flush(); else if (/^(TD|TH)$/.test(n.tagName)) line += ' ';
+      };
+      walk(root); flush(); return lines.join('\n');
+    };
+    const s = read(true); return s.length > 200 ? s : read(false);
+  }
+
   const mutations = { last: performance.now() };
   const flashes = new WeakSet(); // our own click highlight is not page activity
   const ours = r => r.type === 'childList' ? [...r.addedNodes, ...r.removedNodes].every(n => flashes.has(n)) : flashes.has(r.target);
@@ -198,6 +231,7 @@
       };
     },
     where: () => ({ direct: parent === top, doc, url: location.href, title: document.title, w: innerWidth, h: innerHeight }),
+    article: () => ({ url: location.href, title: clean(document.title), text: article().slice(0, 400000) }),
     selection: () => ({ url: location.href, text: String(getSelection()) }),
     info: ({ ref }) => describe(get(ref)),
     focused() { const a = deepActive(); return a && a !== document.body ? describe(a) : null; },
