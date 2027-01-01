@@ -1,2 +1,3 @@
 build/
 .DS_Store
+internal/platform/vault/*.a

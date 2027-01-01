@@ -1,5 +1,5 @@
 # Local builds only. Needs Go 1.24+ and the Xcode command line tools.
-VERSION  := 0.1.0
+VERSION  := 0.1.1
 APP      := build/Kuwait Cocktail.app
 MIN      := 14.5
 IDENTITY ?= -
@@ -7,6 +7,8 @@ export MACOSX_DEPLOYMENT_TARGET := $(MIN)
 export CGO_CFLAGS := -O2 -mmacosx-version-min=$(MIN)
 export CGO_LDFLAGS := -O2 -mmacosx-version-min=$(MIN)
 GO_LD := -s -w
+
+VAULT := internal/platform/vault/libkcvault.a
 
 .PHONY: app universal run test e2e dmg clean
 
@@ -16,9 +18,15 @@ app: ## App for this Mac
 universal: ## App for Apple silicon and Intel
 	@$(MAKE) bundle ARCHS="arm64 amd64"
 
+# CryptoKit is Swift-only, so the key vault is a small static library.
+$(VAULT): internal/platform/vault/vault.swift Makefile
+	@mkdir -p build/vault
+	@for a in arm64 x86_64; do xcrun swiftc -O -parse-as-library -emit-library -static -module-name KCVault -target $$a-apple-macos$(MIN) $< -o build/vault/$$a.a || exit 1; done
+	@lipo -create build/vault/arm64.a build/vault/x86_64.a -output $@
+
 .PHONY: bundle
-bundle:
-	@rm -rf "$(APP)"; mkdir -p "$(APP)/Contents/MacOS" "$(APP)/Contents/Resources" build/bin
+bundle: $(VAULT)
+	@rm -rf "$(APP)"; mkdir -p "$(APP)/Contents/MacOS" "$(APP)/Contents/Resources" build/bin; rm -f $(addprefix build/bin/,$(ARCHS))
 	@for a in $(ARCHS); do CGO_ENABLED=1 GOARCH=$$a go build -trimpath -ldflags "$(GO_LD)" -o build/bin/$$a ./cmd/kuwaitcocktail || exit 1; done
 	@lipo -create $(addprefix build/bin/,$(ARCHS)) -output "$(APP)/Contents/MacOS/kuwaitcocktail"
 	@cp assets/Kuwait-Cocktail.icns "$(APP)/Contents/Resources/"
@@ -29,11 +37,11 @@ bundle:
 run: app
 	open "$(APP)"
 
-test:
+test: $(VAULT)
 	go vet ./...
-	go test ./...
+	go test -count=1 ./...
 
-e2e: ## Real WebKit, scripted AI, nothing leaves the machine
+e2e: $(VAULT) ## Real WebKit, scripted AI, nothing leaves the machine
 	go build -o build/bin/e2e ./cmd/e2e && ./build/bin/e2e
 
 dmg: universal
@@ -43,4 +51,4 @@ dmg: universal
 	@rm -rf build/dmg; echo "Built build/Kuwait-Cocktail-$(VERSION).dmg"
 
 clean:
-	rm -rf build
+	rm -rf build $(VAULT)

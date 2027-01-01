@@ -21,5 +21,3 @@ void kcShot(int tab, int token);
 void kcMouse(int tab, double x, double y, int clicks);
 void kcKey(int tab, const char *chars, int code, int mods);
 void kcDialog(int tab, bool accept, const char *text);
-char *kcSecretGet(const char *name, int *status);
-int kcSecretSet(const char *name, const char *value);

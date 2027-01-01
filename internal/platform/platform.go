@@ -29,9 +29,11 @@ const (
 	EvDownload = "download" // download finished or failed
 )
 
-// Secrets stores credentials in the OS credential store.
+// Secrets stores credentials encrypted, bound to this machine's hardware. An
+// implementation must refuse to store rather than fall back to plaintext.
 type Secrets interface {
-	Get(name string) (string, error) // "" when absent
+	Has(name string) bool            // without decrypting
+	Get(name string) (string, error) // decrypts; "" when absent
 	Set(name, value string) error    // "" deletes
 }
 

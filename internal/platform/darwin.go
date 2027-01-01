@@ -4,7 +4,7 @@ package platform
 
 /*
 #cgo CFLAGS: -fobjc-arc -mmacosx-version-min=14.5 -Wno-unguarded-availability-new
-#cgo LDFLAGS: -mmacosx-version-min=14.5 -framework Cocoa -framework WebKit -framework Security
+#cgo LDFLAGS: -mmacosx-version-min=14.5 -framework Cocoa -framework WebKit
 #include <stdlib.h>
 #include "cocoa.h"
 */
@@ -15,7 +15,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"runtime"
 	"strings"
 	"sync"
@@ -44,8 +43,7 @@ var (
 type cocoa struct{}
 
 // New returns the macOS host (WebKit).
-func New() (Host, error)  { return cocoa{}, nil }
-func NewSecrets() Secrets { return keychain{} }
+func New() (Host, error) { return cocoa{}, nil }
 
 //export kcEvent
 func kcEvent(kind *C.char, tab C.int, data *C.char) {
@@ -226,31 +224,4 @@ func (cocoa) Key(t int, key string, mods []string) bool {
 
 func (cocoa) AnswerDialog(t int, ok bool, text string) {
 	with(text, func(c *C.char) { C.kcDialog(C.int(t), C.bool(ok), c) })
-}
-
-type keychain struct{}
-
-func (keychain) Get(name string) (v string, err error) {
-	with(name, func(n *C.char) {
-		var st C.int
-		p := C.kcSecretGet(n, &st)
-		if p != nil {
-			v = C.GoString(p)
-			C.free(unsafe.Pointer(p))
-		} else if st != 0 && st != -25300 { // errSecItemNotFound
-			err = fmt.Errorf("keychain error %d", int(st))
-		}
-	})
-	return
-}
-
-func (keychain) Set(name, value string) (err error) {
-	with(name, func(n *C.char) {
-		with(value, func(v *C.char) {
-			if st := C.kcSecretSet(n, v); st != 0 {
-				err = fmt.Errorf("keychain error %d", int(st))
-			}
-		})
-	})
-	return
 }

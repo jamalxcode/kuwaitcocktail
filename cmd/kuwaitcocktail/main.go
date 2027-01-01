@@ -23,9 +23,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	st, err := settings.Open(filepath.Join(dir, "Kuwait Cocktail"))
+	dir = filepath.Join(dir, "Kuwait Cocktail")
+	st, err := settings.Open(dir)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "settings were unreadable, using defaults:", err)
 	}
-	browser.New(host, st, platform.NewSecrets(), agent.DefaultAPI).Run()
+	browser.New(host, st, platform.NewSecrets(dir), agent.DefaultAPI).Run()
 }

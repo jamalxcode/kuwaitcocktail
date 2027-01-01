@@ -1,5 +1,4 @@
 #import <Cocoa/Cocoa.h>
-#import <Security/Security.h>
 #import <WebKit/WebKit.h>
 #import <objc/runtime.h>
 #include "cocoa.h"
@@ -732,31 +731,4 @@ void kcKey(int tab, const char *chars, int code, int mods) {
 void kcDialog(int tab, bool ok, const char *text) {
   NSString *s = S(text);
   onMain(^{ [tabs[@(tab)] endDialog:ok text:s.length ? s : nil]; });
-}
-
-// ---- keychain -------------------------------------------------------------
-
-static NSMutableDictionary *query(const char *name) {
-  return [@{
-    (id)kSecClass : (id)kSecClassGenericPassword,
-    (id)kSecAttrService : @"Kuwait Cocktail",
-    (id)kSecAttrAccount : S(name),
-  } mutableCopy];
-}
-char *kcSecretGet(const char *name, int *status) {
-  NSMutableDictionary *q = query(name);
-  q[(id)kSecReturnData] = @YES;
-  CFTypeRef out = NULL;
-  *status = SecItemCopyMatching((__bridge CFDictionaryRef)q, &out);
-  if (*status) return NULL;
-  NSString *s = [[NSString alloc] initWithData:CFBridgingRelease(out) encoding:NSUTF8StringEncoding];
-  return strdup(s.UTF8String ?: "");
-}
-int kcSecretSet(const char *name, const char *value) {
-  NSMutableDictionary *q = query(name);
-  OSStatus st = SecItemDelete((__bridge CFDictionaryRef)q);
-  if (!*value) return st == errSecItemNotFound ? 0 : st;
-  q[(id)kSecValueData] = [S(value) dataUsingEncoding:NSUTF8StringEncoding];
-  q[(id)kSecAttrLabel] = @"Kuwait Cocktail – OpenRouter key";
-  return SecItemAdd((__bridge CFDictionaryRef)q, NULL);
 }

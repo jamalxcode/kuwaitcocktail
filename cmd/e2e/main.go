@@ -71,6 +71,7 @@ func ref(page, label string) string {
 
 type memory map[string]string
 
+func (m memory) Has(k string) bool            { return m[k] != "" }
 func (m memory) Get(k string) (string, error) { return m[k], nil }
 func (m memory) Set(k, v string) error        { m[k] = v; return nil }
 

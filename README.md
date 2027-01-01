@@ -15,7 +15,7 @@ make test       # unit tests
 make e2e        # drives real WebKit with a scripted AI; nothing leaves the machine
 ```
 
-Output goes to `build/`. Builds are ad-hoc signed, so macOS may ask about keychain access again after a rebuild, and another Mac will need right-click → Open. Set `IDENTITY="Developer ID Application: …"` to sign properly.
+Output goes to `build/`. Builds are ad-hoc signed, so another Mac will need right-click → Open. Set `IDENTITY="Developer ID Application: …"` to sign properly.
 
 On first launch, paste an OpenRouter key in the sidebar.
 
@@ -41,8 +41,17 @@ The browser makes this decision from the actual control on the page, not the mod
 - **Passwords and card fields** are replaced with "secret, filled" before a page is read. Screenshots show what you see, so a card number visible on screen would be in one.
 - **Cookies** and all site data live in memory. They are removed a few minutes after no tab is on that site (1 to 60, default 5), when its tab closes, and at quit. Different sites opened in separate tabs get separate cookie jars. Third-party cookies and known trackers are blocked.
 - **OpenRouter routing** asks for zero-data-retention providers that do not train on requests. Both are on by default.
-- **No history, telemetry, crash reports, search suggestions or favicon lookups.** On disk: your settings, favorites you save (`~/Library/Application Support/Kuwait Cocktail/settings.json`), downloads you accept, window size, and WebKit's compiled block list. The API key is in the keychain.
+- **No history, telemetry, crash reports, search suggestions or favicon lookups.** On disk: your settings, favorites you save (`~/Library/Application Support/Kuwait Cocktail/settings.json`), downloads you accept, window size, WebKit's compiled block list, and the encrypted API key.
 - **Fraudulent-site warnings are off**, because they send partial hashed addresses to a safe-browsing service. Turn them on in Settings if you prefer that protection.
+
+### How the API key is stored
+
+`~/Library/Application Support/Kuwait Cocktail/openrouter.sealed`, encrypted with CryptoKit AES-256-GCM. The AES key is derived from a key that lives inside this Mac's Secure Enclave and a one-time key, so the file cannot be opened on another Mac. No keychain, Touch ID, password or sync is involved.
+
+- It is decrypted for each request to OpenRouter and not cached. The UI never receives it back, and it is never in the ledger or an error message.
+- If there is no Secure Enclave (Intel Macs without a T2 chip), saving fails with an explanation. There is no plaintext fallback.
+- It protects the file, backups and a stolen disk. Because unlocking is automatic and the keychain is not used, macOS does not tie it to this app: malware already running as you, on this unlocked Mac, could ask the enclave to open it too. Set a spending limit on the key at OpenRouter.
+- Go and WebKit cannot guarantee that every temporary in-memory copy is erased immediately after use.
 
 Websites you visit still see your IP address and make their own requests. The shield in the address bar shows which other sites a page contacted.
 
@@ -54,7 +63,8 @@ Websites you visit still see your IP address and make their own requests. The sh
 
 | Path | What |
 | --- | --- |
-| `internal/platform` | The only OS-specific code: window, web views, input events, keychain |
+| `internal/platform` | The only OS-specific code: window, web views, input events |
+| `internal/platform/vault` | Secure Enclave key storage (Swift, for CryptoKit) |
 | `internal/page/page.js` | Reads and operates pages from an isolated JavaScript world |
 | `internal/agent` | Model loop, tools, router, approval policy, OpenRouter client |
 | `internal/browser` | Tabs, cookie jars, commands from the UI |

@@ -303,8 +303,8 @@ function drawSettings() {
   p.replaceChildren(
     el('header', {}, el('h1', {}, 'Settings'), el('button.btn', { onclick: () => show('settings') }, 'Done')),
     el('h2', {}, 'OpenRouter'),
-    key.set ? row('API key ' + key.hint, 'Stored in your macOS keychain. Sent only to openrouter.ai.', el('button.btn.danger', { onclick: () => post('key', { text: '' }) }, 'Remove'))
-      : row('API key', 'Checked with OpenRouter, then stored in your macOS keychain.', ...keyForm()),
+    key.set ? row('API key saved', 'Encrypted on this Mac and locked to its Secure Enclave. Unlocked only while a request is being sent to openrouter.ai.', el('button.btn.danger', { onclick: () => post('key', { text: '' }) }, 'Remove'))
+      : row('API key', 'Checked with OpenRouter, then encrypted and locked to this Mac’s Secure Enclave.', ...keyForm()),
     key.error && el('div.err', {}, key.error),
     el('h2', {}, 'Models'), el('p', {}, 'In Auto, the router reads your request and passes it to one of the models below. It can also hand over midway if a task turns out harder. Pick a single model in the sidebar to skip the router.'),
     row('Router', 'Decides who does the work. Sees your words, never page content.', pickBtn('router', S.router)),
@@ -372,7 +372,7 @@ const atEnd = () => log.scrollHeight - log.scrollTop - log.clientHeight < 80;
 function add(e) { const b = atEnd(); $('#empty').hidden = true; log.append(e); if (b) log.scrollTop = log.scrollHeight; return e; }
 function drawEmpty() {
   const e = $('#empty'); if (e.hidden) return;
-  if (!key.set) e.replaceChildren(el('h2', {}, 'Connect OpenRouter'), el('p', {}, 'The AI runs on your own OpenRouter account. Your key is stored in the macOS keychain.'), ...keyForm(), key.error && el('div.err', {}, key.error), el('button', { onclick: () => post('open', { text: 'https://openrouter.ai/keys' }) }, 'Get a key from openrouter.ai'));
+  if (!key.set) e.replaceChildren(el('h2', {}, 'Connect OpenRouter'), el('p', {}, 'The AI runs on your own OpenRouter account. Your key is encrypted and locked to this Mac.'), ...keyForm(), key.error && el('div.err', {}, key.error), el('button', { onclick: () => post('open', { text: 'https://openrouter.ai/keys' }) }, 'Get a key from openrouter.ai'));
   else e.replaceChildren(el('h2', {}, 'What should we do?'), ...['Summarize this page', 'Compare what’s in my open tabs', 'Fill in this form with me'].map(t => el('button', { onclick: () => send(t) }, t)));
 }
 const esc = s => s.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');

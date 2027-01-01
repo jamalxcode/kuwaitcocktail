@@ -25,7 +25,8 @@ const DefaultAPI = "https://openrouter.ai/api/v1"
 // network connections of its own, and everything it sends goes in the ledger.
 type Client struct {
 	API    string
-	Key    func() (string, error)
+	HasKey func() bool
+	Key    func() (string, error) // decrypts; called once per request, never cached
 	Ledger *privacy.Ledger
 
 	once sync.Once
@@ -86,6 +87,8 @@ type Result struct {
 	Finish    string
 }
 
+var errNoKey = errors.New("Add your OpenRouter API key in Settings to use the AI.")
+
 // APIError carries OpenRouter's status so callers can choose another model.
 type APIError struct {
 	Code int
@@ -143,12 +146,8 @@ func apiError(code int, body []byte) *APIError {
 func (c *Client) Chat(ctx context.Context, r Request, onText func(string)) (Result, error) {
 	r.Stream = true
 	r.Usage = map[string]any{"include": true}
-	key, err := c.Key()
-	if err != nil {
-		return Result{}, err
-	}
-	if key == "" {
-		return Result{}, errors.New("Add your OpenRouter API key in Settings to use the AI.")
+	if !c.HasKey() {
+		return Result{}, errNoKey
 	}
 	body, err := json.Marshal(r)
 	if err != nil {
@@ -167,6 +166,13 @@ func (c *Client) Chat(ctx context.Context, r Request, onText func(string)) (Resu
 	sort.Strings(list)
 
 	for try := 0; ; try++ {
+		key, err := c.Key()
+		if err != nil {
+			return Result{}, err
+		}
+		if key == "" {
+			return Result{}, errNoKey
+		}
 		id := c.Ledger.Begin(privacy.Entry{Host: c.host(), Purpose: r.purpose, Model: r.Model, Sites: list, Bytes: len(body), Body: string(body)})
 		emitted := false
 		res, tok, cost, err := c.stream(ctx, key, body, func(s string) {

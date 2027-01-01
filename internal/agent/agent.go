@@ -337,10 +337,8 @@ func (a *Agent) run(ctx context.Context, task string) (err error) {
 			fmt.Println(string(debug.Stack()))
 		}
 	}()
-	if k, err := a.Client.Key(); err != nil {
-		return err
-	} else if k == "" {
-		return errors.New("Add your OpenRouter API key in Settings to use the AI.")
+	if !a.Client.HasKey() {
+		return errNoKey
 	}
 	a.mu.Lock()
 	epoch := a.epoch

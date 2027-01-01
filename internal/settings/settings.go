@@ -1,5 +1,5 @@
 // Package settings holds user preferences. Only preferences and favourites the
-// user explicitly saved are written to disk; the API key lives in the keychain.
+// user explicitly saved are written to disk; the API key is encrypted separately (platform.Secrets).
 package settings
 
 import (

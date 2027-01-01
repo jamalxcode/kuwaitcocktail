@@ -90,7 +90,7 @@ func TestFenceCannotBeEscaped(t *testing.T) {
 
 func client(h http.HandlerFunc) (*Client, func()) {
 	s := httptest.NewServer(h)
-	return &Client{API: s.URL, Key: func() (string, error) { return "sk-secret", nil }, Ledger: &privacy.Ledger{}}, s.Close
+	return &Client{API: s.URL, HasKey: func() bool { return true }, Key: func() (string, error) { return "sk-secret", nil }, Ledger: &privacy.Ledger{}}, s.Close
 }
 
 func TestStream(t *testing.T) {

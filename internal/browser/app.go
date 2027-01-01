@@ -52,13 +52,12 @@ type App struct {
 	overlay   bool     // settings or ledger cover the page
 	janitor   privacy.Janitor
 	dirty     bool
-	key       *string // cached so the keychain is read once
 	OnUIReady func()
 }
 
 func New(h platform.Host, st *settings.Store, sec platform.Secrets, api string) *App {
 	a := &App{Host: h, Store: st, Secrets: sec, Ledger: &privacy.Ledger{}}
-	a.Client = &agent.Client{API: api, Key: a.apiKey, Ledger: a.Ledger}
+	a.Client = &agent.Client{API: api, HasKey: func() bool { return sec.Has(keyName) }, Key: func() (string, error) { return sec.Get(keyName) }, Ledger: a.Ledger}
 	a.Agent = &agent.Agent{Browser: control{a}, Client: a.Client, Settings: st.Get, Emit: func(e agent.Event) { a.toUI("agent", e) }}
 	a.Ledger.OnChange = func() { a.toUI("ledger", a.Ledger.List()) }
 	a.tabs = []*tab{{ID: 1}}
@@ -73,19 +72,6 @@ func (a *App) Run() {
 		}
 	}()
 	a.Host.Run(ui.HTML(), blockRules(), a.onEvent)
-}
-
-func (a *App) apiKey() (string, error) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.key == nil {
-		k, err := a.Secrets.Get(keyName)
-		if err != nil {
-			return "", err
-		}
-		a.key = &k
-	}
-	return *a.key, nil
 }
 
 func (a *App) toUI(fn string, v any) {
@@ -561,15 +547,7 @@ func (a *App) HandleUI(raw string) {
 }
 
 func (a *App) sendKeyState(errText string) {
-	k, err := a.apiKey()
-	if err != nil && errText == "" {
-		errText = err.Error()
-	}
-	hint := ""
-	if len(k) > 8 {
-		hint = "…" + k[len(k)-4:]
-	}
-	a.toUI("key", map[string]any{"set": k != "", "hint": hint, "error": errText})
+	a.toUI("key", map[string]any{"set": a.Secrets.Has(keyName), "error": errText})
 }
 
 func (a *App) setKey(k string) {
@@ -583,9 +561,6 @@ func (a *App) setKey(k string) {
 		a.sendKeyState(err.Error())
 		return
 	}
-	a.mu.Lock()
-	a.key = &k
-	a.mu.Unlock()
 	a.sendKeyState("")
 }
 
