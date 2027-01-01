@@ -97,6 +97,7 @@ type App struct {
 	shield
 	saver
 	rooms    rooms
+	icons    icons
 	pdf      pdf
 	turning  *translating
 	freed    map[string]bool // sites where copying was forced
@@ -137,6 +138,7 @@ func New(h platform.Host, st *settings.Store, sec platform.Secrets, api string) 
 	a.freed = map[string]bool{}
 	a.openBook()
 	a.openKeeper()
+	a.openIcons()
 	a.openShield()
 	a.openComputers()
 	a.openResults()
@@ -453,7 +455,9 @@ func (a *App) Erase() {
 	clear(a.public)
 	clear(a.last)
 	a.saveStays()
+	a.dropIcons("")
 	clear(a.rooms.kept)
+	clear(a.rooms.dbs)
 	clear(a.rooms.put)
 	a.saveRooms()
 	a.pdf = pdf{}
@@ -674,6 +678,9 @@ func (a *App) menu(cmd string) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if id := map[string]string{"terminal": "term", "window": "window", "reopen": "undo", "zoomin": "in", "zoomout": "out", "print": "print"}[cmd]; id != "" {
+		a.toUI("used", id)
+	}
 	idx, l := 0, a.mine()
 	for i, t := range l {
 		if t.ID == a.active {
@@ -827,6 +834,7 @@ func (a *App) handle(win int, raw string) {
 			}()
 		})
 		go a.sendKeyState("")
+		a.sendIcons()
 		if a.OnUIReady != nil {
 			a.OnUIReady()
 		}
@@ -905,6 +913,11 @@ func (a *App) handle(win int, raw string) {
 		}
 		a.mu.Lock()
 		a.keepTabs()
+		if how := a.Store.Get().SiteIcons; how != was.SiteIcons {
+			if clear(a.icons.tried); how == "off" {
+				a.dropIcons("")
+			}
+		}
 		a.mu.Unlock()
 		return
 	}

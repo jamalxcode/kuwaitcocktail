@@ -159,7 +159,7 @@ Right-click any bar to move it, move the tabs, or choose the tools.
 
 - **Bookmark bar**, under the address bar, once you have a bookmark. ⌘-click opens a bookmark in a new tab.
 - **Several tabs at once.** The button at the end of the tab bar shows one tab, a grid of four, four side by side, four stacked, or the first tab large with three above it. With fewer tabs they fill the space. Click in a page to use it: the address bar, the tools and the AI follow. Choosing a tab that is not on screen puts it in place of the one in use.
-- **Tools bar**, on the left, with the name under each tool. Attach, Archive and Copying join it once you have used them three times. *Choose the tools* in its menu adds and removes any.
+- **Tools bar**, on the left, with the name under each tool. Attach, Archive and Copying join it once you have used them three times. *Choose the tools* in its menu adds and removes any. *More* holds the others. New users start with six tools (*Settings → Keep it simple*).
 
 - **Tab menu.** Right-click a tab to reload, duplicate or pin it, close the others, or reopen a closed one. *Close other tabs* leaves pinned tabs, terminals and pages you typed into. Point at a tab for a small picture of it, made on the spot and not kept.
 - **Groups.** Right-click a tab to put it in a group or to group all tabs by website. Click a group's label to fold it, right-click it to rename, ungroup or close it. Tabs the assistant opens for a task get a group of their own.
@@ -172,7 +172,7 @@ Right-click any bar to move it, move the tabs, or choose the tools.
 
 Drag either bar by its dotted handle to the top, left, right or bottom. Settings also sets the side, or hides them.
 
-Each site has its own colour and letter, used on its tab and bookmarks. Real site icons are not fetched, because that would be an extra request. Tabs with equal titles also show the site, and a ghost marks *Visit once*.
+Each site has its own colour and letter, used on its tab and bookmarks. Its icon replaces the letter when the page itself holds one; *Settings → Icons of websites* can also ask the site for it, or keep the letters. Tabs with equal titles also show the site, and a ghost marks *Visit once*.
 
 ## Privacy
 
@@ -185,7 +185,7 @@ Each site has its own colour and letter, used on its tab and bookmarks. Real sit
 - **Cookie banners** are hidden. Where one has a button that refuses, the browser presses it, and never anything else. A page that seems stuck may be waiting for its banner.
 - **Disguise.** Sites can recognize a computer by how it draws pictures and makes sound. WebKit adds noise to both, as in Safari's private windows, different for each site and session, and reports the size of the page as that of the screen. Your IP address, language and time zone stay visible, so this is not anonymity.
 - The shield in the address bar turns any of these three off for one site. Those choices are kept encrypted.
-- **Staying signed in** is off everywhere until you choose it for a site. That site's cookies and local storage are then kept encrypted, like the API key, and used in all tabs except *Visit once*. Anyone using this Mac under your account is signed in too. *Settings* lists these sites; *Erase everything* signs you out of all of them.
+- **Staying signed in** is off everywhere until you choose it for a site. That site's cookies, local storage and small databases are then kept encrypted, like the API key, and used in all tabs except *Visit once*. Anyone using this Mac under your account is signed in too. *Settings* lists these sites; *Erase everything* signs you out of all of them.
 - **Reopening tabs** after quitting is off by default. When on, the addresses and titles of open tabs are kept encrypted. *Visit once* tabs are never included.
 - **The address bar** names the page on screen. While a page tries to load another site, its own address stays.
 - **Dangerous and fake sites.** Every address is checked on this Mac before it opens; nobody is asked about it. The lists are [HaGeZi's](https://github.com/hagezi/dns-blocklists) (GPL-3.0), downloaded once a day from GitHub and, for brand-new sites, jsDelivr. They see your IP address and nothing else, and each download is in the ledger. Their makers do not sign them, so the browser relies on HTTPS, refuses a list that is suddenly small, and never lets one block a well-known site. Other checks look for mistyped addresses, lookalike letters and well-known names in the wrong place. Short links are looked up without cookies, and that lookup is in the ledger. *Open anyway* is remembered until you quit, *Always allow* is kept encrypted. All of it can be turned off in Settings.
@@ -195,7 +195,7 @@ Each site has its own colour and letter, used on its tab and bookmarks. Real sit
 - **Bookmarks** are encrypted on disk the same way as the API key. To notice a second visit, the file also lists the names of sites visited once and when, for up to 90 days; no page addresses or titles. *Settings → Bookmark websites I visit twice* turns this off and deletes the list; *Erase everything* deletes the list too. On a Mac without a Secure Enclave, bookmarks last only until you quit.
 - **The start page** learns on this Mac only. It keeps how often and when you last used a site, and words from page titles, encrypted in `start.sealed`; no addresses of pages. Half of a count is gone after two weeks, half of a word after three. Searches, *Visit once* tabs, pages the AI opens and devices at home are left out, and mail, bank, chat and health sites count as visits only. *Settings → Learn what I use* turns it off and forgets it; *Erase everything* clears it too, and *Forget completely* removes that site's count.
 - **News** comes straight from the publishers (hnrss.org for Hacker News) and from news.sala.company, which gathers headlines of many more, without cookies, at most every half hour while the start page is open. They see your IP address. The topics you choose decide what is fetched, never what you read, and each time is in the ledger. *Settings → News on the start page* turns it off.
-- **No list of visited pages, telemetry, crash reports, search suggestions or favicon lookups.** On disk: your settings (`~/Library/Application Support/Kuwait Cocktail/settings.json`), encrypted bookmarks (`bookmarks.sealed`), sign-ins, tabs and chats if you chose to keep them (`signins.sealed`, `tabs.sealed`, `chats.sealed`), saved computers and model results (`computers.sealed`, `results.sealed`), downloads you accept, window size, WebKit's compiled block list, and the encrypted API key.
+- **No list of visited pages, telemetry, crash reports, search suggestions or favicon lookups** (unless you let it ask sites for their icon). On disk: your settings (`~/Library/Application Support/Kuwait Cocktail/settings.json`), encrypted bookmarks (`bookmarks.sealed`), sign-ins, tabs and chats if you chose to keep them (`signins.sealed`, `storage.sealed`, `databases.sealed`, `tabs.sealed`, `chats.sealed`), icons of bookmarked and pinned sites (`icons.sealed`), saved computers and model results (`computers.sealed`, `results.sealed`), downloads you accept, window size, WebKit's compiled block list, and the encrypted API key.
 - **Fraudulent-site warnings are off**, because they send partial hashed addresses to a safe-browsing service. Turn them on in Settings if you prefer that protection.
 
 ### How the API key is stored
@@ -226,7 +226,7 @@ Websites you visit still see your IP address and make their own requests. The sh
 | `internal/browser` | Tabs, cookie jars, commands from the UI |
 | `internal/bookmarks` | Bookmark rules: visits, clean-up, reminders, folders, import and export |
 | `internal/privacy` | Ledger and cookie expiry |
-| `internal/ui` | The interface, one self-contained HTML file |
+| `internal/ui` | The interface: a page, a style sheet and the scripts in `js`, put together into one self-contained page |
 
 ### Windows port
 
@@ -257,7 +257,7 @@ Torrents use [rain](https://github.com/cenkalti/rain) under the MIT licence.
 ## Known limits
 
 - Cost estimates use published prices. Video models priced by token show no figure until you have used them once.
-- Staying signed in covers cookies and local storage. A site that keeps its sign-in in a database of its own (IndexedDB), or on another company's domain, will still ask again.
+- Staying signed in covers cookies, local storage and small databases. A site that ties its sign-in to a key that cannot leave the browser, or keeps it on another company's domain, will still ask again.
 - No extensions, no password autofill, no passkeys (Apple restricts those to approved browsers).
 - Uploading a file always opens the file picker for you; the AI cannot choose files.
 - *Forget completely* cannot remove a site from the back button of another open tab. The current chat and ledger may still mention it until you quit or erase.

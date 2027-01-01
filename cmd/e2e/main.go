@@ -307,7 +307,7 @@ func main() {
 	dir, _ := os.MkdirTemp("", "kc-e2e")
 	defer os.RemoveAll(dir)
 	st, _ := settings.Open(dir)
-	st.Update(func(s *settings.Settings) { s.Toured, s.Tips = true, false })
+	st.Update(func(s *settings.Settings) { s.Toured, s.Tips, s.Simple = true, false, false })
 	host, err := platform.New()
 	if err != nil {
 		fmt.Println(err)
@@ -605,11 +605,11 @@ func main() {
 		menu("")
 		shot(host, 0, out+"/menu-stay.jpg")
 		closeAll()
-		check(strings.Contains(member(), "Welcome jaber room kept"), "stays signed in where chosen")
+		check(strings.Contains(member(), "Welcome jaber room kept base kept"), "stays signed in where chosen")
 		app.Sweep(time.Now().Add(time.Hour))
 		ui("unstay")
 		closeAll()
-		check(strings.Contains(member(), "Signed in room empty"), "signed out again after turning it off")
+		check(strings.Contains(member(), "Signed in room empty base empty"), "signed out again after turning it off")
 		app.Book.Clear()
 
 		// Suggestions come from bookmarks and tabs.

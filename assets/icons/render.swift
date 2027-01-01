@@ -396,6 +396,9 @@ func make(_ name: String) -> (SCNNode, V) {
     case "apps":
         for (i, c) in [0xff7a1a, 0x1c8f83, 0x2f86e0, 0xffbe1a].enumerated() { let s = SCNSphere(radius: 0.66); s.segmentCount = 64; n.addChildNode(node(s, gloss(c), V(i % 2 == 0 ? -0.74 : 0.74, i < 2 ? 0.74 : -0.74, 0))) }
         return (n, V(0.05, -0.2, 0))
+    case "more":
+        for (i, c) in [0x1c8f83, 0xff7a1a, 0x2f86e0].enumerated() { let s = SCNSphere(radius: 0.5); s.segmentCount = 64; n.addChildNode(node(s, gloss(c), V(CGFloat(i - 1) * 1.15, 0, 0))) }
+        return (n, V(0.05, -0.1, 0))
     case "pin":
         n.addChildNode(node(cyl(0.72, 0.28), gloss(0x2f86e0), V(0, 1.05, 0)))
         n.addChildNode(node(cone(0.36, 0.5, 0.95), gloss(0x2f86e0), V(0, 0.48, 0)))
@@ -423,7 +426,7 @@ let studio = NSImage(size: NSSize(width: 1024, height: 512), flipped: false) { r
 }
 
 let out = CommandLine.arguments[1], big = 512
-let bar = ["find", "out", "in", "print", "spark", "term", "remote", "undo", "list", "trash", "update", "tabs-low", "tabs-top", "side-left", "side-right", "view-one", "view-grid", "view-cols", "view-rows", "view-main", "load", "film", "float", "window", "lang", "sum", "arch"]
+let bar = ["find", "out", "in", "print", "spark", "term", "remote", "undo", "list", "trash", "update", "tabs-low", "tabs-top", "side-left", "side-right", "view-one", "view-grid", "view-cols", "view-rows", "view-main", "load", "film", "float", "window", "lang", "sum", "arch", "more"]
 let small = ["back", "fwd", "down", "up", "x", "plus", "ok", "stop", "re", "shield", "shield-bad", "star", "star-on", "clock", "ghost", "key", "bell", "no", "gear", "new", "chat", "house", "globe", "mic", "folder", "compare", "chats", "clip", "heart", "tiles", "apps", "pin", "copy"]
 let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
 for name in bar + small {

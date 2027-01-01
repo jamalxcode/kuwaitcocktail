@@ -3,11 +3,16 @@ package main
 import (
 	"context"
 	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/jamalxcode/kuwaitcocktail/internal/settings"
@@ -25,6 +30,8 @@ func paras(n int, text string) string {
 var long = paras(14, "The old harbour was the heart of the town, and this is the story of the people who worked there and of what they built with their hands.")
 
 var easePages = map[string]string{
+	"/logo": `<!doctype html><title>Logo</title><link rel=icon href="/fav.png"><header><a href="/"><svg width=40 height=40 viewBox="0 0 10 10"><circle cx=5 cy=5 r=5 fill="#0a7"/></svg></a></header><p>A page with a logo</p>`,
+	"/file": `<!doctype html><title>File</title><link rel=icon href="/fav.png"><p>A page with an icon file</p>`,
 	"/es":   `<!doctype html><html lang="en"><title>El puerto</title><article>` + paras(10, "El puerto era el corazón de la ciudad, y los hombres que trabajaban en las barcas salían por la mañana con una sonrisa para buscar las perlas.") + `</article>`,
 	"/wall": `<!doctype html><title>The harbour</title><script type="application/ld+json">{"@type":"NewsArticle","isAccessibleForFree":false}</script><article>` + long + `</article><div class="paywall" style="padding:40px">Subscribe to continue reading</div>`,
 	"/shut": `<!doctype html><title>Closed</title><style>body{-webkit-user-select:none;user-select:none;font:20px/1.6 serif}</style><article>` + long + `</article>`,
@@ -48,7 +55,15 @@ func easeChecks(r *rig) {
 		}
 		return false
 	}
+	var iconAsks atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+		if strings.HasSuffix(q.URL.Path, ".png") || strings.HasSuffix(q.URL.Path, ".ico") {
+			iconAsks.Add(1)
+			m := image.NewRGBA(image.Rect(0, 0, 32, 32))
+			draw.Draw(m, m.Bounds(), image.NewUniform(color.RGBA{220, 30, 30, 255}), image.Point{}, draw.Src)
+			png.Encode(w, m)
+			return
+		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		io.WriteString(w, easePages[q.URL.Path])
 	}))
@@ -74,7 +89,7 @@ func easeChecks(r *rig) {
 	ui("new")
 	check(until("$('#marks').hidden"), "the bookmark bar waits for a bookmark")
 	got := peek("[...$('#tools').querySelectorAll('.ib:not([hidden]) span')].map(s => s.textContent).join() + ' ' + !!$('#tools [data-tool=trash]')")
-	check(got == "Find,Smaller,Larger,Save,Float,Translate,Print,Summarize,Terminal,Remote,Window,Downloads,Reopen,Ledger,Update false", "tools have names, and erasing is not among them", got)
+	check(got == "Find,Smaller,Larger,Save,Float,Translate,Print,Summarize,Terminal,Remote,Window,Downloads,Reopen,Ledger,More,Update false", "tools have names, and erasing is not among them", got)
 	got = peek("[...$('#tools').querySelectorAll('.ib:not([hidden])')].filter(b => b.scrollWidth > b.clientWidth + 1 || b.querySelector('span').scrollWidth > b.querySelector('span').clientWidth).map(b => b.textContent).join()")
 	check(got == "", "and the names fit", got)
 	pic("start")
@@ -262,6 +277,71 @@ func easeChecks(r *rig) {
 			break
 		}
 	}
+
+	// Few tools at first, and the rest as they are used.
+	eval("save({ simple: true, tools: Object.fromEntries(TOOLS.filter(Boolean).map(t => [t[0], 0])) })")
+	bar := "[...$('#tools').querySelectorAll('.ib:not([hidden]) span')].map(s => s.textContent).join()"
+	check(until(bar+" === 'Find,Save,Translate,Summarize,Downloads,Ledger,More,Update'"), "a new bar has six tools", peek(bar))
+	eval("$('#moreb').click()")
+	wait(150)
+	pic("more")
+	got = peek("[...document.querySelectorAll('#pop button span')].map(s => s.textContent).join()")
+	check(strings.Contains(got, "New terminal") && strings.Contains(got, "Zoom in") && strings.Contains(got, "Choose the tools") && !strings.Contains(got, "Downloads"), "the others are under More", got)
+	eval("closeMenu(); show('loads')")
+	check(peek("$('#loads').textContent.includes('torrent')") == "false", "torrents wait until needed")
+	eval("used('torrent'); drawLoads()")
+	check(peek("$('#loads').textContent.includes('Open a torrent file')") == "true", "and appear after that")
+	eval("closePanels(); kc.used('term'); kc.used('print')")
+	check(until(bar+".includes('Terminal')") && peek(bar+".includes('Print')") == "false", "the terminal joins with its first use", peek(bar))
+	eval("save({ simple: false })")
+	check(until(bar+".includes('Larger,Save,Float')"), "someone who wants all tools has them", peek(bar))
+
+	// Settings.
+	eval("setMore = false; show('settings')")
+	wait(200)
+	pic("settings")
+	got = peek("[$('.setadv').hidden, $('#settings > div').querySelectorAll('.row:not([hidden])').length, $('.setadv').querySelectorAll('.row').length]")
+	check(strings.HasPrefix(got, "true,"), "settings start with the everyday ones", got)
+	eval("setFind.value = 'sponsor'; setFind.oninput()")
+	got = peek("[...document.querySelectorAll('#settings .row')].filter(r => r.offsetParent).map(r => r.firstChild.firstChild.textContent).join()")
+	check(got == "Skip sponsors in YouTube videos", "search finds a setting", got)
+	eval("setFind.value = 'block list'; setFind.oninput()")
+	wait(100)
+	pic("settings-search")
+	check(peek("[...document.querySelectorAll('#settings .row')].some(r => r.offsetParent && r.textContent.startsWith('Your own block list'))") == "true", "also an advanced one")
+	eval("setFind.value = 'zzzz'; setFind.oninput()")
+	check(peek("!$('.setnone').hidden") == "true", "and says when there is none")
+	eval("setFind.value = ''; setFind.oninput(); $('.setmore').click()")
+	check(peek("!$('.setadv').hidden && !!$('.setadv h2')") == "true", "advanced ones open below")
+	eval("$('.setmore').click(); closePanels(); setting('Use AIs on this Mac')")
+	check(until("$('.row.here')?.offsetParent"), "a link to a setting opens it")
+	eval("drawSettings()")
+	check(peek("!!$('.row.here')?.offsetParent") == "true", "and it stays marked")
+	eval("setMore = false; closePanels()")
+
+	// Icons.
+	ui("new")
+	none := iconAsks.Load()
+	ic := strings.Replace(srv.URL, "127.0.0.1", "localhost", 1)
+	ui("go", "text", ic+"/file")
+	wait(1500)
+	check(peek("!!pics[host(cur().url)]") == "false" && iconAsks.Load() == none, "no icon file is asked for", iconAsks.Load())
+	eval("save({ siteIcons: 'ask' })")
+	wait(150)
+	ui("nav", "text", "reload")
+	ui("go", "text", ic+"/file?2")
+	check(until("pics[host(cur().url)]?.startsWith('data:image/png')") && iconAsks.Load() > none, "unless the user lets it ask", iconAsks.Load())
+	check(until("getComputedStyle($('#tabs .tab.on .fav.pic')).backgroundImage.startsWith('url')"), "and the tab shows it", peek("$('#tabs').innerHTML.slice(0, 600)"))
+	eval("save({ siteIcons: 'off' })")
+	check(until("Object.keys(pics).length === 0"), "turning icons off forgets them")
+	eval("save({ siteIcons: 'seen' })")
+	wait(150)
+	asked := iconAsks.Load()
+	ui("go", "text", ic+"/logo")
+	check(until("pics[host(cur().url)]?.length > 100") && iconAsks.Load() == asked, "the logo on the page becomes its icon", peek("Object.keys(pics)"))
+	wait(200)
+	pic("icon")
+	eval("save({ tools: Object.fromEntries(TOOLS.filter(Boolean).map(t => [t[0], 0])) })")
 
 	// Tips.
 	b.Activate(here)

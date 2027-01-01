@@ -56,6 +56,7 @@ func (a *App) look(t *tab) {
 			Lang, Kind string
 			Wall       bool
 		}
+		go a.findIcon(context.Background(), id, url)
 		if raw, err := a.Host.Call(ctx, id, 0, "about", map[string]any{}); err != nil || json.Unmarshal([]byte(raw), &s) != nil {
 			return
 		}

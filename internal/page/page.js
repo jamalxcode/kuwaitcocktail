@@ -398,6 +398,67 @@
       try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), v = localStorage.getItem(k); n += k.length + v.length; if (n > max) return null; o[k] = v; } } catch { return null; }
       return { origin: location.origin, items: o };
     },
+    // Its small databases, packed as text. A database is kept whole or not at all: one that is
+    // large, or holds files or keys that cannot leave the browser, is left out.
+    async databases({ max = 3e6 }) {
+      if (!indexedDB.databases) return null;
+      const b64 = b => { const u = new Uint8Array(b); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
+      let left = max; const list = [];
+      const pack = (v, deep = 0) => {
+        if (deep > 40 || left < 0) throw 0;
+        if (v === null || typeof v === 'boolean') return v;
+        if (typeof v === 'string') { left -= v.length; return v; }
+        if (typeof v === 'number') return Number.isFinite(v) && !Object.is(v, -0) ? v : ['n', String(v)];
+        if (v === undefined) return ['u']; if (typeof v === 'bigint') return ['i', String(v)];
+        left -= 8; const go = x => pack(x, deep + 1);
+        if (Array.isArray(v)) return ['a', Array.from(v, go)]; // an array is always tagged
+        if (v instanceof Date) return ['d', +v]; if (v instanceof Map) return ['m', [...v].map(([a, b]) => [go(a), go(b)])]; if (v instanceof Set) return ['s', [...v].map(go)];
+        if (v instanceof ArrayBuffer) { left -= v.byteLength; return ['b', b64(v)]; }
+        if (ArrayBuffer.isView(v)) { left -= v.byteLength; return ['v', v.constructor.name, b64(v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength))]; }
+        const p = Object.getPrototypeOf(v); if (p !== null && Object.getPrototypeOf(p) !== null) throw 0; // a file, a key, …
+        return ['o', Object.keys(v).map(k => { left -= k.length; return [k, go(v[k])]; })];
+      };
+      const done = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+      for (const { name, version } of (await indexedDB.databases()).slice(0, 30)) {
+        let db; try {
+          const q = indexedDB.open(name); q.onupgradeneeded = () => q.transaction.abort(); // it was deleted just now
+          db = await done(q); db.onversionchange = () => db.close();
+          const names = [...db.objectStoreNames], stores = []; if (names.length) {
+            const tx = db.transaction(names, 'readonly'); let n = 0;
+            for (const s of names) { n += await done(tx.objectStore(s).count()); if (n > 3000) throw 0; }
+            for (const s of names) {
+              const st = tx.objectStore(s), [keys, rows] = await Promise.all([done(st.getAllKeys()), done(st.getAll())]);
+              stores.push({ name: s, path: st.keyPath, auto: st.autoIncrement, index: [...st.indexNames].map(i => { const x = st.index(i); return { name: i, path: x.keyPath, unique: x.unique, multi: x.multiEntry }; }), rows: rows.map((v, i) => st.keyPath === null ? [pack(v), pack(keys[i])] : [pack(v)]) });
+            }
+          }
+          list.push({ name, version, stores });
+        } catch { left = Math.max(left, max / 3); } finally { db?.close(); }
+      }
+      return { origin: location.origin, list: list.sort((a, b) => a.name < b.name ? -1 : 1) };
+    },
+    // The site's icon as a small picture, made from what the page already holds: an icon written
+    // into the page or the logo it shows. Only with ask is the site asked for its icon file.
+    async icon({ ask = false }) {
+      const size = 48, c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d', { willReadFrequently: true });
+      const draw = (i, w, h) => { try { g.clearRect(0, 0, size, size); const k = Math.min(size / w, size / h); g.drawImage(i, (size - w * k) / 2, (size - h * k) / 2, w * k, h * k); const d = g.getImageData(0, 0, size, size).data; let n = 0; for (let j = 3; j < d.length; j += 4) if (d[j] > 40) n++; return n > size * size * .12 ? c.toDataURL('image/png') : ''; } catch { return ''; } };
+      const load = (u, cors) => new Promise(ok => { const i = new Image(), t = setTimeout(() => ok(''), 2500); if (cors) i.crossOrigin = 'anonymous'; i.onload = () => { clearTimeout(t); ok(draw(i, i.naturalWidth || size, i.naturalHeight || size)); }; i.onerror = () => { clearTimeout(t); ok(''); }; i.src = u; });
+      const links = [...document.querySelectorAll('link[rel~="icon" i], link[rel~="apple-touch-icon" i]')].filter(l => l.href).sort((a, b) => /apple/i.test(b.rel) - /apple/i.test(a.rel) || (parseInt(b.sizes?.[0]) || 0) - (parseInt(a.sizes?.[0]) || 0));
+      for (const l of links.filter(l => l.href.startsWith('data:image/')).slice(0, 3)) { const s = await load(l.href); if (s) return s; }
+      const named = e => { for (let x = e, n = 0; x && n < 3; x = x.parentElement, n++) if (/logo|brand|site-?icon/i.test([x.id, x.getAttribute('class'), x.getAttribute('alt'), x.getAttribute('aria-label')].join(' ')) || x.tagName === 'A' && x.origin === location.origin && x.pathname === '/' && !x.search) return true; return false; };
+      for (const e of [...document.querySelectorAll('img, svg')].slice(0, 80)) {
+        const r = e.getBoundingClientRect(); if (r.width < 14 || r.width > 140 || r.width / r.height > 1.3 || r.width / r.height < .77 || r.top + scrollY > 260 || !visible(e) || !named(e)) continue;
+        if (e.tagName === 'IMG') { const s = e.complete && e.naturalWidth > 15 ? draw(e, e.naturalWidth, e.naturalHeight) : ''; if (s) return s; continue; }
+        if (e.querySelector('use, image, foreignObject') || e.querySelectorAll('*').length > 80) continue;
+        const k = e.cloneNode(true), from = [e, ...e.querySelectorAll('*')], to = [k, ...k.querySelectorAll('*')]; k.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); k.setAttribute('width', r.width * 2); k.setAttribute('height', r.height * 2);
+        to.forEach((n, i) => { const q = getComputedStyle(from[i]); n.setAttribute('style', `fill:${q.fill};stroke:${q.stroke};stroke-width:${q.strokeWidth};color:${q.color}`); });
+        const s = await load('data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(k))); if (s) return s;
+      }
+      if (!ask) return '';
+      // Only from the site itself, or from a place this page has loaded something from already.
+      const met = new Set([location.origin, ...performance.getEntriesByType('resource').map(e => { try { return new URL(e.name).origin; } catch { return ''; } })]);
+      for (const u of [...links.map(l => l.href), location.origin + '/favicon.ico'].filter(u => { try { return met.has(new URL(u).origin); } catch { return false; } }).slice(0, 3)) { const s = await load(u, true); if (s) return s; }
+      return '';
+    },
     kind: () => ({ type: document.contentType, url: location.href, agent: navigator.userAgent }),
     pieces: ({ max = 60000 }) => ({ url: location.href, title: document.title, lang: document.documentElement.lang, ...pieces(max) }),
     swap({ list, rtl, lang }) {

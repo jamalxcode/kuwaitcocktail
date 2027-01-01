@@ -226,6 +226,7 @@ func (a *App) startCommand(win int, cmd, text string, on bool, value json.RawMes
 		var v struct{ Name, Before string }
 		json.Unmarshal(value, &v)
 		a.habits.Pin(start.Link{Name: v.Name, URL: text}, on, v.Before)
+		a.saveIcons()
 	case "startOwn":
 		var v *start.Shelf
 		if json.Unmarshal(value, &v) != nil {

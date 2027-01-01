@@ -11,7 +11,30 @@ import (
 )
 
 //go:embed index.html
-var html string
+var shell string
+
+//go:embed style.css
+var style string
+
+//go:embed js/*.js
+var scripts embed.FS
+
+// parts are the files in js, in the order they run. They share one script, so each can use
+// what the ones before it define, and a name can be used only once.
+var parts = []string{"base", "tools", "menus", "tabs", "start", "media", "palette", "page", "bookmarks", "panels", "downloads", "tips", "terminals", "models", "forms", "chat", "messages"}
+
+// html is the whole page. It is put together once; nothing is loaded while it runs.
+var html = func() string {
+	var js strings.Builder
+	for _, p := range parts {
+		b, err := scripts.ReadFile("js/" + p + ".js")
+		if err != nil {
+			panic(err)
+		}
+		js.Write(b)
+	}
+	return strings.Replace(strings.Replace(shell, "{{STYLE}}\n", style, 1), "{{SCRIPT}}\n", js.String(), 1)
+}()
 
 //go:embed icons/*.png
 var icons embed.FS

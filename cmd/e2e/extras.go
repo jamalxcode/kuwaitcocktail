@@ -15,7 +15,11 @@ import (
 )
 
 // what a site keeps besides cookies
-const roomTest = `<script>document.write(localStorage.k ? ' room kept' : ' room empty'); localStorage.k = '1'</script>`
+const roomTest = `<script>document.write(localStorage.k ? ' room kept' : ' room empty'); localStorage.k = '1';
+const q = indexedDB.open('auth', 2), add = s => document.body.append(s); let fresh = false;
+q.onupgradeneeded = () => { fresh = true; const d = q.result, a = d.createObjectStore('users', { keyPath: 'id' }); a.createIndex('by', 'when'); a.put({ id: 'u', when: new Date(5), key: new Uint8Array([1, 200]), more: new Map([['a', [1, [2]]]]), no: undefined }); d.createObjectStore('plain').put('token', 'k'); };
+q.onsuccess = () => { if (fresh) return add(' base empty'); const t = q.result.transaction(['users', 'plain']), g = t.objectStore('users').index('by').get(new Date(5)), p = t.objectStore('plain').get('k');
+  t.oncomplete = () => { const v = g.result; add(v && +v.when === 5 && v.key instanceof Uint8Array && v.key[1] === 200 && v.more.get('a')[1][0] === 2 && 'no' in v && p.result === 'token' ? ' base kept' : ' base broken'); }; };</script>`
 
 const articlePage = `<!doctype html><title>Harbour news</title><style>.no{user-select:none;-webkit-user-select:none}#bar{position:fixed;bottom:0;left:0;right:0;background:#eee;padding:20px}</style>
 <body class=no oncontextmenu="return false"><h1>The harbour opens again</h1>

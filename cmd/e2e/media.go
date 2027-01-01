@@ -372,7 +372,7 @@ func mediaPart(out string) {
 		time.Sleep(500 * time.Millisecond)
 		check(native.Rules(r, "threats", id, "") != nil, "a list that was turned off is deleted")
 		c()
-		native.EvalUI("kc.menu('settings');setTimeout(()=>{[...document.querySelectorAll('#settings h2')].find(h=>h.textContent.startsWith('Dangerous')).scrollIntoView()},100)")
+		native.EvalUI("kc.menu('settings');setMore=true;sift();setTimeout(()=>{[...document.querySelectorAll('#settings h2')].find(h=>h.textContent.startsWith('Dangerous')).scrollIntoView()},100)")
 		time.Sleep(700 * time.Millisecond)
 		shot(host, 0, out+"/settings-shield.jpg")
 	}()

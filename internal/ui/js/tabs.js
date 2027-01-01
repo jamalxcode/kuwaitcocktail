@@ -1,0 +1,101 @@
+// ---- tabs & toolbar
+// Tabs with the same title on different sites also show the site.
+const twin = t => t.title && tabs.some(x => x !== t && x.title === t.title && host(x.url) !== host(t.url));
+const folded = new Set(), tint = g => HUES[hash(g)];
+function tabMenu(t, e) {
+  const at = spotOf(e), put = g => post('group', { tab: t.id, text: g }), all = [...new Set(tabs.map(x => x.group).filter(Boolean))], others = tabs.some(x => x !== t && !x.pin && !x.term);
+  pop(at, [t.url && item('re', 'Reload', () => post('nav', { tab: t.id, text: 'reload' }), t.id === active ? '⌘R' : ''), t.url && item('copy', 'Duplicate', () => post('dup', { tab: t.id })), item('pin', t.pin ? 'Unpin' : 'Pin', () => post('pin', { tab: t.id })), el('hr'),
+    ...all.filter(g => g !== t.group).map(g => item('folder', 'Add to ' + g, () => put(g))), item('folder', 'Put in a new group', () => pop(at, [asks('Group name', '', put)])), t.group && item('undo', 'Take out of ' + t.group, () => put('')),
+    item('view-cols', 'Group tabs by website', () => post('groupSites', { tab: t.id })), item('window', 'Move to a new window', () => post('detach', { tab: t.id })), el('hr'),
+    item('undo', 'Reopen closed tab', () => post('reopen'), '⇧⌘T'), others && item('no', 'Close other tabs', () => post('closeOthers', { tab: t.id })), item('x', 'Close', () => post('close', { tab: t.id }), t.id === active ? '⌘W' : '')], 270);
+}
+function groupMenu(g, e) {
+  const at = spotOf(e);
+  pop(at, [item('new', 'Rename group', () => pop(at, [asks('Group name', g, v => post('groupName', { text: g, value: v }))])), item('undo', 'Ungroup', () => post('groupName', { text: g, value: '' })), item('x', 'Close these tabs', () => post('groupClose', { text: g }))]);
+}
+function head(g) {
+  const n = tabs.filter(t => t.group === g).length, shut = folded.has(g), ai = g.startsWith('✦ ');
+  return el('button.grp', { style: `--c: ${tint(g)}`, title: `${g}\n${n} tabs. Click to ${shut ? 'open' : 'fold'}, right-click for more`, 'aria-expanded': !shut, 'data-group': g, onclick: () => { shut ? folded.delete(g) : folded.add(g); drawTabs(); }, oncontextmenu: e => { e.preventDefault(); groupMenu(g, e); } }, ai ? icon('spark') : null, el('span', { dir: 'auto' }, ai ? g.slice(2) : g), shut ? el('small', {}, n) : null);
+}
+function drawTabs() {
+  spread(); const seen = new Set();
+  $('#tabs').replaceChildren(...tabs.flatMap((t, i) => {
+    const h = t.group && !seen.has(t.group) ? head(t.group) : null; seen.add(t.group); if (t.group && folded.has(t.group) && t.id !== active) return h ? [h] : [];
+    const e = el('div.tab' + (t.id === active ? '.on' : panes.length > 1 && panes.some(p => p.tab === t.id) ? '.seen' : '') + (t.loading ? '.load' : '') + (busy && t.id === aiTab ? '.ai' : '') + (t.group ? '.ing' : '') + (t.doze ? '.doze' : '') + (t.pin ? '.pin' : ''), { 'data-id': t.id, 'aria-label': t.title || host(t.url) || 'New tab', style: `--c: ${hue(t.url)}; --g: ${t.group ? tint(t.group) : ''}`, role: 'tab', 'aria-selected': t.id === active, draggable: false },
+      t.term ? icon(t.remote ? 'remote' : 'term') : fav(t.url), busy && t.id === aiTab ? icon('spark') : t.once ? icon('ghost') : null, el('span.ttl', { dir: 'auto' }, t.title || host(t.url) || 'New tab', twin(t) ? el('small', {}, ' ' + host(t.url)) : null),
+      el('button.x', { 'aria-label': 'Close tab', onclick: ev => { ev.stopPropagation(); post('close', { tab: t.id }); } }, icon('x')));
+    e.onauxclick = ev => ev.button === 1 && post('close', { tab: t.id }); e.oncontextmenu = ev => { ev.preventDefault(); tabMenu(t, ev); };
+    e.onpointerdown = ev => {
+      if (ev.button || ev.target.closest('.x')) return;
+      if (t.id !== active) { closePanels(); post('activate', { tab: t.id }); }
+      const move = m => {
+        const all = [...$('#tabs').querySelectorAll('.tab')], at = all.find(c => m.clientX < c.getBoundingClientRect().right) || all.at(-1);
+        const to = tabs.findIndex(x => x.id === +at.dataset.id), now = tabs.findIndex(x => x.id === t.id);
+        if (Math.abs(m.clientX - ev.clientX) > 12 && to !== now && now >= 0) { tabs.splice(to, 0, tabs.splice(now, 1)[0]); drawTabs(); post('move', { tab: t.id, value: to }); }
+      };
+      addEventListener('pointermove', move);
+      addEventListener('pointerup', () => removeEventListener('pointermove', move), { once: true });
+    };
+    return h ? [h, e] : [e];
+  }));
+}
+function drawBar() {
+  const t = cur(), u = $('#url');
+  if (document.activeElement !== u) u.value = t.term ? 'Terminal on ' + t.term : t.url ? host(t.url) || t.url : '';
+  $('#back').disabled = !t.back && !(t.err && t.url); $('#fwd').disabled = !t.forward;
+  $('#reload').firstChild.firstChild.setAttribute('href', t.loading ? '#i-x' : '#i-re');
+  $('#reload').disabled = $('#star').disabled = $('#shield').disabled = !t.url;
+  const k = mark?.kind || ''; $('#star').className = 'ib ' + k; $('#star').querySelector('use').setAttribute('href', k === 'later' ? '#i-clock' : k === 'once' ? '#i-ghost' : k ? '#i-star-on' : '#i-star'); if (!$('#bm').hidden) drawMenu();
+  const open = t.url && !t.secure && !t.loading && t.url.startsWith('http:');
+  $('#shield').querySelector('use').setAttribute('href', open ? '#i-shield-bad' : '#i-shield'); $('#shield').title = open ? 'Not encrypted' : 'Site privacy';
+  Object.assign($('#prog').style, { width: (t.loading ? Math.max(8, t.progress * 100) : 100) + '%', opacity: t.loading ? 1 : 0 });
+  $('#home').hidden = !!panel || !!t.url || !!t.term; for (const n of ['remote', 'loads', 'tour']) $('#' + n).hidden = panel !== n; $('#fail').hidden = !!panel || !t.err;
+  if (!$('#home').hidden && !homeSeen && S) post('start'); homeSeen = !$('#home').hidden && !!S;
+  $('#settings').hidden = panel !== 'settings'; $('#ledger').hidden = panel !== 'ledger';
+  drawTools(); drawOffer(); if (!$('#empty').hidden) drawEmpty();
+  if (t.err) drawFail(t);
+}
+const draw = () => { drawTabs(); drawBar(); layout(); };
+// ---- a look at a tab the pointer rests on
+let peekAt = 0, peekT = 0;
+const unpeek = () => { clearTimeout(peekT); peekAt = 0; hush('peek'); };
+$('#tabs').addEventListener('mouseover', e => {
+  const b = e.target.closest('.tab'), id = b ? +b.dataset.id : 0; if (id === peekAt) return;
+  const open = bubFor === 'peek'; unpeek(); if (!id || !S?.previews || e.buttons) return; peekAt = id;
+  peekT = setTimeout(() => {
+    const t = tabs.find(t => t.id === id), b = $(`#tabs [data-id="${id}"]`); if (!t || !b || peekAt !== id) return; const seen = id === active || panes.length > 1 && panes.some(p => p.tab === id), why = t.once ? 'Visit once' : t.doze ? 'Asleep. It loads when you open it' : '';
+    if (light('peek', b.getBoundingClientRect(), [seen || !t.url || t.once || t.doze || t.err ? null : el('div.shot', {}, fav(t.url)), el('div', {}, el('b', { dir: 'auto' }, t.title || host(t.url) || 'New tab'), el('small', {}, [host(t.url), t.group, why].filter(Boolean).join(' · ')))], 270) && $('#bub .shot')) post('peek', { tab: id });
+  }, open ? 60 : 550);
+});
+$('#tabs').addEventListener('mouseleave', unpeek); $('#tabs').addEventListener('pointerdown', unpeek, true);
+// ---- what this page calls for, in the address bar
+const passed = new Set(), tongueOf = c => { try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(c); } catch { return c; } };
+function drawOffer() {
+  const t = cur(), b = $('#offer'), key = k => k + ' ' + t.url, free = k => !passed.has(key(k));
+  const o = panel || !t.url || t.term || t.err ? null : t.locked && free('copy') ? ['copy', 'Allow copying', 'This site stopped you from selecting, copying or right-clicking. Click to allow it until you quit'] : t.wall && free('arch') && !/(^|\.)archive\.org$/.test(host(t.url)) ? ['arch', 'Archived copy', 'This page seems to be for subscribers. Click to ask the Internet Archive for a public copy (⌃⌘Y)'] : t.tongue && !t.lang && !turned.has(t.id) && free('lang') ? ['lang', 'Translate', `This page is in ${tongueOf(t.tongue)}. Click to translate it (⌃⌘L)`] : null;
+  b.hidden = !o; if (!o) { b.dataset.o = ''; return; } if (b.dataset.o === key(o[0])) return; b.dataset.o = key(o[0]);
+  b.replaceChildren(icon(o[0]), el('span', {}, o[1])); b.title = o[2] + '. Right-click for more'; b.ariaLabel = o[1];
+  b.onclick = () => { passed.add(key(o[0])); b.hidden = true; runTool(o[0]); };
+  b.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); pop(b.getBoundingClientRect(), [item('x', 'Not on this page', () => { passed.add(key(o[0])); drawOffer(); }), o[0] === 'lang' && item('no', `Never for ${tongueOf(t.tongue)}`, () => { const was = t.tongue; passed.add(key('lang')); save({ noTranslate: { [was]: true } }); drawOffer(); toast(`Pages in ${tongueOf(was)} are left alone`, 'Undo', () => { passed.delete(key('lang')); save({ noTranslate: { [was]: false } }); drawOffer(); }); })], 240); };
+}
+for (const e of [$('#strip'), $('#bar')]) {
+  e.onmousedown = e => { if (!e.target.closest('.tab,button,form')) raw('drag'); };
+  e.ondblclick = e => { if (!e.target.closest('.tab,button,form')) raw('zoom'); };
+}
+$('#newtab').onclick = () => { closePanels(); post('new'); focusUrl(); };
+$('#back').onclick = () => post('nav', { text: 'back' }); $('#fwd').onclick = () => post('nav', { text: 'forward' });
+$('#homeb').onclick = () => { closePanels(); post('home'); }; $('#webb').onclick = () => { closePanels(); post('web'); };
+let homepage = ''; const web = () => /^https?:/.test(cur().url), setHome = u => post('setHome', { text: u });
+const typeHome = () => pop($('#webb').getBoundingClientRect(), [el('div.note', {}, 'The heart button opens a website of your own choice. Which one?'), asks('Address, such as example.com', homepage, u => { setHome(u); toast('The heart button now opens it'); }), web() && item('heart', 'Use the open page', () => setHome(cur().url))], 300);
+$('#webb').oncontextmenu = e => {
+  e.preventDefault();
+  pop($('#webb').getBoundingClientRect(), [web() && cur().url !== homepage && item('heart', 'Make this page My website', () => { setHome(cur().url); toast('The heart button now opens this page'); }), item('new', 'Type an address', typeHome),
+    homepage && item('undo', 'Clear it', () => setHome('')), item('gear', 'Settings', () => show('settings'))]);
+};
+function homeRow() {
+  const i = el('input', { value: homepage, placeholder: 'example.com', ariaLabel: 'Address of My website', dir: 'ltr', autocomplete: 'off', spellcheck: false, onchange: () => setHome(i.value) });
+  return [row('My website', 'The website that the heart button and ⌃⌘H open. Encrypted on this Mac.', el('div.stack.hp', {}, i, web() ? el('button.btn', { onclick: () => setHome(cur().url) }, 'Use the open page') : null, homepage ? el('button.btn', { onclick: () => setHome('') }, 'Clear') : null)),
+    row('Learn what I use', 'The house button and new tabs open your start page. To put your sites and news first, the browser counts site visits and words from page titles, encrypted on this Mac and never sent. Older use fades. Mail, banks, chats and health sites only count as visits. Turning this off forgets it all.', sw('learnUse', S.learnUse)),
+    row('News on the start page', 'Headlines straight from the publishers and The World Now (news.sala.company), which gathers many more. Reports of the same thing become one. Fetched at most every half hour while you look at the page. They see your internet address, as with any visit, but not what you like: sorting happens on this Mac.', sw('news', S.news)),
+    row('Forget what it learned', 'Your sites, interests and what you hid. Your note and feeds stay.', el('button.btn', { onclick: () => { post('startForget'); toast('Forgotten'); } }, 'Forget'))];
+}

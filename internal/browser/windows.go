@@ -68,7 +68,7 @@ func (a *App) toWin(win int, fn string, v any) {
 }
 
 // here are the messages meant only for the window in use.
-var here = []string{"notice", "menu", "closePanels", "site", "quote", "askHome", "undo"}
+var here = []string{"notice", "menu", "closePanels", "site", "quote", "askHome", "undo", "used"}
 
 func (a *App) addWindow() *window {
 	a.nextWin++

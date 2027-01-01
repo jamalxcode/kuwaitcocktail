@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jamalxcode/kuwaitcocktail/internal/page"
 	"github.com/jamalxcode/kuwaitcocktail/internal/privacy"
 )
 
@@ -20,19 +21,25 @@ type room map[string]string // what one origin stores
 // rooms is guarded by App.mu.
 type rooms struct {
 	kept map[string]room         // origin →
+	dbs  map[string]string       // origin → its small databases (IndexedDB), as page.js packs them
 	put  map[int]map[string]bool // jar → origins that have been open there, which must not be filled again
 }
 
-const roomsName = "storage"
+const roomsName, basesName = "storage", "databases"
 
 func (a *App) openRooms() {
-	a.rooms = rooms{map[string]room{}, map[int]map[string]bool{}}
-	raw, err := a.Secrets.Get(roomsName)
-	if err == nil && raw != "" {
-		err = json.Unmarshal([]byte(raw), &a.rooms.kept)
+	a.rooms = rooms{map[string]room{}, map[string]string{}, map[int]map[string]bool{}}
+	for name, v := range map[string]any{roomsName: &a.rooms.kept, basesName: &a.rooms.dbs} {
+		raw, err := a.Secrets.Get(name)
+		if err == nil && raw != "" {
+			err = json.Unmarshal([]byte(raw), v)
+		}
+		if err != nil {
+			a.shut[name] = true
+		}
 	}
-	if err != nil {
-		a.shut[roomsName] = true
+	if a.rooms.dbs == nil {
+		a.rooms.dbs = map[string]string{}
 	}
 	if a.rooms.kept == nil {
 		a.rooms.kept = map[string]room{}
@@ -54,20 +61,35 @@ func (a *App) saveRooms() {
 		b, _ := json.Marshal(a.rooms.kept)
 		return string(b)
 	})
+	a.persist(basesName, func() string {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		maps.DeleteFunc(a.rooms.dbs, func(o, _ string) bool { return a.stays[privacy.Site(o)] == nil })
+		if len(a.rooms.dbs) == 0 {
+			return ""
+		}
+		b, _ := json.Marshal(a.rooms.dbs)
+		return string(b)
+	})
 }
 
 // furnish has a tab fill the storage of kept sites that are new to its jar. Call with
 // mu held, after OpenTab.
 func (a *App) furnish(t *tab) {
-	fill := map[string]room{}
+	fill, dbs := map[string]room{}, map[string]json.RawMessage{}
 	if !t.Once && !slices.Contains(a.behind, t) {
 		for o, r := range a.rooms.kept {
 			if len(r) > 0 && a.stays[privacy.Site(o)] != nil && !a.rooms.put[t.container][o] {
 				fill[o] = r
 			}
 		}
+		for o, s := range a.rooms.dbs {
+			if a.stays[privacy.Site(o)] != nil && !a.rooms.put[t.container][o] {
+				dbs[o] = json.RawMessage(s)
+			}
+		}
 	}
-	if len(fill) == 0 {
+	if len(fill)+len(dbs) == 0 {
 		if t.filled {
 			t.filled = false
 			a.Host.Seed(t.ID, "")
@@ -76,7 +98,11 @@ func (a *App) furnish(t *tab) {
 	}
 	t.filled = true
 	b, _ := json.Marshal(fill)
-	a.Host.Seed(t.ID, `(()=>{const r=(`+string(b)+`)[location.origin];try{if(r&&!localStorage.length)for(const k in r)localStorage.setItem(k,r[k])}catch{}})()`)
+	d, err := json.Marshal(dbs)
+	if err != nil {
+		d = []byte("{}")
+	}
+	a.Host.Seed(t.ID, `(()=>{const r=(`+string(b)+`)[location.origin];try{if(r&&!localStorage.length)for(const k in r)localStorage.setItem(k,r[k])}catch{}})();`+page.Refill+`(`+string(d)+`)`)
 }
 
 // moved in: an origin has opened in a jar. Call with mu held.
@@ -89,7 +115,7 @@ func (a *App) movedIn(t *tab, url string) {
 		a.rooms.put[t.container] = map[string]bool{}
 	}
 	a.rooms.put[t.container][o] = true
-	if a.rooms.kept[o] != nil {
+	if a.rooms.kept[o] != nil || a.rooms.dbs[o] != "" {
 		for _, x := range a.tabs {
 			if x.container == t.container && x.filled {
 				a.furnish(x)
@@ -126,15 +152,31 @@ func (a *App) captureRoom(ctx context.Context, id int) {
 	if err != nil || json.Unmarshal([]byte(s), &r) != nil || r.Items == nil {
 		return
 	}
+	var d struct {
+		Origin string
+		List   json.RawMessage
+	}
+	s, err = a.Host.Call(ctx, id, 0, "databases", map[string]any{})
+	known := err == nil && json.Unmarshal([]byte(s), &d) == nil && d.Origin == r.Origin && len(d.List) > 0 && d.List[0] == '['
+	dbs := string(d.List)
+	if dbs == "[]" {
+		dbs = ""
+	}
 	a.mu.Lock()
-	same := maps.Equal(a.rooms.kept[r.Origin], r.Items)
-	if !same && a.stays[privacy.Site(r.Origin)] != nil {
-		a.rooms.kept[r.Origin] = r.Items
-	} else {
-		same = true
+	changed := false
+	if a.stays[privacy.Site(r.Origin)] != nil {
+		if !maps.Equal(a.rooms.kept[r.Origin], r.Items) {
+			a.rooms.kept[r.Origin], changed = r.Items, true
+		}
+		if known && a.rooms.dbs[r.Origin] != dbs {
+			changed = true
+			if a.rooms.dbs[r.Origin] = dbs; dbs == "" {
+				delete(a.rooms.dbs, r.Origin)
+			}
+		}
 	}
 	a.mu.Unlock()
-	if !same {
+	if changed {
 		a.saveRooms()
 	}
 }

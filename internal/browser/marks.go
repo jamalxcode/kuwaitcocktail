@@ -97,6 +97,7 @@ func (a *App) sendBook() {
 	stay := slices.Sorted(maps.Keys(a.stays))
 	a.mu.Unlock()
 	a.toUI("book", map[string]any{"items": items, "never": never, "stay": append([]string{}, stay...)})
+	a.saveIcons()
 }
 
 func (a *App) deleteBook() {
@@ -366,6 +367,7 @@ func (a *App) forget(site string) {
 	if site == "" {
 		return
 	}
+	a.dropIcons(site)
 	if a.stays[site] != nil {
 		delete(a.stays, site)
 		clear(a.public)

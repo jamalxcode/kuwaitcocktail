@@ -141,6 +141,15 @@ Asking a model which AI fits would send the words before the user sees a cost. A
 ### Undo claims only what it can do
 Each reversible step keeps how to take it back: what a field held, the page before, the tab that was open. Before undoing, the browser checks that the page and the field are still as the assistant left them, and otherwise says why not. Buttons pressed on a site are never offered, because a site rarely has a way back.
 
+### Site icons come from the page in front
+Browsers usually fetch an icon file for every site. Here the page that is open anyway is searched for an icon written into it or for its logo, which is drawn to a small picture on the Mac. This finds fewer icons, so asking the site is offered as a choice, and then only the site itself or a server the page has used already. Icons are kept on disk only for bookmarks and pinned sites, because a folder of icons would otherwise be a list of visited sites.
+
+### Sign-ins in databases are put back before the page looks
+Opening a database makes later requests for it wait. So a script that runs before the page opens each kept database first and fills it, and the page then finds it complete. A database is kept whole or not at all: one with files, with keys that cannot leave the browser, or of more than about 3 MB is left out.
+
+### Few tools for newcomers, no change for others
+Taking buttons away from someone who knows where they are is worse than a full bar. The short bar is therefore only the start for new users. *More* lists the rest, so nothing has to be remembered.
+
 ## Testing
 
 - **Unit tests** cover policy, consent, routing, bookmarks, cookie rules and settings, and run with Go's race detector.

@@ -232,7 +232,7 @@ func newChecks(r *rig) {
 	eval("ta.value = ''; ta.oninput()")
 
 	// Settings with everything in them.
-	eval("show('settings')")
+	eval("show('settings'); setMore = true; sift()")
 	wait(200)
 	for i, h := range []string{"AIs on this Mac", "Chats and voice", "Browsing privacy", "Move to another Mac"} {
 		b, _ := json.Marshal(h)

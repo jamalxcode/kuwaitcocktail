@@ -104,6 +104,8 @@ type Settings struct {
 	StartOff      map[string]bool   `json:"startOff"`      // parts of the start page not wanted
 	BarLabels     bool              `json:"barLabels"`     // names under the tools
 	Tools         map[string]int    `json:"tools"`         // times a tool outside the bar was used; -1 takes one out
+	Simple        bool              `json:"simple"`        // few tools at first; others appear once used
+	SiteIcons     string            `json:"siteIcons"`     // off, seen (made from open pages) or ask (the site)
 	Tips          bool              `json:"tips"`          // explain a feature when it first helps
 	Seen          map[string]bool   `json:"seen"`          // tips already shown
 	Bubble        bool              `json:"bubble"`        // offer help with selected text
@@ -114,7 +116,7 @@ type Settings struct {
 
 func Defaults() Settings {
 	s := Settings{
-		SleepMinutes: 30, BarLabels: true, Tips: true, Bubble: true, Previews: true,
+		SleepMinutes: 30, SiteIcons: "seen", BarLabels: true, Tips: true, Bubble: true, Previews: true,
 		Model: "auto", Router: "anthropic/claude-haiku-5.5", Slots: map[string]string{},
 		Approval: ApproveSensitive, AskShare: true, HidePersonal: true, ZDR: true, DenyTraining: true,
 		Search: "duckduckgo", BlockTrackers: true, BlockAds: true, HideBanners: true, Disguise: true, CookieMinutes: 5, SidebarWidth: 400, AutoBookmarks: true, TaskLimit: 1, AutoUpdate: true, LearnUse: true, News: true, NewsOff: map[string]bool{}, StartOff: map[string]bool{},
@@ -139,6 +141,7 @@ func Open(dir string) (*Store, error) {
 	st := &Store{path: filepath.Join(dir, "settings.json"), s: Defaults()}
 	b, err := os.ReadFile(st.path)
 	if os.IsNotExist(err) {
+		st.s.Simple = true // only for someone new: nobody else loses a button
 		return st, nil
 	}
 	if err == nil {
@@ -182,6 +185,9 @@ func (s *Settings) fix() {
 	}
 	if s.MonthLimit < 0 {
 		s.MonthLimit = 0
+	}
+	if s.SiteIcons != "off" && s.SiteIcons != "ask" {
+		s.SiteIcons = d.SiteIcons
 	}
 	if s.Language == "" {
 		s.Language = d.Language

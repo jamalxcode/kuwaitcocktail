@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.15.0 – 2027-01-01
+
+- **Staying signed in works on more sites.** Besides cookies and local storage, the browser now keeps the small databases (IndexedDB) in which many web apps store a sign-in. Encrypted, and only for sites where you chose *Stay signed in here*.
+- **Icons of websites** on tabs, bookmarks and the start page, made from pages you have open: an icon written into the page, or its logo. Nobody is asked for them. Many sites show their icon only when asked, so *Settings → Icons of websites* can let the browser ask the site you are on, or go back to letters.
+- **Search in Settings.** Everyday settings come first, and the others wait under *Advanced settings*.
+- **More** in the tools bar holds every tool that is not in the bar.
+- **Keep it simple.** New users start with six tools: Find, Save, Translate, Summarize, Downloads and Ledger. The terminal and remote computers join with their first use, the others after three, and recording and torrents show their buttons once needed. If you already use the browser, your bar stays as it is; *Start again with six tools* is in the bar’s menu and in Settings.
+- Inside: the interface is now a style sheet and 17 scripts instead of one file.
+
 ## 0.14.0 – 2027-01-01
 
 Easier to use, with everything still there.
