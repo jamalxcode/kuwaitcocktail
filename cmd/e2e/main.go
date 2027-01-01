@@ -604,6 +604,18 @@ func main() {
 		time.Sleep(150 * time.Millisecond)
 		check(st.Get().Search == "ib", "update button goes dark again", st.Get().Search)
 
+		// The Assistant button names the model in use.
+		asst := func(js, want, pic string) {
+			host.EvalUI(js + "; save({ search: $('#aside').innerText.replace(/\\s+/g, ' ').trim() })")
+			time.Sleep(300 * time.Millisecond)
+			check(st.Get().Search == want, "assistant button: "+want, st.Get().Search)
+			shot(host, 0, out+"/assistant-"+pic+".jpg")
+		}
+		asst("choice = null; drawModel()", "Assistant Auto", "auto")
+		asst("kc.agent({ type: 'model', choice: { model: 'anthropic/claude-sonnet-5.6' } })", "Assistant Auto: Claude Sonnet 5.6", "routed")
+		asst("S.model = 'openai/gpt-6.2-sol'; drawModel()", "Assistant GPT 6.2 Sol", "pinned")
+		host.EvalUI("S.model = 'auto'; choice = null; drawModel()")
+
 		// Every field takes typing and pasting: no handler may cancel ordinary keys.
 		host.EvalUI(`(() => { kc.key({ set: false, error: '' }); clearChat(); show('settings'); kc.agent({ type: 'ask', id: 9999, kind: 'question', text: 'q' }); $('#empty').hidden = false; drawEmpty();
 			const all = [...document.querySelectorAll('input:not([type=checkbox]):not([type=date]), textarea')], bad = all.filter(i => ['a', 'v'].some(k => !i.dispatchEvent(new KeyboardEvent('keydown', { key: k, metaKey: k === 'v', bubbles: true, cancelable: true }))));

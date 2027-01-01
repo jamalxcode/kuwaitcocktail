@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4 – 2027-01-01
+
+- The sidebar button is now an Assistant button that also shows which AI model is in use.
+
 ## 0.3.3 – 2027-01-01
 
 - The update button is now at the end of the tools bar. It moves to the top toolbar if the tools bar is hidden.

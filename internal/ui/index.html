@@ -58,6 +58,13 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 #site dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; flex: 1; max-height: 130px; overflow: auto; }
 #site dt { color: var(--dim); } #site dd { margin: 0; user-select: text; -webkit-user-select: text; }
 
+#aside { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 11px 0 9px; margin-left: 3px; border-radius: 10px; color: var(--dim); flex: none; }
+#aside:hover { background: var(--hover); } #aside.on { background: var(--raise); box-shadow: inset 0 0 0 1px var(--line); }
+#aside svg { width: 19px; height: 19px; stroke-width: 1.4; } #aside b { font-size: 14px; font-weight: 600; }
+#aside small { font-size: 12px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 8px; border-left: 1px solid var(--line); }
+#aside.busy small { color: var(--accent); }
+@media (max-width: 920px) { #aside small { display: none; } }
+
 /* bars the user can move to any side of the page */
 .dock { position: absolute; display: flex; align-items: center; gap: 2px; z-index: 1; overflow: auto; scrollbar-width: none; touch-action: none; }
 .dock::-webkit-scrollbar { display: none; }
@@ -186,6 +193,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
   <symbol id="i-gear" viewBox="0 0 16 16"><path d="M2 4.500h6M12 4.500h2M2 11.500h2M8 11.500h6"/><circle cx="10" cy="4.500" r="1.800"/><circle cx="6" cy="11.500" r="1.800"/></symbol>
   <symbol id="i-new" viewBox="0 0 16 16"><path d="M7 3H4.500A1.500 1.500 0 0 0 3 4.500v7A1.500 1.500 0 0 0 4.500 13h7a1.500 1.500 0 0 0 1.500-1.500V9M12.500 2.500l1 1L8 9l-1.800.800L7 8z"/></symbol>
   <symbol id="i-update" viewBox="0 0 16 16"><path d="M8 2.500v7M5 6.700l3 3 3-3M3 11.500v2h10v-2"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 16 16"><path d="M8 2.200c3.400 0 6 2.300 6 5.300s-2.600 5.300-6 5.300c-.700 0-1.400-.100-2-.300L2.600 13.700l.900-2.700C2.600 10.100 2 8.900 2 7.500c0-3 2.600-5.300 6-5.300z"/><path d="M6.200 6.600v1M9.800 6.600v1"/></symbol>
   <symbol id="i-grip" viewBox="0 0 16 16"><path d="M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01" stroke-width="2"/></symbol>
   <symbol id="i-find" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.500"/><path d="m10.500 10.500 3 3"/></symbol>
   <symbol id="i-in" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.500"/><path d="m10.500 10.500 3 3M7 5.200v3.600M5.200 7h3.600"/></symbol>
@@ -210,7 +218,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
   </form>
   <button class="ib" id="upd" title="Check for updates" aria-label="Check for updates"><svg><use href="#i-update"/></svg></button>
   <button class="ib" id="gear" title="Settings (⌘,)" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
-  <button class="ib" id="aside" title="AI sidebar (⌘E)" aria-label="AI sidebar"><svg><use href="#i-side"/></svg></button>
+  <button id="aside" title="Assistant (⌘E)"><svg><use href="#i-chat"/></svg><b>Assistant</b><small></small></button>
 </div>
 <div class="tray" id="find" hidden><input placeholder="Find on page" aria-label="Find on page"><button class="ib" data-b="1" aria-label="Previous"><svg style="rotate:180deg"><use href="#i-down"/></svg></button><button class="ib" data-b="" aria-label="Next"><svg><use href="#i-down"/></svg></button><button class="btn" data-x>Done</button></div>
 <div class="tray" id="site" hidden><dl></dl><button class="btn" data-x>Done</button></div>
@@ -482,7 +490,9 @@ const save = v => post('settings', { value: v });
 const sw = (name, on) => el('input.sw', { type: 'checkbox', checked: on, onchange: e => save({ [name]: e.target.checked }) });
 const row = (title, about, ...ctl) => el('div.row', {}, el('div', {}, title, about && el('small', {}, about)), ...ctl);
 const choose = (name, opts, num) => { const s = el('select', { onchange: e => save({ [name]: num ? +e.target.value : e.target.value }), 'aria-label': name }, ...opts.map(([v, t]) => el('option', { value: v }, t))); s.value = S[name]; return s; };
-const modelName = id => models?.find(m => m.id === id)?.name || id;
+// Until the model list has been fetched, a readable name is made from the ID.
+const modelName = id => models?.find(m => m.id === id)?.name || id.replace(/^.*\//, '').split(/[-:]/).map(w => /^(gpt|glm)$/i.test(w) ? w.toUpperCase() : w[0]?.toUpperCase() + w.slice(1)).join(' ');
+const shortName = id => modelName(id).replace(/^.*?: /, '');
 const pickBtn = (slot, id) => el('button.pick', { onclick: () => openPicker(slot) }, el('span', {}, modelName(id)), icon('down'));
 function keyForm() {
   const i = el('input', { type: 'password', placeholder: 'sk-or-…', 'aria-label': 'OpenRouter API key', autocomplete: 'off' });
@@ -572,7 +582,11 @@ function drawModels() {
 function drawModel() {
   const auto = S.model === 'auto';
   $('#model span').textContent = auto ? 'Auto' : modelName(S.model);
-  $('#model small').textContent = auto && choice?.model ? modelName(choice.model).replace(/^.*: /, '') : '';
+  const used = auto && choice?.model ? shortName(choice.model) : '';
+  $('#model small').textContent = used;
+  // "Auto" until the router has picked a model, then the one doing the work.
+  const now = auto ? (used ? 'Auto: ' + used : 'Auto') : shortName(S.model);
+  $('#aside small').textContent = now; $('#aside').title = `Assistant, using ${now} (⌘E)`; $('#aside').classList.toggle('busy', busy);
 }
 
 // ---- chat
@@ -681,7 +695,7 @@ window.kc = {
   },
   agent(e) {
     if (e.type === 'user') { add(el('div.me', { dir: 'auto' }, e.text)); log.scrollTop = log.scrollHeight; if (!sideOpen) { sideOpen = true; layout(); } }
-    else if (e.type === 'state') { busy = !!e.busy; aiTab = e.tab || 0; drawSend(); draw(); }
+    else if (e.type === 'state') { busy = !!e.busy; aiTab = e.tab || 0; drawSend(); draw(); if (S) drawModel(); }
     else if (e.type === 'model') { choice = e.choice; drawModel(); if (e.choice.slot) add(el('div.route', {}, `Using ${modelName(e.choice.model).replace(/^.*: /, '')}${e.choice.why ? ': ' + e.choice.why : ''}`)); }
     else if (e.type === 'text') {
       let t = texts.get(e.id); if (!t) { t = { s: '', e: add(el('div.ai')) }; texts.set(e.id, t); }
