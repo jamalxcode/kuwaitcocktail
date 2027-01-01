@@ -132,6 +132,21 @@ func make(_ name: String) -> (SCNNode, V) {
             for (i, c) in [0xff7a1a, 0x35c3ff, 0x5dd98b].enumerated() { rgb(c).setFill(); NSBezierPath(ovalIn: NSRect(x: x + 30, y: 300 - CGFloat(i) * 130, width: 80, height: 80)).fill() }
         }))
         return (n, V(0.12, -0.38, 0))
+    case "view-one", "view-grid", "view-cols", "view-rows", "view-main": // ways to arrange tabs
+        let a = 0x5b9bff, b = 0x3fc98a, c = 0xffa53d, e = 0xa678f0
+        let w: CGFloat = 540, h: CGFloat = 420
+        let all: [String: [(CGFloat, CGFloat, CGFloat, CGFloat, Int)]] = [
+            "view-one": [(0, 0, 1, 1, a)],
+            "view-grid": [(0, 0.5, 0.5, 0.5, a), (0.5, 0.5, 0.5, 0.5, b), (0, 0, 0.5, 0.5, c), (0.5, 0, 0.5, 0.5, e)],
+            "view-cols": [(0, 0, 0.25, 1, a), (0.25, 0, 0.25, 1, b), (0.5, 0, 0.25, 1, c), (0.75, 0, 0.25, 1, e)],
+            "view-rows": [(0, 0.75, 1, 0.25, a), (0, 0.5, 1, 0.25, b), (0, 0.25, 1, 0.25, c), (0, 0, 1, 0.25, e)],
+            "view-main": [(0, 0.62, 1 / 3, 0.38, b), (1 / 3, 0.62, 1 / 3, 0.38, c), (2 / 3, 0.62, 1 / 3, 0.38, e), (0, 0, 1, 0.62, a)],
+        ]
+        n.addChildNode(display(2.7, 2.1, picture(w, h) { r in
+            rgb(0x1a2b31).setFill(); r.fill()
+            for (x, y, pw, ph, col) in all[name]! { rgb(col).setFill(); NSRect(x: x * w + 11, y: y * h + 11, width: pw * w - 22, height: ph * h - 22).fill() }
+        }))
+        return (n, V(0.12, -0.38, 0))
     case "remote":
         let d = display(2.3, 1.55, picture(460, 310) { r in
             NSGradient(colors: [rgb(0x0b57d0), rgb(0x35c3ff)])!.draw(in: r, angle: 60)
@@ -219,6 +234,13 @@ func make(_ name: String) -> (SCNNode, V) {
         if name == "shield" { n.addChildNode(node(solid(bez(line([(-0.42, 0.05), (-0.1, -0.28), (0.45, 0.42)], 0.24)), 0.16, 0.05), gloss(0xffffff), V(0, 0, 0.42))) }
         else { n.addChildNode(node(solid(bez(line([(0, 0.55), (0, -0.05)], 0.27)), 0.16, 0.05), gloss(0xffffff), V(0, 0, 0.42))); n.addChildNode(node(SCNSphere(radius: 0.15), gloss(0xffffff), V(0, -0.5, 0.42))) }
         return (n, V(0.05, -0.35, 0))
+    case "house":
+        n.addChildNode(node(box(0.36, 0.8, 0.4, 0.05), gloss(0x8a3b22), V(0.78, 0.85, -0.1)))
+        n.addChildNode(node(solid(poly([(-1.02, -1.25), (1.02, -1.25), (1.02, 0.15), (0, 1.05), (-1.02, 0.15)]), 0.9, 0.06), mat(0xfff3dc, rough: 0.35, coat: 0.6)))
+        n.addChildNode(node(solid(bez(line([(-1.35, 0.05), (0, 1.25), (1.35, 0.05)], 0.36)), 1.15, 0.1), gloss(0xe0442e)))
+        n.addChildNode(node(box(0.62, 0.95, 0.12, 0.05), gloss(0x2f6fd0), V(0, -0.78, 0.47)))
+        n.addChildNode(node(SCNSphere(radius: 0.07), gloss(0xffbe1a), V(0.18, -0.8, 0.56)))
+        return (n, V(0.2, -0.32, 0))
     case "star", "star-on":
         let p = (0..<10).map { i -> (CGFloat, CGFloat) in let a = half + CGFloat(i) * .pi / 5, r: CGFloat = i % 2 == 0 ? 1.5 : 0.72; return (r * cos(a), r * sin(a)) }
         n.addChildNode(node(solid(poly(p), 0.6, 0.2), name == "star" ? mat(0xc9d2d8, metal: 0.7, rough: 0.22, coat: 1) : mat(0xffbe1a, metal: 0.3, rough: 0.18, coat: 1)))
@@ -293,8 +315,8 @@ let studio = NSImage(size: NSSize(width: 1024, height: 512), flipped: false) { r
 }
 
 let out = CommandLine.arguments[1], big = 512
-let bar = ["find", "out", "in", "print", "spark", "term", "remote", "undo", "list", "trash", "update", "tabs-low", "tabs-top", "side-left", "side-right"]
-let small = ["back", "fwd", "down", "up", "x", "plus", "ok", "stop", "re", "shield", "shield-bad", "star", "star-on", "clock", "ghost", "key", "bell", "no", "gear", "new", "chat"]
+let bar = ["find", "out", "in", "print", "spark", "term", "remote", "undo", "list", "trash", "update", "tabs-low", "tabs-top", "side-left", "side-right", "view-one", "view-grid", "view-cols", "view-rows", "view-main"]
+let small = ["back", "fwd", "down", "up", "x", "plus", "ok", "stop", "re", "shield", "shield-bad", "star", "star-on", "clock", "ghost", "key", "bell", "no", "gear", "new", "chat", "house"]
 let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
 for name in bar + small {
     let size = bar.contains(name) ? 128 : 88, edge = size / 22

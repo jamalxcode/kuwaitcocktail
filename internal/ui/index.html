@@ -51,6 +51,9 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 .tab.load .fav { background: none !important; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; font-size: 0; }
 .tab.ai { outline: 2px solid var(--accent); outline-offset: -2px; }
 @keyframes spin { to { transform: rotate(1turn); } }
+#views { display: flex; gap: 1px; flex: none; } #views .ib { width: 34px; height: 32px; } #views .ib svg { width: 25px; height: 25px; }
+#views .ib[aria-pressed=true] { background: var(--raise); box-shadow: inset 0 0 0 1.5px var(--accent), 0 1px 2px #0003; }
+.tab.seen::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--c); }
 /* tabs along the bottom: the toolbar then holds the window buttons */
 .low #strip { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 8px; } .low #bar { height: 45px; padding: 0 10px 3px 88px; }
 .grow { flex: 1; align-self: stretch; min-width: 24px; }
@@ -93,7 +96,12 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 #page { position: absolute; left: 6px; bottom: 6px; border-radius: 10px; background: var(--panel); overflow: auto; }
 #rim { position: absolute; border-radius: 10px; pointer-events: none; z-index: 1; box-shadow: var(--sunk); }
 /* a dark screen needs a deeper lip to look set in */
-#page:has(#terms:not([hidden])) ~ #rim { box-shadow: inset 0 7px 11px #000d, inset 0 2px 3px #000, inset 5px 0 8px #0009, inset -5px 0 8px #0009, inset 0 -1.5px 1px #ffffff38, 0 1.5px 0 light-dark(#fff, #ffffff3d), 0 -1px 0 light-dark(#0c2a3166, #000); }
+#rim.dark, .pane.dark { --sunk: inset 0 7px 11px #000d, inset 0 2px 3px #000, inset 5px 0 8px #0009, inset -5px 0 8px #0009, inset 0 -1.5px 1px #ffffff38, 0 1.5px 0 light-dark(#fff, #ffffff3d), 0 -1px 0 light-dark(#0c2a3166, #000); }
+#rim[hidden] { display: block !important; visibility: hidden; }
+/* several tabs at once; the one in use has a ring in its colour */
+.pane { position: absolute; border-radius: 10px; pointer-events: none; z-index: 1; box-shadow: var(--sunk); } .pane.on { box-shadow: var(--sunk), 0 0 0 2.5px var(--c); }
+.pane .rest { box-shadow: var(--sunk); position: absolute; inset: 0; z-index: -1; border-radius: 10px; background: var(--panel); pointer-events: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; color: var(--dim); } .rest img { width: 56px; height: 56px; }
+.split #home { padding: 18px 16px; } .split #home > img { width: 56px; height: 56px; margin-bottom: 12px; } .split #home .note { display: none; }
 #glow { position: absolute; border-radius: 12px; pointer-events: none; background: linear-gradient(90deg, #ffc21a, #ff7a1a, #e0244f, #a3d92f, #ffc21a) 0 0/300% 100%; animation: flow 4s linear infinite; }
 @keyframes flow { to { background-position: -300% 0; } }
 @media (prefers-reduced-motion: reduce) { #glow, .tab.load .fav, #upd.new { animation: none; } }
@@ -153,7 +161,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 .ent pre { background: var(--raise); padding: 12px; border-radius: 8px; max-height: 420px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11.5px; user-select: text; -webkit-user-select: text; margin: 0 0 12px; }
 
 /* terminals */
-#terms { position: absolute; inset: 0; background: #0b1e24; border-radius: 10px; overflow: hidden; } .tm { position: absolute; inset: 14px 8px 9px 14px; }
+#terms > div { position: absolute; background: var(--tb, #0b1e24); border-radius: 10px; overflow: hidden; } .tm { position: absolute; inset: 14px 8px 9px 14px; }
 .join { display: flex; gap: 8px; margin: 12px 0 18px; } .join input { flex: 1; min-width: 0; background: var(--raise); border: 1px solid var(--line); border-radius: 8px; padding: 8px 11px; user-select: text; -webkit-user-select: text; } .join input + input { flex: 0 1 190px; }
 ::highlight(found) { background: #ffd43b; color: #0c2a31; } ::highlight(here) { background: #ff7a1a; color: #0c2a31; }
 #find span { color: var(--dim); min-width: 70px; font-variant-numeric: tabular-nums; } .ent .hit { color: var(--accent); }
@@ -234,15 +242,16 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
   <symbol id="i-stop" viewBox="0 0 16 16"><rect x="4.500" y="4.500" width="7" height="7" rx="1" fill="currentColor"/></symbol>
 </svg>
 
-<div id="strip"><div id="tabs" role="tablist"></div><button class="ib" id="newtab" title="New tab (⌘T)" aria-label="New tab"><svg><use href="#i-plus"/></svg></button><div class="grow"></div></div>
+<div id="strip"><div id="tabs" role="tablist"></div><button class="ib" id="newtab" title="New tab (⌘T)" aria-label="New tab"><svg><use href="#i-plus"/></svg></button><div class="grow"></div><div id="views" role="group" aria-label="Arrange tabs"></div></div>
 <div id="bar">
   <button class="ib" id="back" title="Back (⌘[)" aria-label="Back"><svg><use href="#i-back"/></svg></button>
   <button class="ib" id="fwd" title="Forward (⌘])" aria-label="Forward"><svg><use href="#i-fwd"/></svg></button>
+  <button class="ib" id="reload" title="Reload (⌘R)" aria-label="Reload"><svg><use href="#i-re"/></svg></button>
+  <button class="ib" id="homeb" title="Home page (⇧⌘H)" aria-label="Home page"><svg><use href="#i-house"/></svg></button>
   <form id="addr">
     <button type="button" class="ib" id="shield" title="Site privacy" aria-label="Site privacy"><svg><use href="#i-shield"/></svg></button>
     <input id="url" placeholder="Search or enter address" aria-label="Address" autocomplete="off" spellcheck="false">
     <button type="button" class="ib" id="star" title="Bookmark (⌘D)" aria-label="Bookmark" aria-haspopup="menu"><svg><use href="#i-star"/></svg></button>
-    <button type="button" class="ib" id="reload" title="Reload (⌘R)" aria-label="Reload"><svg><use href="#i-re"/></svg></button>
     <div id="prog"></div>
   </form>
   <button class="ib" id="upd" title="Check for updates" aria-label="Check for updates"><svg><use href="#i-update"/></svg></button>
@@ -268,8 +277,9 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
   <div id="settings" class="doc" hidden></div>
   <div id="ledger" class="doc" hidden></div>
   <div id="remote" class="doc" hidden></div>
-  <div id="terms" hidden></div>
 </main>
+<div id="terms" hidden></div>
+<div id="panes"></div>
 
 <div id="rim"></div>
 <div id="grip"></div>
@@ -320,7 +330,7 @@ const fav = u => el('span.fav', { style: `background-color:${hue(u)}` }, (host(u
 const kb = n => n < 1000 ? n + ' B' : n < 1e6 ? Math.round(n / 1000) + ' KB' : (n / 1e6).toFixed(1) + ' MB';
 const usd = n => n ? '$' + (n < .01 ? n.toFixed(4) : n.toFixed(2)) : '';
 
-let tabs = [], active = 0, S = null, slots = [], key = { set: true }, models = null, modelErr = '', ledger = [], panel = '', busy = false, aiTab = 0, choice = null, sideOpen = true, width = 400, pickFor = '', mark = null, book = { items: [], never: [] }, armed = false, dating = false;
+let tabs = [], panes = [], active = 0, S = null, slots = [], key = { set: true }, models = null, modelErr = '', ledger = [], panel = '', busy = false, aiTab = 0, choice = null, sideOpen = true, width = 400, pickFor = '', mark = null, book = { items: [], never: [] }, armed = false, dating = false;
 const cur = () => tabs.find(t => t.id === active) || { url: '', title: '' };
 
 // ---- layout: the web view sits exactly over #page
@@ -344,10 +354,22 @@ function layout() {
       : { left: '8px', right: '8px', top: at === 'top' ? px(box.top - 3) : 'auto', bottom: at === 'bottom' ? px(box.bottom - 2) : 'auto', height: px(size - 2), width: 'auto' });
     box[at] += size;
   }
-  const edge = box.right, right = sideOpen ? edge + width + 24 : edge, pad = busy && aiTab === active && !panel ? 3 : 0;
-  for (const e of [$('#page'), $('#rim')]) Object.assign(e.style, { top: box.top + 'px', right: right + 'px', bottom: box.bottom + 'px', left: box.left + 'px' });
-  Object.assign($('#glow').style, { top: box.top - 3 + 'px', right: right - 3 + 'px', left: box.left - 3 + 'px', bottom: box.bottom - 3 + 'px' });
-  $('#glow').hidden = !pad;
+  const edge = box.right, right = sideOpen ? edge + width + 24 : edge, split = !panel && panes.length > 1;
+  // The same sums as placeTabs in the native layer.
+  const W = Math.max(0, innerWidth - box.left - right) + 8, H = Math.max(0, innerHeight - box.top - box.bottom) + 8;
+  const put = (e, p, by = 0) => { const x = Math.round(p.x * W), y = Math.round(p.y * H); Object.assign(e.style, { left: box.left + x - by + 'px', top: box.top + y - by + 'px', width: Math.max(0, Math.round((p.x + p.w) * W) - 8 - x) + 2 * by + 'px', height: Math.max(0, Math.round((p.y + p.h) * H) - 8 - y) + 2 * by + 'px', right: 'auto', bottom: 'auto' }); };
+  const all = { x: 0, y: 0, w: 1, h: 1 }, spot = id => split ? panes.find(p => p.tab === id) : id === active ? all : null;
+  document.body.classList.toggle('split', split);
+  put($('#page'), spot(active) || all); put($('#rim'), all); $('#rim').hidden = split; $('#rim').classList.toggle('dark', !!cur().term && !panel);
+  const glow = busy && !panel && spot(aiTab); $('#glow').hidden = !glow; if (glow) put($('#glow'), glow, 3);
+  $('#panes').replaceChildren(...(split ? panes : []).map(p => {
+    const t = tabs.find(t => t.id === p.tab) || {}, on = p.tab === active, blank = !on && !t.term && (!t.url || t.err);
+    const e = el('div.pane' + (on ? '.on' : '') + (t.term ? '.dark' : ''), { style: `--c: ${t.url ? hue(t.url) : 'var(--accent)'}` }, blank ? el('button.rest', { onclick: () => post('activate', { tab: p.tab }) }, t.err ? null : el('img', { src: $('#home img').src, alt: '' }), el('span', { dir: 'auto' }, t.err ? 'This page didn’t load' : 'New tab')) : null);
+    put(e, p); return e;
+  }));
+  for (const [id, t] of T) { const p = !panel && spot(id); t.box.hidden = !p; if (p) put(t.box, p); }
+  $('#terms').hidden = ![...T.values()].some(t => !t.box.hidden);
+  for (const b of $('#views').children) b.ariaPressed = b.dataset.v === (S?.tabLayout || 'one');
   $('#side').hidden = $('#grip').hidden = !sideOpen;
   Object.assign($('#side').style, { top: box.top + 'px', bottom: box.bottom + 16 + 'px', right: edge + 8 + 'px', width: width + 'px' });
   Object.assign($('#grip').style, { top: box.top + 'px', bottom: box.bottom + 'px', right: edge + width + 8 + 'px' });
@@ -356,6 +378,9 @@ function layout() {
   fitTerm();
 }
 addEventListener('resize', () => { closeMenu(); closeSug(); layout(); });
+
+// ---- arranging tabs
+$('#views').append(...[['one', 'One tab'], ['grid', 'Grid of four tabs'], ['cols', 'Four tabs side by side'], ['rows', 'Four tabs stacked'], ['main', 'First tab large, three above it']].map(([v, t]) => el('button.ib', { title: t, 'aria-label': t, 'data-v': v, onclick: () => post('arrange', { text: v }) }, icon('view-' + v))));
 
 // ---- tools and bookmark bars
 const SIDES = [['top', 'Under the address bar'], ['left', 'Left side'], ['right', 'Right side'], ['bottom', 'Bottom'], ['off', 'Hidden']];
@@ -392,7 +417,7 @@ const twin = t => t.title && tabs.some(x => x !== t && x.title === t.title && ho
 function drawTabs() {
   spread();
   $('#tabs').replaceChildren(...tabs.map((t, i) => {
-    const e = el('div.tab' + (t.id === active ? '.on' : '') + (t.loading ? '.load' : '') + (busy && t.id === aiTab ? '.ai' : ''), { title: [t.title || 'New tab', t.url].filter(Boolean).join('\n'), style: `--c: ${hue(t.url)}`, role: 'tab', 'aria-selected': t.id === active, draggable: false },
+    const e = el('div.tab' + (t.id === active ? '.on' : panes.length > 1 && panes.some(p => p.tab === t.id) ? '.seen' : '') + (t.loading ? '.load' : '') + (busy && t.id === aiTab ? '.ai' : ''), { title: [t.title || 'New tab', t.url].filter(Boolean).join('\n'), style: `--c: ${hue(t.url)}`, role: 'tab', 'aria-selected': t.id === active, draggable: false },
       t.term ? icon(t.remote ? 'remote' : 'term') : fav(t.url), busy && t.id === aiTab ? icon('spark') : t.once ? icon('ghost') : null, el('span.ttl', { dir: 'auto' }, t.title || host(t.url) || 'New tab', twin(t) ? el('small', {}, ' ' + host(t.url)) : null),
       el('button.x', { 'aria-label': 'Close tab', onclick: ev => { ev.stopPropagation(); post('close', { tab: t.id }); } }, icon('x')));
     e.onauxclick = ev => ev.button === 1 && post('close', { tab: t.id });
@@ -420,7 +445,7 @@ function drawBar() {
   const open = t.url && !t.secure && !t.loading && t.url.startsWith('http:');
   $('#shield').querySelector('use').setAttribute('href', open ? '#i-shield-bad' : '#i-shield'); $('#shield').title = open ? 'Not encrypted' : 'Site privacy';
   Object.assign($('#prog').style, { width: (t.loading ? Math.max(8, t.progress * 100) : 100) + '%', opacity: t.loading ? 1 : 0 });
-  $('#home').hidden = !!panel || !!t.url || !!t.term; $('#terms').hidden = !!panel || !t.term; $('#remote').hidden = panel !== 'remote'; $('#fail').hidden = !!panel || !t.err;
+  $('#home').hidden = !!panel || !!t.url || !!t.term; $('#remote').hidden = panel !== 'remote'; $('#fail').hidden = !!panel || !t.err;
   $('#settings').hidden = panel !== 'settings'; $('#ledger').hidden = panel !== 'ledger';
   drawTools();
   if (t.err) $('#fail p').textContent = `${t.err} ${t.url}`;
@@ -432,6 +457,7 @@ for (const e of [$('#strip'), $('#bar')]) {
 }
 $('#newtab').onclick = () => { closePanels(); post('new'); focusUrl(); };
 $('#back').onclick = () => post('nav', { text: 'back' }); $('#fwd').onclick = () => post('nav', { text: 'forward' });
+$('#homeb').onclick = () => { closePanels(); post('home'); };
 $('#reload').onclick = () => post('nav', { text: cur().loading ? 'stop' : 'reload' });
 $('#fail button').onclick = () => post('nav', { text: 'reload' });
 $('#star').onclick = () => $('#bm').hidden ? openMenu() : closeMenu();
@@ -455,7 +481,7 @@ function suggest() {
   $('#sug').hidden = false; drawSug();
 }
 function drawSug() {
-  const m = $('#sug'), p = $('#page').getBoundingClientRect(), b = $('#addr').getBoundingClientRect();
+  const m = $('#sug'), p = $('#rim').getBoundingClientRect(), b = $('#addr').getBoundingClientRect();
   m.replaceChildren(...sug.map((s, i) => el('button' + (i === at ? '.on' : ''), { role: 'option', tabIndex: -1, 'aria-selected': i === at, onpointerdown: e => { e.preventDefault(); take(s); } }, fav(s.url), el('span', { dir: 'auto' }, s.title), el('small', {}, s.tab ? 'Open tab' : host(s.url)))));
   const x = Math.max(6, b.left - p.left), w = Math.min(b.width, p.width - x - 6);
   Object.assign(m.style, { left: p.left + x + 'px', top: p.top + 5 + 'px', width: w + 'px' });
@@ -529,7 +555,7 @@ function drawMenu() {
   ].filter(Boolean);
   if (date.value === '' && dating && m.querySelector('input')?.value) date.value = m.querySelector('input').value;
   m.replaceChildren(...kids);
-  const p = $('#page').getBoundingClientRect(), s = $('#star').getBoundingClientRect(), w = 366;
+  const p = $('#rim').getBoundingClientRect(), s = $('#star').getBoundingClientRect(), w = 366;
   const x = Math.max(6, Math.min(s.right - w, p.right - w - 6) - p.left);
   Object.assign(m.style, { left: p.left + x + 'px', top: p.top + 5 + 'px', maxHeight: p.height - 11 + 'px' });
   if (at >= 0) m.querySelectorAll('button')[at]?.focus();
@@ -653,7 +679,7 @@ async function loadLook(d) {
     look.family = (ok.includes('normalnormal') ? 'kc-term, ' : '') + JSON.stringify(f.family) + ', ui-monospace, Menlo, monospace'; look.size = Math.min(40, Math.max(9, f.size));
   }
   look.cursor = ['block', 'underline', 'bar'][d.cursor] || 'block'; look.blink = d.blink == null || !!d.blink;
-  look.theme = d.theme || {}; if (look.theme.background) $('#terms').style.background = look.theme.background;
+  look.theme = d.theme || {}; if (look.theme.background) $('#terms').style.setProperty('--tb', look.theme.background);
   look.ready = true;
   for (const t of T.values()) Object.assign(t.x.options, { fontFamily: look.family, fontSize: look.size, cursorStyle: look.cursor, cursorBlink: look.blink, theme: { ...t.x.options.theme, ...look.theme } });
   fitTerm();
@@ -666,17 +692,19 @@ function termOf(id) {
   let t = T.get(id); if (t) return t;
   const x = new Terminal({ fontFamily: look.family, fontSize: look.size, cursorStyle: look.cursor, scrollback: 5000, cols: 100, rows: 30, cursorBlink: look.blink, allowProposedApi: false,
     theme: { background: '#0b1e24', foreground: '#eaf3f1', cursor: '#ff9142', selectionBackground: '#ffffff40', black: '#173840', brightBlack: '#6d8b91', red: '#ff7b7b', brightRed: '#ff9f9f', green: '#a3d92f', brightGreen: '#c0ee5b', yellow: '#ffc21a', brightYellow: '#ffd75e', blue: '#74a9ff', brightBlue: '#9cc2ff', magenta: '#d79bff', brightMagenta: '#e6beff', cyan: '#5fd6cf', brightCyan: '#8fe9e3', white: '#dbe7e5', brightWhite: '#ffffff', ...look.theme } });
-  t = { x, fit: new FitAddon.FitAddon(), e: el('div.tm', { hidden: true }), open: false, mark: null }; x.loadAddon(t.fit); $('#terms').append(t.e);
+  t = { x, fit: new FitAddon.FitAddon(), e: el('div.tm'), open: false, mark: null }; x.loadAddon(t.fit);
+  t.box = el('div', { hidden: true, onpointerdown: () => { if (id !== active) post('activate', { tab: id }); } }, t.e); $('#terms').append(t.box);
   x.onData(d => post('termIn', { tab: id, text: d })); x.onResize(s => post('termSize', { tab: id, value: { cols: s.cols, rows: s.rows } }));
   T.set(id, t); return t;
 }
 function fitTerm() {
-  const c = cur(); if (!c.term || panel || !look.ready) return;
-  for (const [id, t] of T) t.e.hidden = id !== active;
-  const t = T.get(active); if (!t || !t.e.clientWidth) return;
-  const s = fontFor(t.e.clientWidth); if (t.x.options.fontSize !== s) t.x.options.fontSize = s;
-  const first = !t.open; if (first) { t.open = true; t.x.open(t.e); }
-  t.fit.fit(); if (first) { post('termSize', { tab: active, value: { cols: t.x.cols, rows: t.x.rows } }); if (!busy) t.x.focus(); }
+  if (panel || !look.ready) return;
+  for (const [id, t] of T) {
+    if (t.box.hidden || !t.e.clientWidth) continue;
+    const s = fontFor(t.e.clientWidth); if (t.x.options.fontSize !== s) t.x.options.fontSize = s;
+    const first = !t.open; if (first) { t.open = true; t.x.open(t.e); }
+    t.fit.fit(); if (first) { post('termSize', { tab: id, value: { cols: t.x.cols, rows: t.x.rows } }); if (!busy && id === active) t.x.focus(); }
+  }
 }
 function termText(t, what) {
   const b = t.x.buffer.active, end = b.baseY + b.cursorY, out = [];
@@ -817,15 +845,15 @@ let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.hidd
 
 // ---- messages from Go
 window.kc = {
-  tabs(d) { const sw = d.active !== active; tabs = d.tabs; active = d.active; mark = d.mark; if (sw) { closeMenu(); closeSug(); $('#site').hidden = $('#find').hidden = true; } draw(); if (sw && cur().term && !busy && !panel) setTimeout(() => T.get(active)?.x.focus(), 60); },
+  tabs(d) { const sw = d.active !== active; tabs = d.tabs; panes = d.panes || []; active = d.active; mark = d.mark; if (sw) { closeMenu(); closeSug(); $('#site').hidden = $('#find').hidden = true; } draw(); if (sw && cur().term && !busy && !panel) setTimeout(() => T.get(active)?.x.focus(), 60); },
   settings(d) { const first = !S; S = d.s; slots = d.slots; version = d.version; if (first) width = S.sidebarWidth; $('#appr').value = S.approval; drawModel(); if (panel === 'settings') drawSettings(); draw(); },
   book(d) { book = d; drawFavs(); drawMarks(); if (panel === 'settings') drawSettings(); },
   term(d) {
-    if (d.gone) { const t = T.get(d.tab); if (t) { t.x.dispose(); t.e.remove(); T.delete(d.tab); } return; }
+    if (d.gone) { const t = T.get(d.tab); if (t) { t.x.dispose(); t.box.remove(); T.delete(d.tab); } return; }
     const t = termOf(d.tab);
     if (d.data) { const u = b64(d.data); t.x.write(u, () => post('termAck', { tab: d.tab, id: u.length })); }
     else if (d.again) t.x.reset(); else if (d.end) t.x.write('\r\n\x1b[2mEnded. Press Return to start again, or close this tab.\x1b[0m\r\n');
-    if (!t.open) fitTerm();
+    if (!t.open) layout();
   },
   termReady() { },
   termStyle(d) { loadLook(d || {}).catch(() => { look.ready = true; fitTerm(); }); },

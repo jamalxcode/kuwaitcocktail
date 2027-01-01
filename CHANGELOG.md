@@ -4,6 +4,8 @@
 
 - The browser updates itself. The update button and menu download the new version, check the developer’s signature, and install it when you press Restart now. Before this, they only opened the download page.
 - Tabs are now along the bottom of the window. A button in the tools bar, and Settings, move them between bottom and top.
+- Up to four tabs on screen at once. Five buttons at the end of the tab bar choose one tab, a grid, side by side, stacked, or one large with three above it. Click in a page to use it.
+- A home button beside the address bar, also ⇧⌘H, and the reload button is now next to it.
 - A second button moves the tools bar between left and right.
 
 ## 0.5.2 – 2027-01-01

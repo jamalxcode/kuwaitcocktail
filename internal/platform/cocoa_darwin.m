@@ -23,7 +23,9 @@ static void onMain(dispatch_block_t b) { dispatch_async(dispatch_get_main_queue(
 static NSWindow *win;
 static WKWebView *ui;
 static NSView *stage; // holds page views, above the UI
-static NSView *rim;   // the shadow on top of them
+static NSMutableDictionary<NSNumber *, NSValue *> *places; // the tabs on screen, in fractions of the stage
+static double paneGap;
+static int front; // the tab in use
 static NSMutableDictionary<NSNumber *, Tab *> *tabs;
 static NSMutableDictionary<NSNumber *, WKWebsiteDataStore *> *stores;
 static BOOL popover; // the UI shows through part of the page and takes its clicks
@@ -50,6 +52,7 @@ static NSMutableSet *activeDownloads;
 }
 @end
 
+static void placeTabs(void);
 @interface Stage : NSView
 @end
 @implementation Stage
@@ -58,6 +61,10 @@ static NSMutableSet *activeDownloads;
   if (popover) return nil;
   NSView *v = [super hitTest:p];
   return v == self ? nil : v;
+}
+- (void)layout {
+  [super layout];
+  placeTabs();
 }
 @end
 
@@ -100,6 +107,7 @@ static NSMutableSet *activeDownloads;
 @property int ident;
 @property int container;
 @property(strong) WKWebView *wv;
+@property(strong) NSView *pane; // holds the page and the shadow over its edge
 @property(strong) NSMutableDictionary<NSNumber *, WKFrameInfo *> *frames;
 @property int nextFrame;
 @property int pending;
@@ -158,8 +166,16 @@ static NSArray *watched(void) {
   _wv.allowsMagnification = YES;
   _wv.allowsLinkPreview = NO; // previews load pages without a click
   if (@available(macOS 13.3, *)) _wv.inspectable = YES;
-  _wv.hidden = YES;
-  [stage addSubview:_wv positioned:NSWindowBelow relativeTo:rim];
+  _pane = [[NSView alloc] initWithFrame:stage.bounds];
+  _pane.wantsLayer = YES;
+  _pane.layer.cornerRadius = 10;
+  _pane.layer.masksToBounds = YES;
+  _pane.hidden = YES;
+  Rim *rim = [[Rim alloc] initWithFrame:_pane.bounds];
+  rim.wantsLayer = YES;
+  rim.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+  _pane.subviews = @[ _wv, rim ];
+  [stage addSubview:_pane];
   for (NSString *k in watched()) [_wv addObserver:self forKeyPath:k options:0 context:NULL];
   return self;
 }
@@ -171,7 +187,7 @@ static NSArray *watched(void) {
   _wv.navigationDelegate = nil;
   _wv.UIDelegate = nil;
   [_wv.configuration.userContentController removeAllScriptMessageHandlers];
-  [_wv removeFromSuperview];
+  [_pane removeFromSuperview];
 }
 
 static BOOL sameOrigin(NSURL *a, NSURL *b) {
@@ -504,6 +520,7 @@ static void buildMenu(void) {
   item(m, @"Stop AI", @"stopai", @".", C);
   [m addItem:NSMenuItem.separatorItem];
   item(m, @"Reload", @"reload", @"r", C);
+  item(m, @"Home Page", @"home", @"h", C | Sh);
   item(m, @"Actual Size", @"zoomreset", @"0", C);
   item(m, @"Zoom In", @"zoomin", @"=", C);
   item(m, @"Zoom Out", @"zoomout", @"-", C);
@@ -595,19 +612,19 @@ void kcRun(const char *html, const char *js, const char *rules, const char *rule
     [ui setValue:@NO forKey:@"drawsBackground"];
     stage = [Stage new];
     stage.wantsLayer = YES;
-    stage.layer.cornerRadius = 10;
-    stage.layer.masksToBounds = YES;
-    rim = [[Rim alloc] initWithFrame:stage.bounds];
-    rim.wantsLayer = YES;
-    rim.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    [stage addSubview:rim];
+    places = [NSMutableDictionary new];
     root.subviews = @[ ui, stage ];
     stage.hidden = YES;
     win.contentView = root;
 
-    [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown
+    [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown
                                           handler:^NSEvent *(NSEvent *e) {
-                                            lastDown = e;
+                                            if (e.type == NSEventTypeLeftMouseDown) lastDown = e;
+                                            if (e.window == win && !stage.hidden && places.count > 1) {
+                                              NSView *v = [stage hitTest:[stage.superview convertPoint:e.locationInWindow fromView:nil]];
+                                              for (NSNumber *k in places)
+                                                if (k.intValue != front && v && [v isDescendantOf:tabs[k].pane]) emit("front", k.intValue, @"");
+                                            }
                                             return e;
                                           }];
     void (^start)(void) = ^{
@@ -673,13 +690,31 @@ void kcCloseTab(int tab) {
     [tabs removeObjectForKey:@(tab)];
   });
 }
-void kcShowTab(int tab) {
+static void placeTabs(void) {
+  NSSize s = stage.bounds.size;
+  for (NSNumber *k in tabs) {
+    NSValue *v = places[k];
+    NSRect r = v ? v.rectValue : NSMakeRect(0, 0, 1, 1);
+    // Whole points, so that neighbours and text stay sharp.
+    CGFloat x = round(r.origin.x * (s.width + paneGap)), y = round(r.origin.y * (s.height + paneGap));
+    NSRect f = NSMakeRect(x, y, MAX(0, round(NSMaxX(r) * (s.width + paneGap)) - paneGap - x), MAX(0, round(NSMaxY(r) * (s.height + paneGap)) - paneGap - y));
+    NSView *p = tabs[k].pane;
+    if (!NSEqualRects(p.frame, f)) p.frame = f;
+  }
+}
+void kcShow(const double *v, int n, int f, double gap) {
+  NSMutableDictionary *at = [NSMutableDictionary new];
+  for (int i = 0; i < n; i++, v += 5) at[@((int)v[0])] = [NSValue valueWithRect:NSMakeRect(v[1], v[2], v[3], v[4])];
   onMain(^{
-    Tab *t = tabs[@(tab)];
-    stage.hidden = t == nil;
-    for (Tab *o in tabs.allValues) o.wv.hidden = o != t;
-    if (t) [win makeFirstResponder:t.wv];
-    else [win makeFirstResponder:ui];
+    places = at;
+    paneGap = gap;
+    front = f;
+    stage.hidden = at.count == 0;
+    for (NSNumber *k in tabs) tabs[k].pane.hidden = at[k] == nil;
+    placeTabs();
+    NSView *to = at[@(f)] ? tabs[@(f)].wv : nil, *now = [win.firstResponder isKindOfClass:NSView.class] ? (NSView *)win.firstResponder : nil;
+    if (!to) to = ui;
+    if (!now || ![now isDescendantOf:to]) [win makeFirstResponder:to]; // a click has already done so
   });
 }
 void kcDropContainer(int c) {
@@ -912,7 +947,7 @@ void kcShot(int tab, int token) {
 void kcMouse(int tab, double x, double y, int clicks) {
   onMain(^{
     WKWebView *w = tabs[@(tab)].wv;
-    if (!w || w.hidden) return;
+    if (!w || tabs[@(tab)].pane.hidden) return;
     NSPoint p = [w convertPoint:NSMakePoint(x * w.pageZoom, y * w.pageZoom) toView:nil];
     NSEvent * (^ev)(NSEventType, int) = ^(NSEventType t, int n) {
       return [NSEvent mouseEventWithType:t location:p modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
@@ -925,11 +960,21 @@ void kcMouse(int tab, double x, double y, int clicks) {
     }
   });
 }
+// kcPress clicks at a point of the window the way the user would, for tests.
+void kcPress(double x, double y) {
+  onMain(^{
+    NSPoint p = NSMakePoint(x, win.contentView.bounds.size.height - y);
+    for (int i = 0; i < 2; i++)
+      [NSApp postEvent:[NSEvent mouseEventWithType:i ? NSEventTypeLeftMouseUp : NSEventTypeLeftMouseDown location:p modifierFlags:0
+                                         timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:win.windowNumber context:nil eventNumber:0 clickCount:1 pressure:!i]
+               atStart:NO];
+  });
+}
 void kcKey(int tab, const char *chars, int code, int mods) {
   NSString *c = S(chars);
   onMain(^{
     WKWebView *w = tabs[@(tab)].wv;
-    if (!w || w.hidden) return;
+    if (!w || tabs[@(tab)].pane.hidden) return;
     if (win.firstResponder != w) [win makeFirstResponder:w];
     for (int i = 0; i < 2; i++) {
       NSEvent *e = [NSEvent keyEventWithType:i ? NSEventTypeKeyUp : NSEventTypeKeyDown location:NSZeroPoint modifierFlags:mods

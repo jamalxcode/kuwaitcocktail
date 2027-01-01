@@ -139,8 +139,15 @@ func (cocoa) SetPopover(r Rect) {
 func (cocoa) OpenTab(t, c int, block, fraud bool) {
 	C.kcOpenTab(C.int(t), C.int(c), C.bool(block), C.bool(fraud))
 }
-func (cocoa) CloseTab(t int)      { C.kcCloseTab(C.int(t)) }
-func (cocoa) ShowTab(t int)       { C.kcShowTab(C.int(t)) }
+func (cocoa) CloseTab(t int) { C.kcCloseTab(C.int(t)) }
+func (cocoa) Show(v []View, front int) {
+	n := make([]C.double, 0, len(v)*5+1)
+	for _, p := range v {
+		n = append(n, C.double(p.Tab), C.double(p.X), C.double(p.Y), C.double(p.W), C.double(p.H))
+	}
+	n = append(n, 0) // never empty
+	C.kcShow(&n[0], C.int(len(v)), C.int(front), Gap)
+}
 func (cocoa) DropContainer(c int) { C.kcDropContainer(C.int(c)) }
 
 func (cocoa) ContainerSites(ctx context.Context, c int) (out []string, err error) {
@@ -209,6 +216,9 @@ func (cocoa) Screenshot(ctx context.Context, tab int) ([]byte, error) {
 	}
 	return base64.StdEncoding.DecodeString(s)
 }
+
+// Press clicks at a point of the window the way the user would, for tests.
+func (cocoa) Press(x, y float64) { C.kcPress(C.double(x), C.double(y)) }
 
 func (cocoa) Mouse(t int, x, y float64, clicks int) {
 	C.kcMouse(C.int(t), C.double(x), C.double(y), C.int(clicks))

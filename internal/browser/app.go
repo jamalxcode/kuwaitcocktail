@@ -61,6 +61,8 @@ type App struct {
 	nextTab   int
 	nextBox   int
 	closed    []string // addresses, for Reopen; memory only
+	panes     []int    // tabs on screen, by place
+	front     int      // the one in use when they were last arranged
 	overlay   bool     // settings or ledger cover the page
 	janitor   privacy.Janitor
 	dirty     bool
@@ -143,25 +145,29 @@ func (a *App) push() {
 				at = i
 			}
 		}
-		mark := a.mark(a.get(act))
+		mark, views := a.mark(a.get(act)), a.views()
 		a.mu.Unlock()
 		a.Host.SetTabs(names, at)
-		a.toUI("tabs", map[string]any{"tabs": tabs, "active": act, "mark": mark})
+		a.toUI("tabs", map[string]any{"tabs": tabs, "active": act, "mark": mark, "panes": views})
 	})
 }
 
 // show puts the right thing on screen. Call with mu held.
 func (a *App) show() {
-	t := a.get(a.active)
-	if t != nil && t.container == 0 && t.URL != "" && t.Err == "" { // reopened from last time
-		a.navigate(t, t.URL)
-		return
+	a.arrange()
+	for _, id := range a.panes {
+		if t := a.get(id); t != nil && t.container == 0 && t.URL != "" && t.Err == "" { // reopened from last time
+			a.navigate(t, t.URL)
+			return
+		}
 	}
-	if t != nil && t.container != 0 && t.Err == "" && !a.overlay {
-		a.Host.ShowTab(t.ID)
-	} else {
-		a.Host.ShowTab(0)
+	var on []platform.View
+	for _, v := range a.views() {
+		if t := a.get(v.Tab); t != nil && t.container != 0 && t.Err == "" && !a.overlay {
+			on = append(on, v)
+		}
 	}
+	a.Host.Show(on, a.active)
 	a.push()
 }
 
@@ -444,6 +450,11 @@ func (a *App) onEvent(e platform.Event) {
 			t.URL = f.URL
 		}
 		a.show()
+	case platform.EvFront:
+		if slices.Contains(a.panes, t.ID) && !a.overlay {
+			a.active = t.ID
+			a.show()
+		}
 	case platform.EvCrash:
 		t.Err, t.Loading = "This page stopped working.", false
 		a.show()
@@ -491,6 +502,10 @@ func (a *App) menu(cmd string) {
 		}
 	case "reopen":
 		a.reopen()
+	case "home":
+		a.overlay = false
+		a.toUI("closePanels", nil)
+		a.home()
 	case "next":
 		pick((idx + 1) % n)
 	case "prev":
@@ -509,6 +524,23 @@ func (a *App) menu(cmd string) {
 			return
 		}
 		a.toUI("menu", cmd) // location, bookmark, find…, settings, ledger, sidebar, erase
+	}
+}
+
+// home puts the home page in place of the page in use, which Reopen brings back.
+// A terminal keeps its tab. Call with mu held.
+func (a *App) home() {
+	t := a.get(a.active)
+	if t == nil || t.URL == "" && t.Term == "" {
+		a.show()
+		return
+	}
+	if i := slices.Index(a.panes, t.ID); i >= 0 && t.Term == "" {
+		a.panes[i] = a.nextTab + 1 // the same place on screen
+	}
+	a.open("", true, t.ID)
+	if t.Term == "" {
+		a.closeTab(t.ID)
 	}
 }
 
@@ -702,7 +734,19 @@ func (a *App) HandleUI(raw string) {
 				break
 			}
 		}
-		a.push()
+		a.sortPanes()
+		a.show()
+	case "arrange":
+		if slices.Contains(arrangements, c.Text) {
+			a.Store.Update(func(s *settings.Settings) { s.TabLayout = c.Text })
+			a.sortPanes()
+			a.overlay = false
+			a.toUI("closePanels", nil)
+			a.show()
+			a.sendSettings()
+		}
+	case "home":
+		a.home()
 	case "nav":
 		a.command(t.ID, c.Text)
 	case "reopen":

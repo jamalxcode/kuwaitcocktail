@@ -28,6 +28,7 @@ const (
 	EvNewTab   = "newtab"   // user cmd-clicked a link
 	EvClosed   = "closed"   // page called window.close()
 	EvFail     = "fail"     // navigation failed
+	EvFront    = "front"    // the user clicked in a page that was not the active one
 	EvCrash    = "crash"    // web content process died
 	EvDialog   = "dialog"   // alert/confirm/prompt opened ("" when it closes)
 	EvMenu     = "menu"     // menu command or shortcut
@@ -47,7 +48,21 @@ type Secrets interface {
 type Insets struct{ Top, Right, Bottom, Left float64 }
 
 // Rect is an area in points from the top left corner of the page area.
-type Rect struct{ X, Y, W, H float64 }
+type Rect struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+	W float64 `json:"w"`
+	H float64 `json:"h"`
+}
+
+// View places a tab. The Rect is in fractions of the page area; views next to each
+// other are Gap points apart.
+type View struct {
+	Tab int `json:"tab"`
+	Rect
+}
+
+const Gap = 8
 
 type Cookie struct {
 	Name     string  `json:"name"`
@@ -104,7 +119,9 @@ type Host interface {
 	// Containers are isolated in-memory cookie jars. Nothing in them reaches disk.
 	OpenTab(tab, container int, blockTrackers, fraudWarning bool)
 	CloseTab(tab int)
-	ShowTab(tab int) // 0 shows none, revealing the UI beneath
+	// Show puts these tabs on screen and the rest away; where none is, the UI beneath
+	// shows. The keyboard goes to front, or to the UI if that is not among them.
+	Show(views []View, front int)
 	DropContainer(container int)
 	ContainerSites(ctx context.Context, container int) ([]string, error)
 	Cookies(ctx context.Context, container int) ([]Cookie, error)

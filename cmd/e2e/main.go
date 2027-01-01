@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -692,10 +693,52 @@ func main() {
 		shot(host, 0, out+"/remote.jpg")
 		host.EvalUI("closePanels()")
 
+		// Several tabs at once.
+		arranged := front().ID
+		two := []int{app.Agent.Browser.Open(shop.URL+"/", false), app.Agent.Browser.Open(shop.URL+"/", false)}
+		ui("term")
+		for _, how := range []string{"grid", "cols", "rows", "main", "one"} {
+			host.EvalUI("document.querySelector('#views [data-v=" + how + "]').click()")
+			time.Sleep(700 * time.Millisecond)
+			host.EvalUI(`(() => { const r = [...document.querySelectorAll('.pane')].map(e => e.getBoundingClientRect()); let n = 0;
+				r.forEach((a, i) => r.slice(i + 1).forEach(b => { if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) n++; }));
+				save({ search: 'panes=' + r.length + ',overlaps=' + n + ',on=' + document.querySelectorAll('.pane.on').length + ',pressed=' + document.querySelector('#views [aria-pressed=true]').dataset.v }) })()`)
+			time.Sleep(200 * time.Millisecond)
+			want := "panes=4,overlaps=0,on=1,pressed=" + how
+			if how == "one" {
+				want = "panes=0,overlaps=0,on=0,pressed=one"
+			}
+			check(st.Get().Search == want, "tabs arranged: "+how, st.Get().Search)
+			if c := os.Getenv("KC_SNAP"); c != "" { // a command that saves the window to the given file
+				exec.Command(c, out+"/panes-"+how+".png").Run()
+			}
+		}
+		// Clicking in a page on screen makes it the one in use.
+		host.EvalUI("document.querySelector('#views [data-v=grid]').click()")
+		time.Sleep(500 * time.Millisecond)
+		term := front()
+		var at [3]float64
+		json.Unmarshal([]byte(peek("(() => { const p = panes.find(p => p.tab !== active && tabs.find(t => t.id === p.tab).url), r = $('#panes').children[panes.indexOf(p)].getBoundingClientRect(); return JSON.stringify([p.tab, r.right - 40, r.bottom - 40]) })()")), &at)
+		host.(interface{ Press(x, y float64) }).Press(at[1], at[2])
+		time.Sleep(400 * time.Millisecond)
+		check(term.Term != "" && front().ID == int(at[0]), "a click chooses among the tabs on screen", front().ID, at)
+		host.EvalUI("document.querySelector('#views [data-v=one]').click()")
+		ui("close", "tab", term.ID)
+		app.Agent.Browser.Activate(two[1])
+		time.Sleep(300 * time.Millisecond)
+		host.EvalUI("$('#homeb').click()")
+		time.Sleep(300 * time.Millisecond)
+		home := front()
+		check(home.URL == "" && home.ID != two[1], "the home button shows the home page", home)
+		shot(host, 0, out+"/home.jpg")
+		ui("close", "tab", home.ID)
+		ui("close", "tab", two[0])
+		app.Agent.Browser.Activate(arranged)
+		time.Sleep(200 * time.Millisecond)
 		// A terminal instead of a page.
 		ui("term")
 		time.Sleep(1500 * time.Millisecond)
-		term := front()
+		term = front()
 		host.EvalUI("T.get(active)?.x.input('echo typed-$((40+2))\\r')")
 		time.Sleep(700 * time.Millisecond)
 		seen, terr := app.Agent.Browser.TermText(ctx, term.ID, "all")

@@ -29,7 +29,7 @@ type host struct {
 }
 
 func (h *host) EvalUI(string)                {}
-func (h *host) ShowTab(int)                  {}
+func (h *host) Show([]platform.View, int)    {}
 func (h *host) SetTabs(l []string, _ int)    { boxMu.Lock(); h.menu = l; boxMu.Unlock() }
 func (h *host) OpenTab(int, int, bool, bool) { h.opened++ }
 func (h *host) Navigate(_ int, u string)     { boxMu.Lock(); h.gone = append(h.gone, u); boxMu.Unlock() }

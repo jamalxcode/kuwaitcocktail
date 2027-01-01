@@ -88,6 +88,7 @@ The rest is automatic. A website you visit twice, at least 30 minutes apart, is 
 ## Bars and tabs
 
 - **Bookmark bar**, under the address bar. ⌘-click opens a bookmark in a new tab.
+- **Several tabs at once.** The buttons at the end of the tab bar show one tab, a grid of four, four side by side, four stacked, or the first tab large with three above it. With fewer tabs they fill the space. Click in a page to use it: the address bar, the tools and the AI follow. Choosing a tab that is not on screen puts it in place of the one in use.
 - **Tools bar**, on the left: find, zoom, print, summarize with AI, terminal, remote computers, reopen closed tab, privacy ledger, erase, tools bar on the left or right, tabs at the bottom or top, updates.
 
 Drag either bar by its dotted handle to the top, left, right or bottom. Settings also sets the side, or hides them.
@@ -124,7 +125,7 @@ Websites you visit still see your IP address and make their own requests. The sh
 
 ## Shortcuts
 
-⌘T new tab · ⌥⌘T terminal · ⌥⌘R remote computers · ⌘L address · ⌘E AI sidebar · ⌘. stop AI · ⌘D bookmark · ⌘F find · ⇧⌘T reopen tab · ⇧⌘L ledger · ⇧⌘B bookmark bar · ⇧⌘K tools bar · ⇧⌘⌫ erase everything
+⌘T new tab · ⌥⌘T terminal · ⌥⌘R remote computers · ⌘L address · ⇧⌘H home page · ⌘E AI sidebar · ⌘. stop AI · ⌘D bookmark · ⌘F find · ⇧⌘T reopen tab · ⇧⌘L ledger · ⇧⌘B bookmark bar · ⇧⌘K tools bar · ⇧⌘⌫ erase everything
 
 ## Code
 
