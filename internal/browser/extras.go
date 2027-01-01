@@ -351,7 +351,8 @@ func (a *App) extraCommand(win int, cmd string, id int) bool {
 		site := ""
 		if t != nil {
 			if site = privacy.Site(t.web); site != "" {
-				a.freed[site] = true
+				a.freed[site], t.Locked = true, false
+				a.push()
 				a.loosen(t)
 			}
 		}

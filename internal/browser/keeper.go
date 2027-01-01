@@ -32,6 +32,7 @@ type savedTab struct {
 	On    bool   `json:"on,omitempty"`
 	Group string `json:"group,omitempty"`
 	Win   int    `json:"win,omitempty"`
+	Pin   bool   `json:"pin,omitempty"`
 }
 
 const staysName, tabsName = "signins", "tabs"
@@ -74,7 +75,7 @@ func (a *App) openKeeper() {
 			}
 			wins[s.Win] = w
 		}
-		open = append(open, &tab{ID: a.nextTab, URL: s.URL, Title: s.Title, Group: s.Group, Win: w.id}) // loads when first shown
+		open = append(open, &tab{ID: a.nextTab, URL: s.URL, Title: s.Title, Group: s.Group, Win: w.id, Pin: s.Pin}) // loads when first shown
 		if s.On || w.active == 0 {
 			w.active = a.nextTab
 		}
@@ -122,7 +123,7 @@ func (a *App) keepTabs() {
 		var l []savedTab
 		for _, t := range a.tabs {
 			if !t.Once && privacy.Site(t.URL) != "" && len(l) < 100 {
-				l = append(l, savedTab{t.URL, t.Title, t.ID == a.winOf(t).active, t.Group, t.Win})
+				l = append(l, savedTab{t.URL, t.Title, t.ID == a.winOf(t).active, t.Group, t.Win, t.Pin})
 			}
 		}
 		if len(l) > 0 {

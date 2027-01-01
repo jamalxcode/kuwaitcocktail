@@ -124,13 +124,22 @@ A personal page usually means an account that knows its user. Here the publisher
 
 News follows The World Now, whose lesson is that the number of different outlets on a story says more about its weight than any one headline. Reports are joined when their headlines share several telling words. **Cost:** some reports of one event stay apart, and now and then two events meet; the other headlines are one press away.
 
-Local home and Internet home are two buttons because one button that did either depended on a setting nobody remembers.
+The start page and My website are two buttons because one button that did either depended on a setting nobody remembers.
 
 ### A source has to be shown, not claimed
 A link to a page proves little if the page does not say it. Answers therefore carry a few words from the page, which the browser looks up in what the AI read before showing them as a source. **Cost:** slightly longer answers, and a right claim with a misquoted source is marked too.
 
 ### Conveniences that tell someone something are off
 Skipping sponsors and loading links ahead are off until turned on, and the archive is asked only on a press. Loading ahead stays within one site and leaves out links that look like they do something. Rendering every link in the background was considered and left out: it would visit pages the user never chose, run their scripts and use a lot of memory.
+
+### Offers come from the page, tips come once
+A browser with many features needs a way to show the right one. Three rules keep that calm. An offer appears only when the page gives a reason: another language, a subscription notice, a blocked copy. The page is looked at on the Mac, by letters, common words and the labels sites publish for search engines, so no service learns what is open. An offer never acts by itself, because each of these sends something. And a tip is shown once, when its feature first helps, at least a minute and a half after the last.
+
+### A request for a picture is recognized by rules
+Asking a model which AI fits would send the words before the user sees a cost. A few patterns in English and Arabic decide on the Mac. They miss some requests, which then go to the chat model, and it can still offer to make the picture. A wrong match costs one click on *Ask the chat instead*.
+
+### Undo claims only what it can do
+Each reversible step keeps how to take it back: what a field held, the page before, the tab that was open. Before undoing, the browser checks that the page and the field are still as the assistant left them, and otherwise says why not. Buttons pressed on a site are never offered, because a site rarely has a way back.
 
 ## Testing
 

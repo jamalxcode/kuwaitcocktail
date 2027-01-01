@@ -55,6 +55,7 @@ static NSEvent *lastDown;
 @property(strong) NSMutableDictionary<NSNumber *, NSValue *> *places; // the tabs on screen, in fractions of the stage
 @property double gap;
 @property int front;    // the tab in use
+@property NSRect hole; // of a light one, which takes only its own clicks
 @property BOOL popover; // the UI shows through part of the page and takes its clicks
 @property NSEdgeInsets insets;
 @property BOOL loaded;
@@ -95,6 +96,7 @@ static void placeTabs(Win *w);
 - (BOOL)isFlipped { return YES; }
 - (NSView *)hitTest:(NSPoint)p { // only swallow events when a page is showing
   if (self.w.popover) return nil;
+  if (!NSIsEmptyRect(self.w.hole) && NSPointInRect([self convertPoint:p fromView:self.superview], self.w.hole)) return nil;
   NSView *v = [super hitTest:p];
   return v == self ? nil : v;
 }
@@ -364,6 +366,8 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
   if ([m.body isEqual:@"signin"]) return emit("signin", _ident, @"");
   if ([m.body isKindOfClass:NSString.class] && [m.body hasPrefix:@"float"]) return emit("float", _ident, m.body);
   if ([m.body isEqual:@"pass"] || [m.body isEqual:@"scam"]) return emit([m.body UTF8String], _ident, m.frameInfo.securityOrigin.host ?: @"");
+  if ([m.body isKindOfClass:NSString.class] && [m.body hasPrefix:@"sel:"] && m.frameInfo.mainFrame) return emit("picked", _ident, [m.body substringFromIndex:4]);
+  if ([m.body isEqual:@"nocopy"]) return emit("nocopy", _ident, @"");
   if (m.frameInfo.mainFrame) return;
   if (_frames.count >= 200) [_frames removeAllObjects];
   _frames[@(++_nextFrame)] = m.frameInfo;
@@ -772,9 +776,10 @@ static void buildMenu(void) {
   item(m, @"Stop AI", @"stopai", @".", C);
   [m addItem:NSMenuItem.separatorItem];
   item(m, @"Reload", @"reload", @"r", C);
-  item(m, @"Local Home", @"home", @"h", C | Sh);
-  item(m, @"Internet Home", @"web", @"h", C | Ct);
+  item(m, @"Start Page", @"home", @"h", C | Sh);
+  item(m, @"My Website", @"web", @"h", C | Ct);
   [m addItem:NSMenuItem.separatorItem];
+  item(m, @"Summarize Page", @"summarize", @"s", C | Ct);
   item(m, @"Translate Page…", @"translate", @"l", C | Ct);
   item(m, @"Read an Archived Copy", @"archive", @"y", C | Ct);
   item(m, @"Allow Copying and Right-Click", @"freeCopy", @"", 0);
@@ -791,6 +796,9 @@ static void buildMenu(void) {
   [m addItemWithTitle:@"Minimize" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
   item(m, @"Next Tab", @"next", @"\t", Ct);
   item(m, @"Previous Tab", @"prev", @"\t", Ct | Sh);
+  item(m, @"Duplicate Tab", @"dup", @"", 0);
+  item(m, @"Pin or Unpin Tab", @"pin", @"", 0);
+  item(m, @"Close Other Tabs", @"others", @"", 0);
   item(m, @"Last Tab", @"tab9", @"9", C);
   m.itemArray.lastObject.hidden = m.itemArray.lastObject.allowsKeyEquivalentWhenHidden = YES;
   [m addItem:NSMenuItem.separatorItem];
@@ -1712,12 +1720,13 @@ void kcScript(int tab, const char *body, int token) {
 void kcFrames(int tab, int token) {
   onMain(^{ reply(token, J([tabs[@(tab)].frames.allKeys sortedArrayUsingSelector:@selector(compare:)] ?: @[]), nil); });
 }
-void kcPopover(int win, double x, double y, double w, double h) {
+void kcPopover(int win, double x, double y, double w, double h, bool light) {
   onMain(^{
     Win *o = wins[@(win)];
     NSView *stage = o.stage;
-    o.popover = w > 0;
-    if (!o.popover) {
+    o.popover = w > 0 && !light;
+    o.hole = light ? NSMakeRect(x, y, w, h) : NSZeroRect;
+    if (w <= 0) {
       stage.layer.mask = nil;
       return;
     }
@@ -1731,6 +1740,12 @@ void kcPopover(int win, double x, double y, double w, double h) {
     CGPathRelease(p);
     stage.layer.mask = m;
   });
+}
+// The languages the user reads, most wanted first. The caller frees the result.
+char *kcLanguages(void) {
+  @autoreleasepool {
+    return strdup([NSLocale.preferredLanguages componentsJoinedByString:@" "].UTF8String ?: "");
+  }
 }
 // kcTermStyle reads the font and colours of Terminal's default profile.
 // It touches no views, so it may run on any thread. The caller frees the result.

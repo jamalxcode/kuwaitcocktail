@@ -48,6 +48,8 @@ const (
 	EvMagnet   = "magnet"   // a link to a torrent
 	EvFloat    = "float"    // a video went out of its page or came back
 	EvSkipped  = "skipped"  // part of a video was jumped over
+	EvPicked   = "picked"   // text was selected, where as JSON in fractions of the page; "" when no longer
+	EvNoCopy   = "nocopy"   // the page kept the user from selecting or copying
 	EvPlayed   = "played"   // data the page gave its player, while Capture is on
 )
 
@@ -68,6 +70,8 @@ type Rect struct {
 	Y float64 `json:"y"`
 	W float64 `json:"w"`
 	H float64 `json:"h"`
+
+	Light bool `json:"light"` // for a popover: only clicks inside it go to the UI
 }
 
 // View places a tab. The Rect is in fractions of the page area; views next to each
@@ -115,7 +119,7 @@ type Host interface {
 	CloseWindow(win int)
 	SetInsets(win int, i Insets)
 	// SetPopover lets the UI beneath show through the page in one rounded area and
-	// sends all clicks on the page area to the UI. An empty Rect ends it.
+	// sends all clicks on the page area to the UI, or only those inside if it is Light. An empty Rect ends it.
 	SetPopover(win int, r Rect)
 	SetTabs(titles []string, active int) // for the Window menu
 	Quit()

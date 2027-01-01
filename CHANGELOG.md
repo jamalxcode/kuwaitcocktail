@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.14.0 – 2027-01-01
+
+Easier to use, with everything still there.
+
+Bars and buttons
+- **Names under the tools.** Right-click a bar to hide them, choose the tools, or move the bars and tabs. The two switches that took up room in the bars moved into this menu.
+- **Tools you use join the bar.** Attach, Archive and Copying get a button after the third use. *Undo* is right there, and a tool you take out stays out.
+- **One button to arrange tabs**, with a small picture of each layout.
+- **The bookmark bar appears with your first bookmark.**
+- **One meaning for each icon.** The house is the *Start page* and the heart is *My website* (they were Local home and Internet home). Four dots choose another AI. The gear is always Settings.
+- **Erase everything** left the tools bar. It is in the app menu, in Settings, in ⌘K and under ⇧⌘⌫.
+- Shortcuts show in tooltips and menus.
+
+Help at the right moment
+- The address bar offers **Translate** on a page in a language you do not read, **Archived copy** when an article asks for a subscription, and **Allow copying** when a site stops you. Pages that do not load offer an archived copy too. This is noticed on your Mac, and nothing is sent until you press.
+- **Explain, Translate and Ask** appear next to text you select.
+- **Short tips**, one at a time, when a feature first becomes useful. They replace the tour at the start, which is still in Settings.
+
+The assistant
+- **One box for everything.** “Make a picture of this page” or “Read this aloud” opens the right AI, filled in and with its cost. *Ask the chat instead* is one click away.
+- **Suggestions fit the page**: a shop, an article, a form, a PDF, a video, a terminal or an empty tab.
+- **Four AIs to choose from**: Automatic, Fast, Smartest and Private on this Mac. All the others are one click further. Those your privacy settings block stand apart, with the reason and a button to change it. Decision, Embeddings and Rerank are under *Advanced*.
+- **Undo** a step the assistant took, or *Go back to before*. It covers typing, choices in lists, moving between pages, and opening or closing tabs. What was sent to a site stays sent.
+- **Costs show when they matter**: for a task of 10 cents or more, near a limit, or when you point at the line under the chat.
+- *Did this work?* is asked now and then, no longer after every task.
+
+Tabs
+- The tab menu has **Reload, Duplicate, Pin, Close other tabs and Reopen closed tab**. Closing several can be undone, and tabs you typed into stay open.
+- **Point at a tab** to see a small picture of it.
+- Removing a bookmark can be undone.
+
 ## 0.13.0 – 2027-01-01
 
 The page you are on

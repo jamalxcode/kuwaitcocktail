@@ -62,7 +62,12 @@ func (a *App) taskDone(o agent.Outcome) {
 	defer a.mu.Unlock()
 	a.results.Add(o)
 	a.recent[o.ID] = &o
-	a.toUI("agent", agent.Event{Type: "finished", ID: o.ID, Ok: o.Good})
+	// Asked about the first two tasks of a model, then about every eighth.
+	kind := "quiet"
+	if n := a.results[o.Slot][o.Model].Tasks; n <= 2 || n%8 == 0 {
+		kind = ""
+	}
+	a.toUI("agent", agent.Event{Type: "finished", ID: o.ID, Ok: o.Good, Kind: kind})
 	a.saveResults()
 }
 

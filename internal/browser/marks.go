@@ -206,6 +206,15 @@ func (a *App) keep(t *tab, k bookmarks.Kind) {
 // bookCommand handles the bookmark menu, home page and reminders. Call with mu
 // held. text is a page address, or empty for the page in the tab.
 func (a *App) bookCommand(t *tab, cmd, text string, value json.RawMessage) {
+	if cmd == "rebook" { // what was removed last comes back
+		if a.bookWas != "" {
+			a.Book.Merge(a.bookWas)
+			a.bookWas = ""
+			go a.sendBook()
+			a.push()
+		}
+		return
+	}
 	if text == "" && privacy.Site(t.URL) == "" && cmd != "arrangeMarks" && cmd != "folder" {
 		return
 	}
@@ -261,7 +270,9 @@ func (a *App) bookCommand(t *tab, cmd, text string, value json.RawMessage) {
 		if text == "" {
 			text, t.Once = t.URL, false
 		}
+		a.bookWas = a.Book.Save()
 		a.Book.Remove(text)
+		a.toUI("undo", map[string]any{"text": "Bookmark removed", "cmd": "rebook"})
 	case "remind": // value: days from today, a date, or "" to cancel
 		title := ""
 		if text == "" {

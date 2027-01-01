@@ -307,7 +307,7 @@ func main() {
 	dir, _ := os.MkdirTemp("", "kc-e2e")
 	defer os.RemoveAll(dir)
 	st, _ := settings.Open(dir)
-	st.Update(func(s *settings.Settings) { s.Toured = true })
+	st.Update(func(s *settings.Settings) { s.Toured, s.Tips = true, false })
 	host, err := platform.New()
 	if err != nil {
 		fmt.Println(err)
@@ -409,6 +409,7 @@ func main() {
 			extraChecks(r)
 			host.EvalUI("toggleSide(true)")
 			newChecks(r)
+			easeChecks(r)
 			return
 		}
 		ui("go", "text", shop.URL)
@@ -651,14 +652,14 @@ func main() {
 		time.Sleep(250 * time.Millisecond)
 		fits("default")
 		check(st.Get().TabBar == "bottom", "tabs start at the bottom", st.Get().TabBar)
-		host.EvalUI("document.querySelector('#where').click()")
+		host.EvalUI("$('#strip').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 500, clientY: 700 })); [...document.querySelectorAll('#pop button')].find(b => b.textContent === 'Tabs at the top').click()")
 		time.Sleep(250 * time.Millisecond)
-		check(st.Get().TabBar == "top", "button moves the tabs to the top", st.Get().TabBar)
+		check(st.Get().TabBar == "top", "the bar menu moves the tabs to the top", st.Get().TabBar)
 		fits("tabs-top")
-		host.EvalUI("document.querySelector('#where').click()")
+		host.EvalUI("save({ tabBar: 'bottom' })")
 		time.Sleep(250 * time.Millisecond)
 		for _, side := range []string{"right", "left"} {
-			host.EvalUI("document.querySelector('#flip').click()")
+			host.EvalUI("$('#tools').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 30, clientY: 300 })); [...document.querySelectorAll('#pop button')].find(b => /^Tools on the (left|right)$/.test(b.textContent)).click()")
 			time.Sleep(250 * time.Millisecond)
 			check(st.Get().ToolsBar == side, "button moves the tools bar "+side, st.Get().ToolsBar)
 			fits("flip-" + side)
@@ -698,8 +699,8 @@ func main() {
 			check(st.Get().Search == want, "assistant button: "+want, st.Get().Search)
 			shot(host, 0, out+"/assistant-"+pic+".jpg")
 		}
-		asst("choice = null; drawModel()", "Assistant Auto", "auto")
-		asst("kc.agent({ type: 'model', choice: { model: 'anthropic/claude-sonnet-5.6' } })", "Assistant Auto: Claude Sonnet 5.6", "routed")
+		asst("choice = null; drawModel()", "Assistant Automatic", "auto")
+		asst("kc.agent({ type: 'model', choice: { model: 'anthropic/claude-sonnet-5.6' } })", "Assistant Automatic: Claude Sonnet 5.6", "routed")
 		asst("S.model = 'openai/gpt-6.2-sol'; drawModel()", "Assistant GPT 6.2 Sol", "pinned")
 		host.EvalUI("S.model = 'auto'; choice = null; drawModel()")
 
@@ -717,7 +718,9 @@ func main() {
 			time.Sleep(250 * time.Millisecond)
 			return st.Get().Search
 		}
+		host.EvalUI("sentOpen = true; drawSent()")
 		got := peek("$('#sent').textContent")
+		host.EvalUI("sentOpen = false; drawSent()")
 		check(regexp.MustCompile(`^Task \$0\.0\d+ · Spent \$1\.4\d* this month · \$8\.\d\d left$`).MatchString(got), "task cost, spent and money left", got)
 		host.EvalUI("kc.agent({ type: 'ask', id: 9998, kind: 'plan', text: 'This will take a while. Here is the plan:', steps: ['Open the three shops', 'Find the same juice in each', 'Compare price and delivery', 'Put the cheapest in the cart'], options: ['Start', 'Cancel'] }); kc.agent({ type: 'hidden', text: '[email-1]', detail: 'me@x.com' }); kc.agent({ type: 'text', id: 9997, text: 'Write to [email-1].' }); kc.agent({ type: 'finished', id: 1 })")
 		time.Sleep(300 * time.Millisecond)
@@ -735,6 +738,7 @@ func main() {
 		point := "document.querySelector('#mlist [data-id=\"anthropic/claude-sonnet-5.6\"]').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))"
 		host.EvalUI("openPicker('')")
 		time.Sleep(900 * time.Millisecond)
+		host.EvalUI("$('.four + .btn').click()")
 		shot(host, 0, out+"/models.jpg")
 		host.EvalUI(point)
 		time.Sleep(400 * time.Millisecond)
@@ -742,7 +746,7 @@ func main() {
 		host.EvalUI(`window.before = models; { const m = (id, name, zdr = true) => ({ id, name, zdr, tools: true, in: 1, out: 2, context: 200000, good: 'coding', about: 'About <b>' + name });
 			kc.models({ models: [m('anthropic/claude-opus-5.5', 'Anthropic: Claude Opus 5.5'), m('anthropic/claude-sonnet-5.6', 'Anthropic: Claude Sonnet 5.6'), m('~anthropic/claude-opus-latest', 'Anthropic: Claude Opus Latest', false), m('openrouter/auto', 'Auto Router')] }); }`)
 		got = peek("[...document.querySelectorAll('.mk')].map(e => [...e.childNodes].map(c => c.textContent).join(',')).join('|') + ' ' + document.querySelectorAll('.mk .no').length")
-		check(got == "Anthropic Claude,Opus 5.5,Opus latest,Sonnet 5.6|OpenRouter,Auto Router 1", "models are grouped by maker", got)
+		check(got == "Anthropic,Claude Opus 5.5,Claude Sonnet 5.6|OpenRouter,Auto Router|Anthropic,Claude Opus latest 1", "models are grouped by maker, blocked ones last", got)
 		host.EvalUI(point)
 		time.Sleep(400 * time.Millisecond)
 		got = peek("mtip.hidden + ' ' + mtip.innerText.replace(/\\s+/g, ' ')")
@@ -790,11 +794,11 @@ func main() {
 		two := []int{app.Agent.Browser.Open(shop.URL+"/", false), app.Agent.Browser.Open(shop.URL+"/", false)}
 		ui("term")
 		for _, how := range []string{"grid", "cols", "rows", "main", "one"} {
-			host.EvalUI("document.querySelector('#views [data-v=" + how + "]').click()")
+			host.EvalUI("$('#viewb').click(); document.querySelector('.looks [data-v=" + how + "]').click()")
 			time.Sleep(700 * time.Millisecond)
 			host.EvalUI(`(() => { const r = [...document.querySelectorAll('.pane')].map(e => e.getBoundingClientRect()); let n = 0;
 				r.forEach((a, i) => r.slice(i + 1).forEach(b => { if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) n++; }));
-				save({ search: 'panes=' + r.length + ',overlaps=' + n + ',on=' + document.querySelectorAll('.pane.on').length + ',pressed=' + document.querySelector('#views [aria-pressed=true]').dataset.v }) })()`)
+				save({ search: 'panes=' + r.length + ',overlaps=' + n + ',on=' + document.querySelectorAll('.pane.on').length + ',pressed=' + $('#viewb use').getAttribute('href').slice(8) }) })()`)
 			time.Sleep(200 * time.Millisecond)
 			want := "panes=4,overlaps=0,on=1,pressed=" + how
 			if how == "one" {
@@ -806,7 +810,7 @@ func main() {
 			}
 		}
 		// Clicking in a page on screen makes it the one in use.
-		host.EvalUI("document.querySelector('#views [data-v=grid]').click()")
+		host.EvalUI("$('#viewb').click(); document.querySelector('.looks [data-v=grid]').click()")
 		time.Sleep(500 * time.Millisecond)
 		term := front()
 		var at [3]float64
@@ -814,7 +818,7 @@ func main() {
 		host.(interface{ Press(x, y float64) }).Press(at[1], at[2])
 		time.Sleep(400 * time.Millisecond)
 		check(term.Term != "" && front().ID == int(at[0]), "a click chooses among the tabs on screen", front().ID, at)
-		host.EvalUI("document.querySelector('#views [data-v=one]').click()")
+		host.EvalUI("$('#viewb').click(); document.querySelector('.looks [data-v=one]').click()")
 		ui("close", "tab", term.ID)
 		app.Agent.Browser.Activate(two[1])
 		time.Sleep(300 * time.Millisecond)
@@ -825,7 +829,7 @@ func main() {
 		host.EvalUI("$('#webb').click()")
 		time.Sleep(300 * time.Millisecond)
 		got = peek("$('#pop').innerText")
-		check(strings.Contains(got, "Which website") && front().ID == home.ID, "Internet home asks for its address first", got)
+		check(strings.Contains(got, "Which one?") && front().ID == home.ID, "My website asks for its address first", got)
 		host.EvalUI("closeMenu(); setHome('" + shop.URL + "/popup'); post('web')")
 		for range 50 {
 			if time.Sleep(100 * time.Millisecond); front().Title == "Details" {

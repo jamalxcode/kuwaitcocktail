@@ -143,11 +143,11 @@ func specialChecks(host platform.Host, peek func(string) string, out string) {
 	time.Sleep(700 * time.Millisecond)
 	shot(host, 0, out+"/kinds.jpg")
 	got := peek("[...document.querySelectorAll('#ktabs button')].map(b => b.textContent).join(',')")
-	check(got == "Text,Images,Video,Speech,Music,Transcription,Decision,Embeddings,Rerank", "a tab for each kind of AI", got)
+	check(got == "Text,Images,Video,Speech,Music,Transcription,Advanced…", "a tab for each kind of AI", got)
 
 	// open chooses a tab and a model, as a person does.
 	open := func(kind, tab, id string) {
-		host.EvalUI(`openPicker(''); [...document.querySelectorAll('#ktabs button')].find(b => b.textContent === '` + tab + `').click()`)
+		host.EvalUI(`openPicker(''); moreKinds = true; drawModels(); [...document.querySelectorAll('#ktabs button')].find(b => b.textContent === '` + tab + `').click()`)
 		for range 30 {
 			time.Sleep(100 * time.Millisecond)
 			if peek("!!document.querySelector('#mlist [data-id=\""+id+"\"]')") == "true" {
@@ -251,7 +251,7 @@ func specialChecks(host platform.Host, peek func(string) string, out string) {
 	host.EvalUI("switchAI(chatAI('auto'))")
 	time.Sleep(300 * time.Millisecond)
 	got = peek("S.model + ' ' + $('#form').hidden + ' ' + " + bar)
-	check(strings.HasPrefix(got, "auto true *Krea 2 Large Images|>Auto|Scribe"), "and a chat model goes back to the chat", got)
+	check(strings.HasPrefix(got, "auto true *Krea 2 Large Images|>Automatic|Scribe"), "and a chat model goes back to the chat", got)
 
 	host.EvalUI("$('#again').click()")
 	got = peek("[$('#form').hidden, $('#comp').hidden, $('#picker').hidden, $('#ktabs [aria-selected=true]').textContent, document.querySelectorAll('.made').length]")

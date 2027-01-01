@@ -33,6 +33,9 @@ func (a *App) gather() {
 			}
 		}
 	}
+	slices.SortStableFunc(out, func(x, y *tab) int { // pinned ones first
+		return map[bool]int{true: 1}[y.Pin] - map[bool]int{true: 1}[x.Pin]
+	})
 	a.tabs = out
 }
 
@@ -78,26 +81,29 @@ func (a *App) groupCommand(t *tab, cmd, text string, value string) bool {
 	l := a.mine()
 	switch cmd {
 	case "group": // "" takes the tab out
-		t.Group = groupName(text)
+		t.Group, t.Pin = groupName(text), false
 	case "groupName":
 		for _, o := range l {
 			if o.Group == text {
 				o.Group = groupName(value)
 			}
 		}
-	case "groupClose":
-		for _, o := range l {
-			if text != "" && o.Group == text && !a.holdsTerm(o.ID) {
-				a.closeTab(o.ID)
-			}
+	case "pin":
+		if t.Pin = !t.Pin; t.Pin {
+			t.Group = ""
 		}
+	case "dup":
+		if t.Term == "" && t.URL != "" {
+			a.openIn(t.URL, true, t.ID, t.Once)
+		}
+		return true
 	case "groupSites": // one group for each site that has several tabs
 		n := map[string]int{}
 		for _, o := range l {
 			n[siteName(o)]++
 		}
 		for _, o := range l {
-			if s := siteName(o); o.Group == "" && s != "" && n[s] > 1 {
+			if s := siteName(o); o.Group == "" && !o.Pin && s != "" && n[s] > 1 {
 				o.Group = groupName(s)
 			}
 		}

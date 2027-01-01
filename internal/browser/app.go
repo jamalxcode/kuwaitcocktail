@@ -59,9 +59,12 @@ type tab struct {
 	video       string    // whose sponsors were looked up
 	pending     bool      // URL is where the user or the AI is going, not yet where the tab is
 	visit
+	signs
+	Pin bool `json:"pin"`
 }
 
 type App struct {
+	Reads   []string // languages the user reads
 	Host    platform.Host
 	Store   *settings.Store
 	Secrets platform.Secrets
@@ -88,7 +91,7 @@ type App struct {
 	keeper
 	terminals
 	scores
-	homepage string // what the Internet home button opens; "" until chosen
+	homepage string // what the My website button opens; "" until chosen
 	habits   *start.Use
 	news     news
 	shield
@@ -110,6 +113,7 @@ type App struct {
 	ready    *download               // and can be installed
 	mishaps  mishaps                 // for a problem report
 	trying   context.CancelFunc      // ends the test of the AIs
+	bookWas  string                  // the bookmarks before one was removed, for Undo
 	tried    time.Time               // last automatic update check; used by the ticker only
 }
 
@@ -304,6 +308,9 @@ func (a *App) insert(t *tab, after int) {
 				t.Group = o.Group // opened inside a group
 			}
 			a.tabs = append(a.tabs[:i+1], append([]*tab{t}, a.tabs[i+1:]...)...)
+			if o.Pin {
+				a.gather()
+			}
 			return
 		}
 	}
@@ -343,7 +350,7 @@ func (a *App) closeTab(id int) {
 			a.Host.CloseTab(id)
 			if t.URL != "" && !t.Once {
 				a.closed = append(a.closed, t.URL)
-				if len(a.closed) > 20 {
+				if len(a.closed) > 50 {
 					a.closed = a.closed[1:]
 				}
 			}
@@ -451,7 +458,7 @@ func (a *App) Erase() {
 	a.saveRooms()
 	a.pdf = pdf{}
 	clear(a.freed)
-	a.pictures = nil
+	a.pictures, a.bookWas = nil, ""
 	for _, h := range a.traps.Allowed() {
 		a.traps.Disallow(h)
 	}
@@ -569,6 +576,7 @@ func (a *App) onEvent(e platform.Event) {
 		}
 		a.track(t)
 		a.settled(t)
+		a.look(t)
 		a.push()
 	case platform.EvCommit:
 		if t.Warn != nil && e.Data == "about:blank" { // emptied on purpose
@@ -580,7 +588,7 @@ func (a *App) onEvent(e platform.Event) {
 			a.arrived(t)
 			a.movedIn(t, e.Data)
 			a.loosen(t)
-			t.video = ""
+			t.video, t.signs = "", signs{}
 		}
 		a.push()
 		if t.Err != "" {
@@ -600,6 +608,13 @@ func (a *App) onEvent(e platform.Event) {
 		a.toWin(t.Win, "notice", "A pop-up from "+privacy.Site(t.web)+" was stopped")
 	case platform.EvSkipped:
 		a.toWin(t.Win, "notice", "Skipped a sponsor. Go back to watch it")
+	case platform.EvPicked:
+		a.picked(t, e.Data)
+	case platform.EvNoCopy:
+		if !t.Locked && !a.Store.Get().FreeCopy && !a.freed[privacy.Site(t.web)] && !slices.Contains(a.behind, t) {
+			t.Locked = true
+			a.push()
+		}
 	case platform.EvPlayed:
 		a.played(t.ID, e.Data)
 	case platform.EvSignIn:
@@ -753,7 +768,7 @@ func (a *App) sendSettings() {
 func (a *App) HandleUI(raw string) { a.handle(0, raw) }
 
 // passive messages come from windows by themselves; any other means the user is there.
-var passive = []string{"layout", "popover", "ready", "termAck", "termSize", "termText", "estimate", "uiError", "kept"}
+var passive = []string{"layout", "popover", "ready", "termAck", "termSize", "termText", "estimate", "uiError", "kept", "peek"}
 
 func (a *App) handle(win int, raw string) {
 	var c struct {
@@ -775,7 +790,7 @@ func (a *App) handle(win int, raw string) {
 	}
 	w := a.wins[win]
 	a.mu.Unlock()
-	if a.extraCommand(win, c.Cmd, c.ID) || a.docCommand(win, c.Cmd, c.Text, c.Value) || a.helpCommand(win, c.Cmd, c.Text, c.Value) || a.chatCommand(c.Cmd, c.ID, c.Text, c.On, c.Value) || a.backupCommand(c.Cmd, c.Text, c.Value) || a.startCommand(win, c.Cmd, c.Text, c.On, c.Value) || a.termCommand(c.Cmd, c.Tab, c.ID, c.Text, c.Value) || a.makeCommand(win, c.Cmd, c.ID, c.Text, c.Value) || a.mediaCommand(win, c.Cmd, c.ID, c.Text, c.On) || a.torrentCommand(win, c.Cmd, c.Text) {
+	if a.signCommand(win, c.Cmd, c.Tab, c.ID, c.Text) || a.extraCommand(win, c.Cmd, c.ID) || a.docCommand(win, c.Cmd, c.Text, c.Value) || a.helpCommand(win, c.Cmd, c.Text, c.Value) || a.chatCommand(c.Cmd, c.ID, c.Text, c.On, c.Value) || a.backupCommand(c.Cmd, c.Text, c.Value) || a.startCommand(win, c.Cmd, c.Text, c.On, c.Value) || a.termCommand(c.Cmd, c.Tab, c.ID, c.Text, c.Value) || a.makeCommand(win, c.Cmd, c.ID, c.Text, c.Value) || a.mediaCommand(win, c.Cmd, c.ID, c.Text, c.On) || a.torrentCommand(win, c.Cmd, c.Text) {
 		return
 	}
 	switch c.Cmd {
@@ -930,7 +945,7 @@ func (a *App) handle(win int, raw string) {
 	case "popover": // an area of the page where the UI shows through
 		var r platform.Rect
 		json.Unmarshal(c.Value, &r)
-		w.popover = r.W > 0
+		w.popover = r.W > 0 && !r.Light
 		a.Host.SetPopover(win, r)
 	case "window":
 		a.newWindow(nil)
@@ -1118,7 +1133,7 @@ func (c control) Tabs() (out []agent.Tab) {
 		}
 		// A kept sign-in could show in a frame if third-party cookies are allowed.
 		public := a.public[t.container] && a.stays[privacy.Site(url)] == nil && (block || len(a.stays) == 0)
-		out = append(out, agent.Tab{ID: t.ID, URL: url, Public: public, Title: t.Title, Loading: t.Loading, Active: t.ID == c.a.active, Hidden: i >= len(c.a.tabs), Term: t.Term, Remote: t.Remote})
+		out = append(out, agent.Tab{ID: t.ID, URL: url, Once: t.Once, Public: public, Title: t.Title, Loading: t.Loading, Active: t.ID == c.a.active, Hidden: i >= len(c.a.tabs), Term: t.Term, Remote: t.Remote})
 	}
 	return
 }

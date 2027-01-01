@@ -51,8 +51,21 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 .tab.load .fav { background: none !important; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; font-size: 0; }
 .tab.ai { outline: 2px solid var(--accent); outline-offset: -2px; }
 @keyframes spin { to { transform: rotate(1turn); } }
-#views { display: flex; gap: 1px; flex: none; } #views .ib { width: 34px; height: 32px; } #views .ib svg { width: 25px; height: 25px; }
-#views .ib[aria-pressed=true] { background: var(--raise); box-shadow: inset 0 0 0 1.5px var(--accent), 0 1px 2px #0003; }
+#viewb { width: 36px; height: 32px; flex: none; } #viewb svg { width: 26px; height: 26px; }
+.looks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; } #pop .looks button { flex-direction: column; gap: 3px; padding: 8px 2px; font-size: 12px; text-align: center; } #pop .looks svg { width: 40px; height: 40px; } .looks button[aria-pressed=true] { background: var(--raise); box-shadow: inset 0 0 0 1.5px var(--accent), 0 1px 2px #0003; }
+kbd { font: inherit; font-size: 12px; color: var(--dim); margin-left: auto; padding-left: 14px; flex: none; }
+#offer { display: flex; align-items: center; gap: 5px; height: 25px; padding: 0 10px 0 6px; margin-right: 3px; border-radius: 8px; font-size: 12.5px; font-weight: 600; flex: none; background: color-mix(in srgb, var(--accent) 20%, var(--raise)); animation: come .25s ease-out; } #offer:hover { background: color-mix(in srgb, var(--accent) 34%, var(--raise)); } #offer[hidden] { display: none; } #offer svg { width: 18px; height: 18px; } @keyframes come { from { opacity: 0; translate: 8px; } }
+@media (max-width: 860px) { #offer span { display: none; } #offer { padding: 0 6px; } }
+#bub { position: absolute; z-index: 6; background: var(--panel); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; } #bub.sel { display: flex; align-items: center; padding: 4px; gap: 2px; } #bub[hidden] { display: none; } #bub.sel button { padding: 5px 11px; border-radius: 10px; font-weight: 600; font-size: 13px; } #bub.sel button:hover { background: var(--hover); } #bub.sel .x { padding: 6px; } #bub .x svg { width: 11px; height: 11px; display: block; }
+#bub.peek .shot { height: 168px; background: var(--well) center top / cover no-repeat; display: grid; place-items: center; } #bub.peek .shot svg { width: 44px; height: 44px; opacity: .8; } #bub.peek div:last-child { padding: 8px 12px 9px; } #bub b, #bub small { display: block; } #bub.peek b, #bub.peek small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #bub small { color: var(--dim); font-size: 12px; }
+#bub.hint { padding: 12px 14px; } #bub.hint p { margin: 4px 0 10px; line-height: 1.4; } #bub.hint .btn { padding: 4px 13px; }
+.tab.pin { flex: 0 0 38px; width: 38px; padding: 0; justify-content: center; } .tab.pin .ttl, .tab.pin .x { display: none !important; }
+#toast button { margin-left: 12px; font-weight: 700; text-decoration: underline; color: inherit; }
+.undo { margin-left: auto; font-size: 12px; color: var(--dim); text-decoration: underline; flex: none; } .undo:hover { color: var(--ink); } #log.busy .undo, #log.busy .backall { display: none; } .st.undone > span { text-decoration: line-through; color: var(--dim); } .st.undone > span small { text-decoration: none; display: inline-block; margin-left: 6px; }
+#sent.near { color: var(--accent); font-weight: 600; } .notme { display: flex; align-items: center; gap: 10px; color: var(--dim); font-size: 12.5px; } .notme .btn { flex: none; }
+.four { display: flex; flex-direction: column; gap: 7px; } .four .m { padding: 11px 13px; border-radius: 12px; background: var(--raise); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; } .four .m.on { box-shadow: inset 0 0 0 2px var(--accent); } .four small { font-weight: 400; margin-top: 2px; } .four + .btn { margin-top: 12px; }
+.barred { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--line); } .barred > b { display: block; } .barred > p { color: var(--dim); margin: 3px 0 8px; font-size: 12.5px; }
+.row.here { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
 .tab.seen::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--c); }
 /* tabs along the bottom: the toolbar then holds the window buttons */
 .low #strip { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 8px; } .low #bar { height: 45px; padding: 0 10px 3px 88px; }
@@ -86,6 +99,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 .dock.v .h { width: 28px; height: 14px; } .dock.v .h svg { rotate: 90deg; }
 .dock.drag, .dock.drag * { cursor: grabbing; } .dock.drag { background: var(--hover); border-radius: 9px; }
 #tools .ib { width: 40px; height: 38px; border-radius: 9px; } #tools .ib svg { width: 32px; height: 32px; transition: scale .12s; filter: drop-shadow(0 1px 1.5px #0003); } #tools .ib:hover:not(:disabled) svg { scale: 1.08; } #tools .ib:disabled { opacity: 1; } #tools .ib:disabled svg { opacity: .5; filter: grayscale(.25); }
+#tools [hidden] { display: none; } .ib > span { display: none; } #tools.names .ib { flex-direction: column; gap: 1px; width: 56px; height: 43px; flex: none; } #tools.names .ib svg { width: 26px; height: 26px; } #tools.names .ib span { display: block; font-size: 10px; line-height: 12px; color: var(--ink); max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #tools.names .ib:disabled span { opacity: .55; } #tools.names.v .h { width: 56px; } #tools.names.v .ib { flex: 0 1 43px; min-height: 37px; } #tools.names.v .ib svg { flex: none; }
 #tools.v .h { width: 40px; } #tools.v .sep { width: 26px; } #tools:not(.v) .sep { height: 24px; }
 .dock .b { display: flex; align-items: center; gap: 6px; height: 25px; padding: 0 8px 0 5px; flex: none; max-width: 170px; } .dock .b:hover { background: var(--hover); }
 .dock .b span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dock .b .fav { overflow: visible; }
@@ -334,20 +348,21 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
   <symbol id="i-stop" viewBox="0 0 16 16"><rect x="4.500" y="4.500" width="7" height="7" rx="1" fill="currentColor"/></symbol>
 </svg>
 
-<div id="strip"><div id="tabs" role="tablist"></div><button class="ib" id="newtab" title="New tab (⌘T)" aria-label="New tab"><svg><use href="#i-plus"/></svg></button><div class="grow"></div><div id="views" role="group" aria-label="Arrange tabs"></div></div>
+<div id="strip"><div id="tabs" role="tablist"></div><button class="ib" id="newtab" title="New tab (⌘T)" aria-label="New tab"><svg><use href="#i-plus"/></svg></button><div class="grow"></div><button class="ib" id="viewb" title="Show one tab or several" aria-label="Show one tab or several" aria-haspopup="menu"><svg><use href="#i-view-one"/></svg></button></div>
 <div id="bar">
   <button class="ib" id="back" title="Back (⌘[)" aria-label="Back"><svg><use href="#i-back"/></svg></button>
   <button class="ib" id="fwd" title="Forward (⌘])" aria-label="Forward"><svg><use href="#i-fwd"/></svg></button>
   <button class="ib" id="reload" title="Reload (⌘R)" aria-label="Reload"><svg><use href="#i-re"/></svg></button>
-  <button class="ib" id="homeb" title="Local home: your start page (⇧⌘H)" aria-label="Local home"><svg><use href="#i-house"/></svg></button>
-  <button class="ib" id="webb" title="Internet home (⌃⌘H)" aria-label="Internet home"><svg><use href="#i-globe"/></svg></button>
+  <button class="ib" id="homeb" title="Start page: your sites, news and notes (⇧⌘H)" aria-label="Start page"><svg><use href="#i-house"/></svg></button>
+  <button class="ib" id="webb" title="My website (⌃⌘H)" aria-label="My website"><svg><use href="#i-heart"/></svg></button>
   <form id="addr">
     <button type="button" class="ib" id="shield" title="Site privacy" aria-label="Site privacy"><svg><use href="#i-shield"/></svg></button>
     <input id="url" placeholder="Search or enter address" aria-label="Address" autocomplete="off" spellcheck="false">
+    <button type="button" id="offer" hidden></button>
     <button type="button" class="ib" id="star" title="Bookmark (⌘D)" aria-label="Bookmark" aria-haspopup="menu"><svg><use href="#i-star"/></svg></button>
     <div id="prog"></div>
   </form>
-  <button class="ib" id="upd" title="Check for updates" aria-label="Check for updates"><svg><use href="#i-update"/></svg></button>
+  <button class="ib" id="upd" title="Check for updates" aria-label="Check for updates"><svg><use href="#i-update"/></svg><span>Update</span></button>
   <button class="ib" id="gear" title="Settings (⌘,)" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
   <button id="aside" title="Assistant (⌘E)"><svg><use href="#i-chat"/></svg><b>Assistant</b><small></small></button>
 </div>
@@ -369,9 +384,10 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 <div id="sug" role="listbox" aria-label="Suggestions" hidden></div>
 <div id="bm" class="menu" role="menu" aria-label="Bookmark" hidden></div>
 <div id="pop" class="menu" role="menu" hidden></div>
+<div id="bub" hidden></div>
 <div id="glow" hidden></div>
 <main id="page">
-  <div id="home"><img src="{{ICON}}" alt=""><form id="hform"><input placeholder="Search, enter an address, or ask the AI" aria-label="Search or ask" autocomplete="off" dir="auto"><button type="button" class="btn" id="hask">Ask AI</button></form><button class="ib" id="tune" title="Choose what is shown here" aria-label="Choose what is shown here"><svg><use href="#i-gear"/></svg></button>
+  <div id="home"><img src="{{ICON}}" alt=""><form id="hform"><input placeholder="Search, enter an address, or ask the AI" aria-label="Search or ask" autocomplete="off" dir="auto"><button type="button" class="btn" id="hask">Ask AI</button></form><button class="ib" id="tune" title="Choose what is shown here" aria-label="Choose what is shown here"><svg><use href="#i-tiles"/></svg></button>
     <div id="most"></div>
     <div id="cards">
       <section class="sheet" id="newsc"><h2></h2><div></div></section>
@@ -393,12 +409,12 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 <div id="rim"></div>
 <div id="grip"></div>
 <aside id="side" aria-label="AI sidebar">
-  <header><button class="ib" id="again" title="Start over: choose the kind of AI again" aria-label="Start over"><svg><use href="#i-house"/></svg></button><button id="model" title="Choose the AI model"><span></span><small></small><svg><use href="#i-down"/></svg></button><button class="ib" id="chatsb" title="Earlier chats" aria-label="Earlier chats"><svg><use href="#i-chats"/></svg></button><button class="ib" id="newchat" title="New chat" aria-label="New chat"><svg><use href="#i-new"/></svg></button></header>
+  <header><button class="ib" id="again" title="Choose another AI" aria-label="Choose another AI"><svg><use href="#i-apps"/></svg></button><button id="model" title="Choose the AI model"><span></span><small></small><svg><use href="#i-down"/></svg></button><button class="ib" id="chatsb" title="Earlier chats" aria-label="Earlier chats"><svg><use href="#i-chats"/></svg></button><button class="ib" id="newchat" title="New chat" aria-label="New chat"><svg><use href="#i-new"/></svg></button></header>
   <nav id="ais" aria-label="Your AIs"></nav>
   <div id="log" aria-live="polite"><div id="empty"></div></div>
   <div id="wait" class="st run" hidden><i></i><span></span></div>
   <form id="comp"><div class="with" id="quote" hidden></div><div class="with" id="micbar" hidden></div><div class="with wrap" id="cmp" hidden></div><textarea rows="1" placeholder="Ask, or tell it what to do" aria-label="Message the AI" dir="auto"></textarea><div>
-    <button type="button" class="ib" id="other" title="Use an AI for images, video, speech and more" aria-label="Other kinds of AI"><svg><use href="#i-spark"/></svg></button><button type="button" class="ib" id="clip" title="Attach a PDF, Word file, text or picture. It is read on this Mac and sent with your question" aria-label="Attach a file"><svg><use href="#i-clip"/></svg></button><button type="button" class="ib" id="mic" title="Speak instead of typing" aria-label="Dictate"><svg><use href="#i-mic"/></svg></button><button type="button" class="ib" id="cmpb" title="Ask two or three AIs at once and compare" aria-label="Compare AIs"><svg><use href="#i-compare"/></svg></button><select id="appr" aria-label="When to ask for approval"><option value="sensitive">Asks before big actions</option><option value="all">Asks before every action</option><option value="none">Full control, never asks</option></select>
+    <button type="button" class="ib" id="other" title="Make pictures, video, speech and music. You can also just ask for one in the chat" aria-label="Make pictures, video, speech and music"><svg><use href="#i-spark"/></svg></button><button type="button" class="ib" id="clip" title="Attach a PDF, Word file, text or picture. It is read on this Mac and sent with your question" aria-label="Attach a file"><svg><use href="#i-clip"/></svg></button><button type="button" class="ib" id="mic" title="Speak instead of typing" aria-label="Dictate"><svg><use href="#i-mic"/></svg></button><button type="button" class="ib" id="cmpb" title="Ask two or three AIs at once and compare" aria-label="Compare AIs"><svg><use href="#i-compare"/></svg></button><select id="appr" aria-label="When to ask for approval"><option value="sensitive">Asks before big actions</option><option value="all">Asks before every action</option><option value="none">Full control, never asks</option></select>
     <button id="sendb" aria-label="Send"><svg><use href="#i-up"/></svg></button></div></form>
   <form id="form" hidden></form>
   <button id="sent" title="Open the privacy ledger"></button>
@@ -450,9 +466,8 @@ const cur = () => tabs.find(t => t.id === active) || { url: '', title: '' };
 
 // ---- layout: the web view sits exactly over #page
 function layout() {
-  const low = S?.tabBar !== 'top', w = $('#where'), say = low ? 'Move tabs to the top' : 'Move tabs to the bottom';
-  const f = $('#flip'), lft = S?.toolsBar === 'left'; f.title = f.ariaLabel = lft ? 'Move this bar to the right' : 'Move this bar to the left'; f.querySelector('use').setAttribute('href', lft ? '#i-side-left' : '#i-side-right');
-  document.body.classList.toggle('low', low); w.title = w.ariaLabel = say; w.querySelector('use').setAttribute('href', low ? '#i-tabs-low' : '#i-tabs-top');
+  const low = S?.tabBar !== 'top', names = S?.barLabels;
+  document.body.classList.toggle('low', low); $('#tools').classList.toggle('names', !!names);
   const top = [...document.querySelectorAll(low ? '#bar,.tray' : '#strip,#bar,.tray')].reduce((h, e) => h + (e.hidden ? 0 : e.offsetHeight + parseFloat(getComputedStyle(e).marginBottom)), 0);
   // The update button lives in the tools bar, or in the toolbar while that is hidden.
   const u = $('#upd'), home = S?.toolsBar === 'off' ? $('#bar') : $('#tools');
@@ -461,7 +476,8 @@ function layout() {
   // Each bar takes its strip from the page area. Top and bottom bars run the full
   // width; the AI sidebar fits inside whatever is docked on the right.
   for (const b of BARS.toSorted((a, b) => /left|right/.test(S?.[a.key]) - /left|right/.test(S?.[b.key]))) {
-    const e = $(b.id), at = S?.[b.key] || 'off', v = at === 'left' || at === 'right', size = e.id === 'tools' ? 46 : v ? 34 : 30;
+    // The bookmark bar takes no room while there is nothing in it.
+    const e = $(b.id), at = e.id === 'marks' && !inBar().length ? 'off' : S?.[b.key] || 'off', v = at === 'left' || at === 'right', size = e.id === 'tools' ? names ? v ? 62 : 50 : 46 : v ? 34 : 30;
     e.hidden = at === 'off'; if (e.hidden) continue;
     e.classList.toggle('v', v);
     const px = n => n + 'px';
@@ -484,7 +500,7 @@ function layout() {
   }));
   for (const [id, t] of T) { const p = !panel && spot(id); t.box.hidden = !p; if (p) put(t.box, p); }
   $('#terms').hidden = ![...T.values()].some(t => !t.box.hidden);
-  for (const b of $('#views').children) b.ariaPressed = b.dataset.v === (S?.tabLayout || 'one');
+  $('#viewb use').setAttribute('href', '#i-view-' + (S?.tabLayout || 'one'));
   $('#side').hidden = $('#grip').hidden = !sideOpen;
   Object.assign($('#side').style, { top: box.top + 'px', bottom: box.bottom + 16 + 'px', right: edge + 8 + 'px', width: width + 'px' });
   Object.assign($('#grip').style, { top: box.top + 'px', bottom: box.bottom + 'px', right: edge + width + 8 + 'px' });
@@ -495,16 +511,49 @@ function layout() {
 addEventListener('resize', () => { closeMenu(); closeSug(); layout(); });
 
 // ---- arranging tabs
-$('#views').append(...[['one', 'One tab'], ['grid', 'Grid of four tabs'], ['cols', 'Four tabs side by side'], ['rows', 'Four tabs stacked'], ['main', 'First tab large, three above it']].map(([v, t]) => el('button.ib', { title: t, 'aria-label': t, 'data-v': v, onclick: () => post('arrange', { text: v }) }, icon('view-' + v))));
+const VIEWS = [['one', 'One tab'], ['grid', 'Grid'], ['cols', 'Columns'], ['rows', 'Rows'], ['main', 'One large']];
+$('#viewb').onclick = () => {
+  if (wasPop === 'views') return closeMenu();
+  pop($('#viewb').getBoundingClientRect(), [el('div.note', {}, 'Show your open tabs as'), el('div.looks', {}, ...VIEWS.map(([v, t]) => el('button', { role: 'menuitemradio', 'data-v': v, 'aria-pressed': v === (S?.tabLayout || 'one'), onclick: () => { closeMenu(); post('arrange', { text: v }); } }, icon('view-' + v), el('span', {}, t))))], 390, 'views');
+};
 
 // ---- tools and bookmark bars
 const SIDES = [['top', 'Under the address bar'], ['left', 'Left side'], ['right', 'Right side'], ['bottom', 'Bottom'], ['off', 'Hidden']];
 const BARS = [{ id: '#marks', key: 'bookmarkBar', home: 'top' }, { id: '#tools', key: 'toolsBar', home: 'left' }];
-const TOOLS = [['find', 'Find on page (⌘F)', 1, () => kc.menu('find')], ['out', 'Zoom out (⌘−)', 1, () => post('nav', { text: 'zoomout' })], ['in', 'Zoom in (⌘+)', 1, () => post('nav', { text: 'zoomin' })], ['film', 'Save video, sound and pictures, or record (⌥⌘S)', 1, () => openMedia()], ['float', 'Float the video over other windows (⌥⌘P)', 1, () => post('float')], ['lang', 'Translate this page (⌃⌘L)', 1, () => askTranslate()], ['print', 'Print (⌘P)', 1, () => post('nav', { text: 'print' })],
-  ['spark', 'Summarize with AI', 1, () => { toggleSide(true); send('Summarize this page'); }], null, ['term', 'New terminal (⌥⌘T)', 0, () => post('term')], ['remote', 'Remote computers (⌥⌘R)', 0, () => show('remote')], ['window', 'New window (⌘N)', 0, () => post('window')], ['load', 'Downloads (⌥⌘L)', 0, () => show('loads')], ['undo', 'Reopen closed tab (⇧⌘T)', 0, () => post('reopen')], ['list', 'Privacy ledger (⇧⌘L)', 0, () => show('ledger')], ['trash', 'Erase everything', 0, () => erase()]];
+const summarize = () => { toggleSide(true); send('Summarize this page'); };
+// [icon, what it does, needs a page, action, name, shortcut]. The last ones join the bar by
+// themselves once they have been used a few times.
+const TOOLS = [['find', 'Find on page', 1, () => kc.menu('find'), 'Find', '⌘F'], ['out', 'Zoom out', 1, () => post('nav', { text: 'zoomout' }), 'Smaller', '⌘−'], ['in', 'Zoom in', 1, () => post('nav', { text: 'zoomin' }), 'Larger', '⌘+'], ['film', 'Save video, sound and pictures, or record', 1, () => openMedia(), 'Save', '⌥⌘S'], ['float', 'Float the video over other windows', 1, () => post('float'), 'Float', '⌥⌘P'], ['lang', 'Translate this page', 1, () => askTranslate(), 'Translate', '⌃⌘L'], ['print', 'Print', 1, () => post('nav', { text: 'print' }), 'Print', '⌘P'],
+  ['sum', 'Summarize this page', 1, summarize, 'Summarize', '⌃⌘S'], ['arch', 'Look for an archived copy of this page', 1, () => post('archive'), 'Archive', '⌃⌘Y'], ['copy', 'Allow copying and right-click on this site', 1, () => post('freeCopy'), 'Copying', ''], null, ['clip', 'Attach a file for the assistant', 0, () => pickFile(), 'Attach', '⌘O'], ['term', 'New terminal', 0, () => post('term'), 'Terminal', '⌥⌘T'], ['remote', 'Remote computers', 0, () => show('remote'), 'Remote', '⌥⌘R'], ['window', 'New window', 0, () => post('window'), 'Window', '⌘N'], ['load', 'Downloads', 0, () => show('loads'), 'Downloads', '⌥⌘L'], ['undo', 'Reopen closed tab', 0, () => post('reopen'), 'Reopen', '⇧⌘T'], ['list', 'Privacy ledger: everything that was sent', 0, () => show('ledger'), 'Ledger', '⇧⌘L']];
+const LATER = ['arch', 'copy', 'clip'], OFTEN = 3, uses = id => S?.tools?.[id] || 0, inTools = id => uses(id) >= (LATER.includes(id) ? OFTEN : 0);
+const setTool = (id, on) => { const n = on ? LATER.includes(id) ? OFTEN : 0 : -1; (S.tools ??= {})[id] = n; save({ tools: { [id]: n } }); drawTools(); };
+// Something outside the bar was used: after a few times it gets a place there, unless the
+// user took it out.
+function used(id) {
+  const n = uses(id); if (!S || n < 0 || n >= OFTEN || !LATER.includes(id)) return;
+  (S.tools ??= {})[id] = n + 1; save({ tools: { [id]: n + 1 } });
+  if (n + 1 === OFTEN && S.toolsBar !== 'off') { drawTools(); toast(`“${TOOLS.find(t => t?.[0] === id)[4]}” is now in the tools bar, because you use it`, 'Undo', () => setTool(id, false)); }
+}
+const runTool = id => { used(id); TOOLS.find(t => t?.[0] === id)[3](); };
+// Right-click a bar to arrange all of them.
+function barMenu(e, tool) {
+  e.preventDefault(); const at = spotOf(e), low = S.tabBar !== 'top', on = S.toolsBar !== 'off', sides = (key, t) => pop(at, [el('div.note', {}, t), ...SIDES.map(([v, t]) => item(S[key] === v ? 'ok' : v === 'off' ? 'x' : 'side-' + (v === 'right' ? 'right' : 'left'), t, () => save({ [key]: v })))]), t = TOOLS.find(t => t?.[0] === tool);
+  pop(at, [t && item('x', `Take “${t[4]}” out of the bar`, () => { setTool(tool, false); toast(`“${t[4]}” was taken out`, 'Undo', () => setTool(tool, true)); }), t && el('hr'),
+    item(low ? 'tabs-top' : 'tabs-low', low ? 'Tabs at the top' : 'Tabs at the bottom', () => save({ tabBar: low ? 'top' : 'bottom' })),
+    on && item(S.toolsBar === 'left' ? 'side-right' : 'side-left', S.toolsBar === 'left' ? 'Tools on the right' : 'Tools on the left', () => save({ toolsBar: S.toolsBar === 'left' ? 'right' : 'left' })),
+    item('side-left', 'Place the tools bar', () => sides('toolsBar', 'Tools bar')), item('star-on', inBar().length ? 'Place the bookmark bar' : 'Place the bookmark bar (empty now)', () => sides('bookmarkBar', 'Bookmark bar')), el('hr'),
+    on && item(S.barLabels ? 'no' : 'ok', S.barLabels ? 'Hide the names' : 'Show the names', () => save({ barLabels: !S.barLabels })), on && item('tiles', 'Choose the tools', () => chooseTools(at)),
+    item(on ? 'x' : 'ok', on ? 'Hide the tools bar' : 'Show the tools bar', () => save({ toolsBar: on ? 'off' : 'left' }), '⇧⌘K')], 300, 'bars');
+}
+function chooseTools(at) {
+  pop(at, [el('div.note', {}, 'Tools in the bar'), ...TOOLS.filter(Boolean).map(([id, about, , , name]) => el('button', { role: 'menuitemcheckbox', 'aria-checked': inTools(id), title: about, onclick: e => { setTool(id, !inTools(id)); const b = e.currentTarget; b.ariaChecked = inTools(id); b.lastChild.replaceChildren(inTools(id) ? '✓' : ''); } }, icon(id), el('span', {}, name), el('kbd', {}, inTools(id) ? '✓' : '')))], 230, 'tools');
+}
 const handle = () => el('div.h', { title: 'Drag to another side' }, icon('grip'));
 // Find also works on the browser's own pages; the other page tools only on websites.
-function drawTools() { const off = !cur().url || !!panel; $('#tools').querySelectorAll('[data-page]').forEach((b, i) => b.disabled = i ? off : off && !panel); }
+function drawTools() {
+  const off = !cur().url || !!panel;
+  for (const b of $('#tools').querySelectorAll('[data-tool]')) { b.hidden = !inTools(b.dataset.tool); if (b.dataset.page) b.disabled = b.dataset.tool === 'find' ? off && !panel : off; }
+}
 const inBar = () => book.items.filter(b => b.kind !== 'later'), foldersOf = l => [...new Set(l.map(b => b.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 const goTo = (b, e) => { closeMenu(); closePanels(); post(e.metaKey ? 'open' : 'go', { text: b.url }); };
 function drawMarks() {
@@ -517,7 +566,7 @@ function openFolder(f, e) {
   if (wasPop === f) return; const l = inBar().filter(b => b.folder === f);
   pop(e.getBoundingClientRect(), l.map(b => grab(el('button', { role: 'menuitem', title: b.url, 'data-mark': b.url, onclick: e => goTo(b, e) }, fav(b.url), el('span', { dir: 'auto' }, b.title)), b)), 270, f);
 }
-const item = (ic, t, f) => el('button', { role: 'menuitem', onclick: () => { closeMenu(); f(); } }, icon(ic), el('span', { dir: 'auto' }, t));
+const item = (ic, t, f, key) => el('button', { role: 'menuitem', onclick: () => { closeMenu(); f(); } }, icon(ic), el('span', { dir: 'auto' }, t), key ? el('kbd', {}, key) : null);
 // A text box inside a menu.
 function asks(label, was, done) { const i = el('input', { placeholder: label, ariaLabel: label, value: was, dir: 'auto', autocomplete: 'off' }); i.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') closeMenu(); if (e.key === 'Enter') { const v = i.value.trim(); if (v) { closeMenu(); done(v); } } }; setTimeout(() => { i.focus(); i.select(); }, 90); return i; }
 const spotOf = e => new DOMRect(e.clientX, e.clientY, 0, 0);
@@ -551,13 +600,23 @@ function grab(e, b) {
 // ---- small menus: float over the page, which is cut out beneath them
 let popFor = '', wasPop = '';
 function pop(at, kids, w = 260, id = '') {
-  closeMenu(); const m = $('#pop'), p = $('#rim').getBoundingClientRect(); m.replaceChildren(...kids.filter(Boolean)); m.hidden = false; popFor = id;
+  closeMenu(); hush(); const m = $('#pop'), p = $('#rim').getBoundingClientRect(); m.replaceChildren(...kids.filter(Boolean)); m.hidden = false; popFor = id;
   Object.assign(m.style, { width: w + 'px', maxHeight: p.height - 11 + 'px' });
   const h = m.offsetHeight, x = Math.max(6, Math.min(at.left - p.left, p.width - w - 6)), y = Math.max(5, Math.min(at.bottom - p.top + 4, p.height - h - 5));
   Object.assign(m.style, { left: p.left + x + 'px', top: p.top + y + 'px' }); raw('focus'); post('popover', { value: { X: x, Y: y, W: w, H: h } });
   setTimeout(() => m.querySelector('input,button')?.focus(), 60);
 }
-function closePop() { if ($('#pop').hidden) return; $('#pop').hidden = true; popFor = ''; post('popover', { value: {} }); }
+// A small box over the page that leaves the rest of the page usable: for selected text, a look
+// at a tab, or a tip.
+let bubFor = '', bubT = 0;
+function light(kind, at, kids, w) {
+  if (!$('#pop').hidden || !$('#bm').hidden || !$('#sug').hidden) return false;
+  const m = $('#bub'), p = $('#rim').getBoundingClientRect(); clearTimeout(bubT); m.className = kind; m.replaceChildren(...kids.filter(Boolean)); m.hidden = false; bubFor = kind; m.style.width = w ? w + 'px' : 'max-content';
+  const h = m.offsetHeight, W = m.offsetWidth, x = Math.max(5, Math.min(at.left + at.width / 2 - W / 2 - p.left, p.width - W - 5)), under = at.bottom - p.top + 8, y = at.bottom <= p.top ? 5 : at.top >= p.bottom ? p.height - h - 5 : under + h < p.height - 5 ? Math.max(5, under) : Math.max(5, at.top - p.top - h - 8);
+  Object.assign(m.style, { left: p.left + x + 'px', top: p.top + y + 'px' }); post('popover', { value: { X: x, Y: y, W, H: h, Light: true } }); return true;
+}
+function hush(kind) { if (!bubFor || kind && kind !== bubFor) return; clearTimeout(bubT); if (bubFor === 'hint') unpoint(); bubFor = ''; $('#bub').hidden = true; post('popover', { value: {} }); }
+function closePop() { hush(); if ($('#pop').hidden) return; $('#pop').hidden = true; popFor = ''; post('popover', { value: {} }); }
 addEventListener('pointerdown', () => wasPop = popFor, true);
 // Dragging a bar by its handle or an empty spot docks it to the side the pointer nears.
 for (const b of BARS) $(b.id).onpointerdown = e => {
@@ -573,16 +632,20 @@ for (const b of BARS) $(b.id).onpointerdown = e => {
   bar.onpointerup = bar.onpointercancel = () => { bar.onpointermove = bar.onpointerup = bar.onpointercancel = null; bar.classList.remove('drag'); if (S[b.key] !== from) save({ [b.key]: S[b.key] }); };
 };
 for (const b of BARS) $(b.id).onwheel = e => { if (!$(b.id).classList.contains('v') && !e.deltaX) $(b.id).scrollLeft += e.deltaY; };
-$('#tools').append(handle(), ...TOOLS.map(t => t ? el('button.ib', { ...(t[0] === 'load' ? { id: 'loadb' } : t[0] === 'film' ? { id: 'filmb' } : t[0] === 'float' ? { id: 'floatb' } : {}), title: t[1], 'aria-label': t[1].replace(/ \(.*/, ''), onclick: t[3], ...(t[2] ? { 'data-page': 1 } : {}) }, icon(t[0])) : el('div.sep')), el('button.ib', { id: 'flip', onclick: () => save({ toolsBar: S.toolsBar === 'left' ? 'right' : 'left' }) }, icon('side-left')), el('button.ib', { id: 'where', onclick: () => save({ tabBar: S.tabBar === 'top' ? 'bottom' : 'top' }) }, icon('tabs-low')));
+const tipOf = (t, k) => k ? `${t} (${k})` : t;
+$('#tools').append(handle(), ...TOOLS.map(t => t ? el('button.ib', { ...({ load: { id: 'loadb' }, film: { id: 'filmb' }, float: { id: 'floatb' } }[t[0]] || {}), 'data-tool': t[0], title: tipOf(t[1], t[5]), 'aria-label': t[1], onclick: () => runTool(t[0]), ...(t[2] ? { 'data-page': 1 } : {}) }, icon(t[0]), el('span', {}, t[4])) : el('div.sep')));
+for (const id of ['#tools', '#marks', '#strip', '#bar']) $(id).addEventListener('contextmenu', e => { if (!e.defaultPrevented && !e.target.closest('input')) barMenu(e, e.target.closest('[data-tool]')?.dataset.tool); });
 
 // ---- tabs & toolbar
 // Tabs with the same title on different sites also show the site.
 const twin = t => t.title && tabs.some(x => x !== t && x.title === t.title && host(x.url) !== host(t.url));
 const folded = new Set(), tint = g => HUES[hash(g)];
 function tabMenu(t, e) {
-  const at = spotOf(e), put = g => post('group', { tab: t.id, text: g }), all = [...new Set(tabs.map(x => x.group).filter(Boolean))];
-  pop(at, [...all.filter(g => g !== t.group).map(g => item('folder', 'Add to ' + g, () => put(g))), item('folder', 'Put in a new group', () => pop(at, [asks('Group name', '', put)])), t.group && item('undo', 'Take out of ' + t.group, () => put('')),
-    item('view-cols', 'Group tabs by website', () => post('groupSites', { tab: t.id })), item('window', 'Move to a new window', () => post('detach', { tab: t.id })), item('x', 'Close tab', () => post('close', { tab: t.id }))]);
+  const at = spotOf(e), put = g => post('group', { tab: t.id, text: g }), all = [...new Set(tabs.map(x => x.group).filter(Boolean))], others = tabs.some(x => x !== t && !x.pin && !x.term);
+  pop(at, [t.url && item('re', 'Reload', () => post('nav', { tab: t.id, text: 'reload' }), t.id === active ? '⌘R' : ''), t.url && item('copy', 'Duplicate', () => post('dup', { tab: t.id })), item('pin', t.pin ? 'Unpin' : 'Pin', () => post('pin', { tab: t.id })), el('hr'),
+    ...all.filter(g => g !== t.group).map(g => item('folder', 'Add to ' + g, () => put(g))), item('folder', 'Put in a new group', () => pop(at, [asks('Group name', '', put)])), t.group && item('undo', 'Take out of ' + t.group, () => put('')),
+    item('view-cols', 'Group tabs by website', () => post('groupSites', { tab: t.id })), item('window', 'Move to a new window', () => post('detach', { tab: t.id })), el('hr'),
+    item('undo', 'Reopen closed tab', () => post('reopen'), '⇧⌘T'), others && item('no', 'Close other tabs', () => post('closeOthers', { tab: t.id })), item('x', 'Close', () => post('close', { tab: t.id }), t.id === active ? '⌘W' : '')], 270);
 }
 function groupMenu(g, e) {
   const at = spotOf(e);
@@ -596,7 +659,7 @@ function drawTabs() {
   spread(); const seen = new Set();
   $('#tabs').replaceChildren(...tabs.flatMap((t, i) => {
     const h = t.group && !seen.has(t.group) ? head(t.group) : null; seen.add(t.group); if (t.group && folded.has(t.group) && t.id !== active) return h ? [h] : [];
-    const e = el('div.tab' + (t.id === active ? '.on' : panes.length > 1 && panes.some(p => p.tab === t.id) ? '.seen' : '') + (t.loading ? '.load' : '') + (busy && t.id === aiTab ? '.ai' : '') + (t.group ? '.ing' : '') + (t.doze ? '.doze' : ''), { 'data-id': t.id, title: [t.title || 'New tab', t.url].filter(Boolean).join('\n'), style: `--c: ${hue(t.url)}; --g: ${t.group ? tint(t.group) : ''}`, role: 'tab', 'aria-selected': t.id === active, draggable: false },
+    const e = el('div.tab' + (t.id === active ? '.on' : panes.length > 1 && panes.some(p => p.tab === t.id) ? '.seen' : '') + (t.loading ? '.load' : '') + (busy && t.id === aiTab ? '.ai' : '') + (t.group ? '.ing' : '') + (t.doze ? '.doze' : '') + (t.pin ? '.pin' : ''), { 'data-id': t.id, 'aria-label': t.title || host(t.url) || 'New tab', style: `--c: ${hue(t.url)}; --g: ${t.group ? tint(t.group) : ''}`, role: 'tab', 'aria-selected': t.id === active, draggable: false },
       t.term ? icon(t.remote ? 'remote' : 'term') : fav(t.url), busy && t.id === aiTab ? icon('spark') : t.once ? icon('ghost') : null, el('span.ttl', { dir: 'auto' }, t.title || host(t.url) || 'New tab', twin(t) ? el('small', {}, ' ' + host(t.url)) : null),
       el('button.x', { 'aria-label': 'Close tab', onclick: ev => { ev.stopPropagation(); post('close', { tab: t.id }); } }, icon('x')));
     e.onauxclick = ev => ev.button === 1 && post('close', { tab: t.id }); e.oncontextmenu = ev => { ev.preventDefault(); tabMenu(t, ev); };
@@ -627,10 +690,32 @@ function drawBar() {
   $('#home').hidden = !!panel || !!t.url || !!t.term; for (const n of ['remote', 'loads', 'tour']) $('#' + n).hidden = panel !== n; $('#fail').hidden = !!panel || !t.err;
   if (!$('#home').hidden && !homeSeen && S) post('start'); homeSeen = !$('#home').hidden && !!S;
   $('#settings').hidden = panel !== 'settings'; $('#ledger').hidden = panel !== 'ledger';
-  drawTools();
+  drawTools(); drawOffer(); if (!$('#empty').hidden) drawEmpty();
   if (t.err) drawFail(t);
 }
 const draw = () => { drawTabs(); drawBar(); layout(); };
+// ---- a look at a tab the pointer rests on
+let peekAt = 0, peekT = 0;
+const unpeek = () => { clearTimeout(peekT); peekAt = 0; hush('peek'); };
+$('#tabs').addEventListener('mouseover', e => {
+  const b = e.target.closest('.tab'), id = b ? +b.dataset.id : 0; if (id === peekAt) return;
+  const open = bubFor === 'peek'; unpeek(); if (!id || !S?.previews || e.buttons) return; peekAt = id;
+  peekT = setTimeout(() => {
+    const t = tabs.find(t => t.id === id), b = $(`#tabs [data-id="${id}"]`); if (!t || !b || peekAt !== id) return; const seen = id === active || panes.length > 1 && panes.some(p => p.tab === id), why = t.once ? 'Visit once' : t.doze ? 'Asleep. It loads when you open it' : '';
+    if (light('peek', b.getBoundingClientRect(), [seen || !t.url || t.once || t.doze || t.err ? null : el('div.shot', {}, fav(t.url)), el('div', {}, el('b', { dir: 'auto' }, t.title || host(t.url) || 'New tab'), el('small', {}, [host(t.url), t.group, why].filter(Boolean).join(' · ')))], 270) && $('#bub .shot')) post('peek', { tab: id });
+  }, open ? 60 : 550);
+});
+$('#tabs').addEventListener('mouseleave', unpeek); $('#tabs').addEventListener('pointerdown', unpeek, true);
+// ---- what this page calls for, in the address bar
+const passed = new Set(), tongueOf = c => { try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(c); } catch { return c; } };
+function drawOffer() {
+  const t = cur(), b = $('#offer'), key = k => k + ' ' + t.url, free = k => !passed.has(key(k));
+  const o = panel || !t.url || t.term || t.err ? null : t.locked && free('copy') ? ['copy', 'Allow copying', 'This site stopped you from selecting, copying or right-clicking. Click to allow it until you quit'] : t.wall && free('arch') && !/(^|\.)archive\.org$/.test(host(t.url)) ? ['arch', 'Archived copy', 'This page seems to be for subscribers. Click to ask the Internet Archive for a public copy (⌃⌘Y)'] : t.tongue && !t.lang && !turned.has(t.id) && free('lang') ? ['lang', 'Translate', `This page is in ${tongueOf(t.tongue)}. Click to translate it (⌃⌘L)`] : null;
+  b.hidden = !o; if (!o) { b.dataset.o = ''; return; } if (b.dataset.o === key(o[0])) return; b.dataset.o = key(o[0]);
+  b.replaceChildren(icon(o[0]), el('span', {}, o[1])); b.title = o[2] + '. Right-click for more'; b.ariaLabel = o[1];
+  b.onclick = () => { passed.add(key(o[0])); b.hidden = true; runTool(o[0]); };
+  b.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); pop(b.getBoundingClientRect(), [item('x', 'Not on this page', () => { passed.add(key(o[0])); drawOffer(); }), o[0] === 'lang' && item('no', `Never for ${tongueOf(t.tongue)}`, () => { const was = t.tongue; passed.add(key('lang')); save({ noTranslate: { [was]: true } }); drawOffer(); toast(`Pages in ${tongueOf(was)} are left alone`, 'Undo', () => { passed.delete(key('lang')); save({ noTranslate: { [was]: false } }); drawOffer(); }); })], 240); };
+}
 for (const e of [$('#strip'), $('#bar')]) {
   e.onmousedown = e => { if (!e.target.closest('.tab,button,form')) raw('drag'); };
   e.ondblclick = e => { if (!e.target.closest('.tab,button,form')) raw('zoom'); };
@@ -639,15 +724,15 @@ $('#newtab').onclick = () => { closePanels(); post('new'); focusUrl(); };
 $('#back').onclick = () => post('nav', { text: 'back' }); $('#fwd').onclick = () => post('nav', { text: 'forward' });
 $('#homeb').onclick = () => { closePanels(); post('home'); }; $('#webb').onclick = () => { closePanels(); post('web'); };
 let homepage = ''; const web = () => /^https?:/.test(cur().url), setHome = u => post('setHome', { text: u });
-const typeHome = () => pop($('#webb').getBoundingClientRect(), [el('div.note', {}, 'Which website should Internet home open?'), asks('Address, such as example.com', homepage, u => { setHome(u); toast('The globe button now opens it'); }), web() && item('globe', 'Use the open page', () => setHome(cur().url))], 300);
+const typeHome = () => pop($('#webb').getBoundingClientRect(), [el('div.note', {}, 'The heart button opens a website of your own choice. Which one?'), asks('Address, such as example.com', homepage, u => { setHome(u); toast('The heart button now opens it'); }), web() && item('heart', 'Use the open page', () => setHome(cur().url))], 300);
 $('#webb').oncontextmenu = e => {
   e.preventDefault();
-  pop($('#webb').getBoundingClientRect(), [web() && cur().url !== homepage && item('globe', 'Make this page my Internet home', () => { setHome(cur().url); toast('The globe button now opens this page'); }), item('new', 'Type an address', typeHome),
+  pop($('#webb').getBoundingClientRect(), [web() && cur().url !== homepage && item('heart', 'Make this page My website', () => { setHome(cur().url); toast('The heart button now opens this page'); }), item('new', 'Type an address', typeHome),
     homepage && item('undo', 'Clear it', () => setHome('')), item('gear', 'Settings', () => show('settings'))]);
 };
 function homeRow() {
-  const i = el('input', { value: homepage, placeholder: 'example.com', ariaLabel: 'Internet home address', dir: 'ltr', autocomplete: 'off', spellcheck: false, onchange: () => setHome(i.value) });
-  return [row('Internet home', 'The website that the globe button and ⌃⌘H open. Encrypted on this Mac.', el('div.stack.hp', {}, i, web() ? el('button.btn', { onclick: () => setHome(cur().url) }, 'Use the open page') : null, homepage ? el('button.btn', { onclick: () => setHome('') }, 'Clear') : null)),
+  const i = el('input', { value: homepage, placeholder: 'example.com', ariaLabel: 'Address of My website', dir: 'ltr', autocomplete: 'off', spellcheck: false, onchange: () => setHome(i.value) });
+  return [row('My website', 'The website that the heart button and ⌃⌘H open. Encrypted on this Mac.', el('div.stack.hp', {}, i, web() ? el('button.btn', { onclick: () => setHome(cur().url) }, 'Use the open page') : null, homepage ? el('button.btn', { onclick: () => setHome('') }, 'Clear') : null)),
     row('Learn what I use', 'The house button and new tabs open your start page. To put your sites and news first, the browser counts site visits and words from page titles, encrypted on this Mac and never sent. Older use fades. Mail, banks, chats and health sites only count as visits. Turning this off forgets it all.', sw('learnUse', S.learnUse)),
     row('News on the start page', 'Headlines straight from the publishers and The World Now (news.sala.company), which gathers many more. Reports of the same thing become one. Fetched at most every half hour while you look at the page. They see your internet address, as with any visit, but not what you like: sorting happens on this Mac.', sw('news', S.news)),
     row('Forget what it learned', 'Your sites, interests and what you hid. Your note and feeds stay.', el('button.btn', { onclick: () => { post('startForget'); toast('Forgotten'); } }, 'Forget'))];
@@ -661,7 +746,7 @@ function drawStart() {
   if (!begun || !S) return; const d = begun, off = S.startOff || {}, nc = $('#newsc');
   const pins = d.pins || [], pinned = new Set(pins.map(p => host(p.url)));
   $('#most').replaceChildren(...pins.map(p => el('div.tile.pin', { draggable: true, 'data-u': p.url }, el('button', { title: p.url + '\nPinned. Drag to move', onclick: opens(p.url) }, fav(p.url), el('span', { dir: 'auto' }, p.name)), el('button.x', { title: 'Unpin', ariaLabel: 'Unpin ' + p.name, onclick: () => post('startPin', { text: p.url }) }, icon('x')))),
-    ...(off.most ? [] : d.top.filter(s => !pinned.has(host(s.url))).map(s => el('div.tile', { draggable: true, 'data-u': s.url, 'data-n': s.title }, el('button', { title: s.url, onclick: opens(s.url) }, fav(s.url), el('span', { dir: 'auto' }, s.title)), el('button.x.pinb', { title: 'Keep in front', ariaLabel: 'Pin ' + s.title, onclick: () => post('startPin', { text: s.url, on: true, value: { Name: s.title } }) }, icon('star')), el('button.x', { title: 'Don’t show here', ariaLabel: 'Don’t show ' + s.title, onclick: () => post('startHide', { text: s.url }) }, icon('x'))))));
+    ...(off.most ? [] : d.top.filter(s => !pinned.has(host(s.url))).map(s => el('div.tile', { draggable: true, 'data-u': s.url, 'data-n': s.title }, el('button', { title: s.url, onclick: opens(s.url) }, fav(s.url), el('span', { dir: 'auto' }, s.title)), el('button.x.pinb', { title: 'Keep in front', ariaLabel: 'Pin ' + s.title, onclick: () => post('startPin', { text: s.url, on: true, value: { Name: s.title } }) }, icon('pin')), el('button.x', { title: 'Don’t show here', ariaLabel: 'Don’t show ' + s.title, onclick: () => post('startHide', { text: s.url }) }, icon('x'))))));
   nc.hidden = !!off.news || !S.news; $('#notec').hidden = !!off.note; $('#marksc').hidden = !!off.marks || !$('#favs').children.length;
   nc.firstChild.replaceChildren(d.words.length ? 'News for you' : 'News', el('button.btn', { title: 'An AI sums up these headlines. The cost is shown first', onclick: () => askBrief({}) }, 'Brief me'), el('button.btn', { style: 'margin-left:0', disabled: d.busy, title: d.at > '2000' ? 'Fetched ' + (ago(d.at) === 'now' ? 'just now' : ago(d.at) + ' ago') : '', onclick: () => post('start', { on: true }) }, d.busy ? 'Fetching…' : 'Refresh'));
   const list = moreNews ? d.stories : d.stories.slice(0, 9);
@@ -730,7 +815,7 @@ $('#reload').onclick = () => post('nav', { text: cur().loading ? 'stop' : 'reloa
 const STOPPED = { threats: 'Dangerous site', own: 'On your block list', shops: 'Fake shop', gambling: 'Gambling site', adult: 'Adult site', typo: 'Did you mean another address?', lookalike: 'This may be a fake', brand: 'This may be a fake', bank: 'Open your bank another way', new: 'Brand-new site', short: 'Where this link goes', scam: 'Fake virus warning' };
 function drawFail(t) {
   const w = t.warn, k = w?.kind, b = (s, c, text, pri) => el('button.btn' + (pri ? '.pri' : ''), { onclick: () => post(c, { text }) }, s), acts = []; let adr = t.url;
-  if (!w) acts.push(b('Try again', 'nav', 'reload', 1));
+  if (!w) { acts.push(b('Try again', 'nav', 'reload', 1)); if (/^https?:/.test(t.url) && /\./.test(host(t.url))) acts.push(el('button.btn', { title: 'Asks the Internet Archive, which then learns this address (⌃⌘Y)', onclick: () => runTool('arch') }, 'Look for an archived copy')); }
   else if (k === 'short') {
     const to = w.better.startsWith('http'); if (to) adr = w.better; else if (!w.better) adr = 'Finding out where it goes…';
     if (to) acts.push(b('Open it', 'allow', '', 1)); acts.push(b('Go back', 'retreat', '', !to)); if (w.better === '?') acts.push(b('Open anyway', 'allow', 'once'));
@@ -768,6 +853,7 @@ $('#url').onblur = () => { closeSug(); drawBar(); };
 let sug = [], at = -1;
 function closeSug() { if ($('#sug').hidden) return; $('#sug').hidden = true; sug = []; at = -1; post('popover', { value: {} }); }
 function suggest() {
+  hush();
   const q = $('#url').value.trim().toLowerCase().split(/\s+/).filter(Boolean), seen = new Set(), bare = u => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
   sug = []; at = -1;
   const add = (o, text) => { const k = bare(o.url); if (sug.length < 7 && !seen.has(k) && q.every(w => text.includes(w))) { seen.add(k); sug.push(o); } };
@@ -800,21 +886,22 @@ function allCommands() {
   const web = !!cur().url && !cur().term, L = [], add = (t, k, ic, f, more = '') => L.push({ t, k, ic, f, s: (t + ' ' + k + ' ' + more).toLowerCase() });
   for (const t of tabs) if (t.id !== active) add(t.title || host(t.url) || 'New tab', t.term ? 'Terminal' : 'Open tab', t.url || (t.term ? 'term' : 'plus'), () => { closePanels(); post('activate', { tab: t.id }); }, t.url);
   for (const b of book.items) add(b.title, b.folder || 'Bookmark', b.url, () => goTo(b, {}), b.url);
-  if (web) for (const [t, ic, f, more] of [['Translate this page', 'lang', () => askTranslate(), 'arabic english language'], ['Summarize with AI', 'spark', () => { toggleSide(true); send('Summarize this page'); }], ['Read an archived copy', 'clock', () => post('archive'), 'paywall wayback'], ['Allow copying and right-click here', 'ok', () => post('freeCopy'), 'select text'], ['Save video, sound or pictures', 'film', () => openMedia(), 'download image zoom'],
+  if (web) for (const [t, ic, f, more] of [['Translate this page', 'lang', () => askTranslate(), 'arabic english language'], ['Summarize this page', 'sum', summarize], ['Read an archived copy', 'arch', () => runTool('arch'), 'paywall wayback'], ['Allow copying and right-click here', 'copy', () => runTool('copy'), 'select text'], ['Save video, sound or pictures', 'film', () => openMedia(), 'download image zoom'],
     ['Find on page', 'find', () => kc.menu('find')], ['Float the video', 'float', () => post('float')], ['Print', 'print', () => post('nav', { text: 'print' })], ['Reload', 're', () => post('nav', { text: 'reload' })], ['Bookmark this page', 'star', () => $('#star').click()], ['Who this site talks to', 'shield', () => $('#shield').click(), 'privacy report']]) add(t, 'Page', ic, f, more);
-  for (const [t, ic, f, more] of [['New tab', 'plus', () => post('new')], ['New window', 'window', () => post('window')], ['New terminal', 'term', () => post('term')], ['Reopen closed tab', 'undo', () => post('reopen')], ['Attach a file for the AI', 'clip', () => pickFile(), 'pdf word document'], ['New chat', 'chat', () => $('#newchat').click()], ['Show or hide the assistant', 'chat', () => toggleSide()],
-    ['Remote computers', 'remote', () => show('remote')], ['Downloads', 'load', () => show('loads')], ['Privacy ledger', 'list', () => show('ledger')], ['Settings', 'gear', () => show('settings')], ['Local home', 'house', () => $('#homeb').click(), 'start page'], ['Check for updates', 'update', () => $('#upd').click()], ['Tour', 'spark', () => show('tour')], ['Erase everything', 'trash', () => erase()]]) add(t, 'Action', ic, f, more);
+  for (const [t, ic, f, more] of [['New tab', 'plus', () => post('new')], ['New window', 'window', () => post('window')], ['New terminal', 'term', () => post('term')], ['Reopen closed tab', 'undo', () => post('reopen')], ['Attach a file for the AI', 'clip', () => runTool('clip'), 'pdf word document'], ['New chat', 'chat', () => $('#newchat').click()], ['Show or hide the assistant', 'chat', () => toggleSide()],
+    ['Remote computers', 'remote', () => show('remote')], ['Downloads', 'load', () => show('loads')], ['Privacy ledger', 'list', () => show('ledger')], ['Settings', 'gear', () => show('settings')], ['Start page', 'house', () => $('#homeb').click(), 'local home'], ['My website', 'heart', () => $('#webb').click(), 'internet home'], ['Choose the tools', 'tiles', () => chooseTools($('#rim').getBoundingClientRect()), 'bar customize'], ['Check for updates', 'update', () => $('#upd').click()], ['Tour', 'ok', () => show('tour')], ['Erase everything', 'trash', () => erase()]]) add(t, 'Action', ic, f, more);
   for (const [k, t] of SETS) add(t, S[k] ? 'On. Turn off' : 'Off. Turn on', 'gear', () => { save({ [k]: !S[k] }); toast(`${t}: ${S[k] ? 'off' : 'on'}`); }, 'setting');
   return L;
 }
+const KEYS = { 'Translate this page': '⌃⌘L', 'Summarize this page': '⌃⌘S', 'Read an archived copy': '⌃⌘Y', 'Save video, sound or pictures': '⌥⌘S', 'Find on page': '⌘F', 'Float the video': '⌥⌘P', Print: '⌘P', Reload: '⌘R', 'Bookmark this page': '⌘D', 'New tab': '⌘T', 'New window': '⌘N', 'New terminal': '⌥⌘T', 'Reopen closed tab': '⇧⌘T', 'Attach a file for the AI': '⌘O', 'Show or hide the assistant': '⌘E', 'Remote computers': '⌥⌘R', Downloads: '⌥⌘L', 'Privacy ledger': '⇧⌘L', Settings: '⌘,', 'Start page': '⇧⌘H', 'My website': '⌃⌘H', 'Erase everything': '⇧⌘⌫' };
 function palette() {
   if (popFor === 'palette') return closeMenu(); raw('focus');
   const all = allCommands(), i = el('input', { placeholder: 'Find a tab, bookmark, setting or action', ariaLabel: 'Command palette', dir: 'auto', autocomplete: 'off', spellcheck: false }), list = el('div.cmds', { role: 'listbox' });
   const run = c => { closeMenu(); c.f(); }, draw = () => {
     const q = i.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     cmds = all.filter(c => q.every(w => c.s.includes(w))); if (q.length) cmds.sort((a, b) => b.t.toLowerCase().startsWith(q[0]) - a.t.toLowerCase().startsWith(q[0]));
-    cmds = cmds.slice(0, 9); if (q.length) cmds.push({ t: `Ask the AI: ${i.value.trim()}`, k: '', ic: 'spark', f: () => { toggleSide(true); send(i.value); } }, { t: `Search or open: ${i.value.trim()}`, k: '', ic: 'find', f: () => { closePanels(); post('go', { text: i.value.trim(), on: true }); } });
-    cmdAt = Math.min(cmdAt, Math.max(0, cmds.length - 1)); list.replaceChildren(...cmds.map((c, n) => el('button' + (n === cmdAt ? '.on' : ''), { role: 'option', tabIndex: -1, 'aria-selected': n === cmdAt, onclick: () => run(c) }, /^https?:/.test(c.ic) ? fav(c.ic) : icon(c.ic), el('span', { dir: 'auto' }, c.t), el('small', {}, c.k))));
+    cmds = cmds.slice(0, 9); if (q.length) cmds.push({ t: `Ask the AI: ${i.value.trim()}`, k: '', ic: 'chat', f: () => { toggleSide(true); send(i.value); } }, { t: `Search or open: ${i.value.trim()}`, k: '', ic: 'find', f: () => { closePanels(); post('go', { text: i.value.trim(), on: true }); } });
+    cmdAt = Math.min(cmdAt, Math.max(0, cmds.length - 1)); list.replaceChildren(...cmds.map((c, n) => el('button' + (n === cmdAt ? '.on' : ''), { role: 'option', tabIndex: -1, 'aria-selected': n === cmdAt, onclick: () => run(c) }, /^https?:/.test(c.ic) ? fav(c.ic) : icon(c.ic), el('span', { dir: 'auto' }, c.t), el('small', {}, KEYS[c.t] || c.k))));
   };
   i.oninput = () => { cmdAt = 0; draw(); fitPop(); };
   i.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') closeMenu(); else if (e.key === 'Enter' && cmds[cmdAt]) { e.preventDefault(); run(cmds[cmdAt]); } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); cmdAt = (cmdAt + (e.key === 'ArrowDown' ? 1 : cmds.length - 1)) % cmds.length; draw(); } };
@@ -900,7 +987,7 @@ function drawMenu() {
     mark.kind === 'forever' || mark.stay ? small('key', mark.stay ? 'Stop staying signed in' : 'Stay signed in here', act(mark.stay ? 'unstay' : 'stay', {}, mark.stay ? 'You’ll be signed out a few minutes after leaving' : 'Your sign-in here is now kept, encrypted on this Mac'), mark.stay ? null : 'Keeps this site’s cookies, encrypted') : null,
     small('folder', mark.folder ? 'In folder ' + mark.folder : 'Put in a folder', () => { filing = !filing; drawMenu(); }),
     filing && el('div.days', {}, ...foldersOf(inBar()).filter(f => f !== mark.folder).map(f => el('button', { onclick: act('folder', { text: f }, 'Moved to ' + f) }, f)), mark.folder ? el('button', { onclick: act('folder', { text: '' }) }, 'Take out') : null, asks('New folder', '', v => act('folder', { text: v }, 'Moved to ' + v)())),
-    small('spark', 'Find similar websites', () => { closeMenu(); toggleSide(true); send(`Find 5 websites similar to ${mark.site}. For each, give a link and one line on how it differs. Check that they exist.`); }, 'Asks the AI'),
+    small('find', 'Find similar websites', () => { closeMenu(); toggleSide(true); send(`Find 5 websites similar to ${mark.site}. For each, give a link and one line on how it differs. Check that they exist.`); }, 'Asks the AI'),
     small('no', mark.never ? 'Allow saving automatically' : 'Never save automatically', act(mark.never ? 'always' : 'never')),
   ].filter(Boolean);
   if (date.value === '' && dating && m.querySelector('input')?.value) date.value = m.querySelector('input').value;
@@ -930,6 +1017,8 @@ let due = null;
 // ---- panels
 function show(p) { closeMenu(); panel = panel === p ? '' : p; if (panel === 'settings') { drawSettings(); post('kept'); } if (panel === 'ledger') drawLedger(); if (panel === 'loads') drawLoads(); if (panel === 'tour') drawTour(0); else unpoint(); if (panel === 'remote') { drawRemote(); if (Date.now() - nearAt > 30000) scan(); } if (!find.hidden) { find.hidden = true; unfind(); } $('#page').scrollTop = 0; post('overlay', { on: !!panel }); draw(); }
 function closePanels() { if (panel) show(panel); }
+// Opens the settings at one of them.
+function setting(t) { $('#picker').hidden = true; if (panel !== 'settings') show('settings'); setTimeout(() => { const r = [...document.querySelectorAll('#settings .row')].find(r => r.firstChild.firstChild.textContent === t); if (r) { r.scrollIntoView({ block: 'center' }); r.classList.add('here'); } }, 250); }
 const save = v => post('settings', { value: v });
 const sw = (name, on) => el('input.sw', { type: 'checkbox', checked: on, onchange: e => save({ [name]: e.target.checked }) });
 const row = (title, about, ...ctl) => el('div.row', {}, el('div', {}, title, about && el('small', {}, about)), ...ctl);
@@ -967,7 +1056,7 @@ function drawSettings() {
     key.set ? row('API key saved', 'Encrypted on this Mac and locked to its Secure Enclave. Unlocked only while a request is being sent to openrouter.ai.', el('button.btn.danger', { onclick: () => post('key', { text: '' }) }, 'Remove'))
       : row('API key', 'Checked with OpenRouter, then encrypted and locked to this Mac’s Secure Enclave.', ...keyForm()),
     key.error && el('div.err', {}, key.error),
-    el('h2', {}, 'Models'), el('p', {}, 'In Auto, the router reads your request and passes it to one of the models below. It can also hand over midway if a task turns out harder. Pick a single model in the sidebar to skip the router.'),
+    el('h2', {}, 'Models'), el('p', {}, 'With Automatic, the router reads your request and passes it to one of the models below. It can also hand over midway if a task turns out harder. Pick a single model in the sidebar to skip the router.'),
     trialRow(),
     row('Router', 'Decides who does the work. Sees your words, never page content.', pickBtn('router', S.router)),
     ...slots.flatMap(s => [row(s.name, [s.about, scored(s.id, S.slots[s.id])].filter(Boolean).join('. '), pickBtn(s.id, S.slots[s.id])), ...tips.filter(t => t.slot === s.id).map(t => row('Suggestion: ' + shortName(t.model), 'It ' + t.why + '.', el('button.btn.pri', { onclick: () => useTip(t) }, 'Use it')))]),
@@ -978,11 +1067,17 @@ function drawSettings() {
     el('h2', {}, 'Chats and voice'),
     row('Keep chats', 'Saves your chats encrypted on this Mac, without page content or anything an AI made. Off, a chat is gone when you quit. Chats kept earlier stay until you delete them.', sw('saveChats', S.saveChats)),
     row('Translate selected text into', '', choose('language', ['English', 'Arabic', 'French', 'Spanish', 'German', 'Italian', 'Portuguese', 'Turkish', 'Urdu', 'Hindi', 'Persian', 'Russian', 'Chinese', 'Japanese', 'Korean'].map(x => [x, x]))),
+    ...Object.keys(S.noTranslate || {}).filter(k => S.noTranslate[k]).map(k => row(tongueOf(k), 'Translation is not offered for this language.', el('button.btn', { onclick: () => save({ noTranslate: { [k]: false } }) }, 'Offer it again'))),
     row('Dictation', 'The AI that turns your voice into text. The recording goes to it through OpenRouter when you press Done, and is not saved.', specials.transcription ? choose('voice', [['', 'Automatic'], ...specials.transcription.filter(m => m.zdr || !S.zdr).map(m => [m.id, m.name])]) : el('button.btn', { onclick: () => post('specials', { text: 'transcription' }) }, S.voice ? shortName(S.voice) : 'Automatic')),
     el('h2', {}, 'Bars'),
-    row('Tabs', 'The tools bar also has a button for this.', choose('tabBar', [['bottom', 'Bottom'], ['top', 'Top']])),
-    row('Bookmark bar', 'Drag its handle to move it to another side.', choose('bookmarkBar', SIDES)),
-    row('Tools bar', 'Find, zoom, print, summarize, reopen tab, ledger and erase. Drag its handle to move it.', choose('toolsBar', SIDES)),
+    el('p', {}, 'You can also right-click a bar.'),
+    row('Tabs', '', choose('tabBar', [['bottom', 'Bottom'], ['top', 'Top']])),
+    row('Bookmark bar', 'Shows once you have a bookmark. Drag its handle to move it to another side.', choose('bookmarkBar', SIDES)),
+    row('Tools bar', 'Drag its handle to move it. Attach, Archive and Copying join it once you have used them three times.', choose('toolsBar', SIDES), el('button.btn', { onclick: e => chooseTools(e.currentTarget.getBoundingClientRect()) }, 'Choose tools')),
+    row('Names under the tools', '', sw('barLabels', S.barLabels)),
+    row('Look at a tab by pointing at it', 'Shows a small picture of it, made on the spot and not kept. Visit once tabs are left out.', sw('previews', S.previews)),
+    row('Help with selected text', 'Selecting text on a page shows Explain, Translate and Ask. Nothing is sent until you press one.', sw('bubble', S.bubble)),
+    row('Tips', 'One short tip when a feature first becomes useful.', el('button.btn', { onclick: () => { const all = Object.fromEntries(Object.keys(S.seen || {}).map(k => [k, false])); hintedAt = 0; save({ tips: true, toured: false, seen: all }); toast('Tips will appear again'); } }, 'Show them again'), sw('tips', S.tips)),
     el('h2', {}, 'AI permissions'),
     row('Approvals', 'Big actions are buying, sending, posting, deleting, submitting forms and passwords, and any button the browser can’t tell is harmless. Full control lets the AI do these without asking, except on bank and email sites, where it asks before every action, and in terminals, where it asks before any command that could change something.', choose('approval', [['sensitive', 'Ask before big actions'], ['all', 'Ask before every action'], ['none', 'Full control']])),
     row('Ask before sharing a site', 'The AI must get your OK for each site, and for each AI company, before content is sent. Everything sent is in the privacy ledger either way.', sw('askShare', S.askShare)),
@@ -1029,7 +1124,7 @@ function drawSettings() {
     row('Save a backup', 'At least 10 characters.', el('div.stack', {}, bkPw, bkPw2), el('button.btn', { onclick: () => { if (bkPw.value !== bkPw2.value) return toast('The two passwords are not the same'); if (bkPw.value.length < 10) return toast('Use a password of at least 10 characters'); post('backup', { text: bkPw.value }); bkPw.value = bkPw2.value = ''; } }, 'Save backup')),
     row('Restore a backup', 'Adds its bookmarks and start page to yours and replaces your settings.', bkIn, el('button.btn', { onclick: () => bkIn.value ? bkFile.click() : toast('Write the password of the backup first') }, 'Choose file'), bkFile),
     el('h2', {}, 'About'),
-    row('Tour', 'Six short steps.', el('button.btn', { onclick: () => show('tour') }, 'Show')),
+    row('Tour', 'The main features in six short steps.', el('button.btn', { onclick: () => show('tour') }, 'Show')),
     row('Kuwait Cocktail ' + version, upd || 'Checking asks GitHub for the newest version number.', upd && newVer ? el('button.btn.pri', { onclick: getUpdate }, 'Update') : el('button.btn', { onclick: askUpdate }, 'Check for updates')),
     kept ? row('Go back to version ' + kept, 'The version you used before the last update is kept on this Mac. This swaps the two and restarts the browser. You can swap again at any time.', el('button.btn', { onclick: () => post('goBack') }, 'Go back')) : null,
     row('Report a problem', 'Puts together the version, the settings you changed and recent errors, without addresses, names or chats. You read it first, and nothing is sent unless you send it.', report == null ? el('button.btn', { onclick: () => post('report') }, 'Make a report') : el('div.stack', {}, reportBox, el('div.acts', {}, el('button.btn.pri', { onclick: () => copyText(reportBox.value) }, 'Copy'), el('button.btn', { title: 'Opens the public page for reports, empty. Paste the report there yourself', onclick: () => { copyText(reportBox.value); post('open', { text: 'https://github.com/jamalxcode/kuwaitcocktail/issues/new' }); } }, 'Copy and open GitHub'), el('button.btn', { onclick: () => { report = null; drawSettings(); } }, 'Discard')))),
@@ -1084,10 +1179,10 @@ function drawLoads() {
 const TOUR = [
   ['shield', 'Private from the start', 'Cookies stay in memory and go when you leave a site. Trackers and dangerous sites are blocked. There is no list of the pages you visit, and nothing is sent anywhere without being listed in the privacy ledger.', '#shield'],
   ['chat', 'An assistant that does things', 'Ask a question, or tell it what to do: “Compare these three laptops”, “Fill in this form with me”. It asks before it reads a site, and before anything big. It runs on your own OpenRouter key, or on an AI on this Mac.', '#aside'],
-  ['spark', 'Pictures, speech, video and more', 'Choose another kind of AI here and fill in its form. The expected cost is shown before you press the button. Or simply ask for a picture in the chat.', '#other'],
+  ['spark', 'Pictures, speech, video and more', 'Simply ask in the chat: “Make a picture of this page”. Or choose the kind of AI here. The expected cost is shown before you press the button.', '#other'],
   ['star-on', 'One button for bookmarks', 'Keep a page, save it for later, or visit it once and forget it. Drag bookmarks to reorder them, or onto a folder.', '#star'],
-  ['view-grid', 'Tabs your way', 'Show one tab or four. Right-click a tab to group it or move it to its own window. Tabs the assistant opens get a group of their own.', '#views'],
-  ['new', 'Ask about what you select', 'Select text on any page, right-click and choose Ask AI to explain, translate or rewrite it.', ''],
+  ['view-grid', 'Tabs your way', 'Show one tab or four. Right-click a tab to pin it, group it or move it to its own window. Tabs the assistant opens get a group of their own.', '#viewb'],
+  ['new', 'Ask about what you select', 'Select text on any page to explain it, translate it or ask about it. Right-click it for more.', ''],
 ];
 let tourAt = 0;
 const unpoint = () => document.querySelector('.point')?.classList.remove('point');
@@ -1095,6 +1190,30 @@ function drawTour(i) {
   tourAt = i; unpoint(); const [ic, t, p, at] = TOUR[i], end = () => { save({ toured: true }); show('tour'); if (!key.set) toggleSide(true); }; if (at) $(at)?.classList.add('point');
   $('#tour').replaceChildren(icon(ic), el('h1', {}, t), el('p', {}, p), el('div.acts', {}, i ? el('button.btn', { onclick: () => drawTour(i - 1) }, 'Back') : el('button.btn', { onclick: end }, 'Skip'), i < TOUR.length - 1 ? el('button.btn.pri', { onclick: () => drawTour(i + 1) }, 'Next') : el('button.btn.pri', { onclick: end }, 'Start browsing')), el('div.dots', {}, `${i + 1} of ${TOUR.length}`));
 }
+
+// ---- tips: one short one, when a feature first becomes useful
+// [name, where, title, words, when]. Who took the tour before knows the ones marked with !.
+let moves = 0, movedTo = '', hintedAt = Date.now() - 80000;
+const HINTS = [
+  ['!shield', '#shield', 'Private from the start', 'Cookies go when you leave a site, and trackers are blocked. The shield shows who this site talks to.', () => cur().secure],
+  ['lang', '#offer', 'A page in another language', 'The browser noticed this on your Mac. Press here to translate the page where it stands.', () => cur().tongue && !$('#offer').hidden],
+  ['!chat', '#aside', 'Ask about this page', 'The assistant can read it, explain it, or do something here for you. It asks before it reads a site.', () => cur().page && $('#empty').isConnected && !$('#empty').hidden],
+  ['media', '#filmb', 'Keep this video', 'Save it, take only its sound, or float it over your other windows.', () => cur().page === 'video' && $('#filmb').offsetParent],
+  ['!star', '#star', 'Keep a page', 'Keep it, save it for later, or visit it once and forget it. Your bookmark bar appears with the first one.', () => moves >= 3 && !book.items.length && cur().url],
+  ['!views', '#viewb', 'See several tabs at once', 'Show up to four tabs side by side, or one large with three small.', () => tabs.length >= 4],
+  ['group', '#tabs', 'Many tabs open?', 'Right-click one to pin it, group it, or group them all by website.', () => tabs.length >= 7],
+  ['make', '#aside', 'Pictures, songs and video too', 'Just ask in the chat: “Make a picture of this page”. You see the cost first.', () => texts.size >= 2],
+  ['bars', '#tools', 'Make the bars yours', 'Right-click a bar to move it, hide the names, or choose the tools.', () => moves >= 8 && !$('#tools').hidden],
+  ['palette', '#addr', 'Find anything by name', 'Press ⌘K, then type a tab, a bookmark, a setting or something to do.', () => moves >= 14],
+];
+const learn = k => { if (S && !S.seen?.[k]) { (S.seen ??= {})[k] = true; save({ seen: { [k]: true } }); } };
+function hint() {
+  if (!S?.tips || busy || panel || bubFor || document.hidden || Date.now() - hintedAt < 90000 || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName) && document.activeElement.value || cur().loading || !$('#pop').hidden) return;
+  const h = HINTS.find(([k, at, , , when]) => !S.seen?.[k.replace('!', '')] && !(S.toured && k[0] === '!') && $(at)?.offsetParent && when()); if (!h) return;
+  const [k, at, t, p] = h; if (!light('hint', $(at).getBoundingClientRect(), [el('b', {}, t), el('p', {}, p), el('button.btn', { onclick: () => hush('hint') }, 'Got it')], 290)) return;
+  hintedAt = Date.now(); $(at).classList.add('point'); learn(k.replace('!', '')); bubT = setTimeout(() => hush('hint'), 20000);
+}
+setInterval(hint, 3000);
 
 // ---- model results
 let results = {}, tips = [];
@@ -1171,11 +1290,11 @@ function drawRemote() {
 }
 
 // ---- model picker
-function openPicker(slot, kind = '') { pickFor = slot; pickKind = kind; toggleSide(true); $('#picker').hidden = false; loadModels(); drawModels(); setTimeout(() => $('#picker input').focus(), 80); }
+function openPicker(slot, kind = '') { pickFor = slot; pickKind = kind; allAIs = false; moreKinds = ADVANCED.includes(kind); $('#picker input').value = ''; toggleSide(true); $('#picker').hidden = false; loadModels(); drawModels(); setTimeout(() => $('#picker input').focus(), 80); }
 $('#model').onclick = () => openPicker('', spec?.kind); $('#other').onclick = () => openPicker('', 'image');
-$('#again').onclick = () => { closeForm(); $('#picker input').value = ''; openPicker(''); }; $('#picker [data-x]').onclick = () => $('#picker').hidden = true;
+$('#again').onclick = () => { closeForm(); openPicker(''); }; $('#picker [data-x]').onclick = () => $('#picker').hidden = true;
 $('#picker input').oninput = drawModels; $('#picker').onkeydown = e => { if (e.key === 'Escape') $('#picker').hidden = true; };
-let pickKind = '';
+let pickKind = '', allAIs = false, moreKinds = false; const ADVANCED = ['decisions', 'embeddings', 'rerank'], kindsShown = () => KINDS.filter(k => moreKinds || !ADVANCED.includes(k[0]));
 // What each kind of AI is for. Text models chat; each of the others has a form.
 const KINDS = [
   ['', 'Text', 'Chat, and work in the browser for you'],
@@ -1193,7 +1312,7 @@ function loadModels() { if (pickKind ? !specials[pickKind] : !models) { if (pick
 function setKind(k) { pickKind = k; loadModels(); drawModels(); $('#mlist').scrollTop = 0; }
 $('#ktabs').onkeydown = e => {
   const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault();
-  setKind(KINDS[(KINDS.findIndex(x => x[0] === pickKind) + d + KINDS.length) % KINDS.length][0]); $('#ktabs [aria-selected=true]').focus();
+  const K = kindsShown(); setKind(K[(K.findIndex(x => x[0] === pickKind) + d + K.length) % K.length][0]); $('#ktabs [aria-selected=true]').focus();
 };
 function pick(id) {
   if (pickKind) { const m = specials[pickKind].find(m => m.id === id); openForm(m); usedAI({ id, name: nameOf(m), kind: m.kind }); $('#picker').hidden = true; return; }
@@ -1204,18 +1323,24 @@ function pick(id) {
 }
 function drawModels() {
   tip(null);
-  $('#ktabs').hidden = !!pickFor; $('#ktabs').replaceChildren(...KINDS.map(([k, t, about]) => el('button', { type: 'button', role: 'tab', title: about, tabIndex: k === pickKind ? 0 : -1, 'aria-selected': k === pickKind, onclick: () => setKind(k) }, t)));
+  $('#ktabs').hidden = !!pickFor; $('#ktabs').replaceChildren(...kindsShown().map(([k, t, about]) => el('button', { type: 'button', role: 'tab', title: about, tabIndex: k === pickKind ? 0 : -1, 'aria-selected': k === pickKind, onclick: () => setKind(k) }, t)), el('button.adv', { type: 'button', title: 'For experts: answer with odds, compare meanings, put texts in order', 'aria-expanded': moreKinds, onclick: () => { moreKinds = !moreKinds; if (!moreKinds && ADVANCED.includes(pickKind)) setKind(''); else drawModels(); } }, moreKinds ? 'Fewer' : 'Advanced…'));
   const list = pickKind ? specials[pickKind] : models, fault = pickKind ? specErr[pickKind] : modelErr;
   const q = $('#picker input').value.toLowerCase().split(/\s+/).filter(Boolean), now = pickKind ? spec?.id : !pickFor ? S.model : pickFor === 'router' ? S.router : pickFor.startsWith('cmp') ? cmp[+pickFor.slice(3)] : S.slots[pickFor], L = [];
   if (pickKind && !q.length) L.push(el('p.what', {}, kindOf(pickKind)[2] + '. Choose a model to fill in its form.'));
-  if (!pickFor && !pickKind && !q.length) L.push(el('button.m' + (now === 'auto' ? '.on' : ''), { onclick: () => pick('auto') }, 'Auto', el('small', {}, 'The router picks the best model for each task')));
+  if (!pickFor && !pickKind && !q.length && !allAIs) { // four that suit nearly everyone
+    const here = models?.find(m => m.local && m.tools) || models?.find(m => m.local), four = [['auto', 'Automatic', 'Chooses the best AI for each task'], [S.slots.quick, 'Fast', 'Short answers in a moment, for very little'], [S.slots.reason, 'Smartest', 'Thinks longer. For hard questions'], [here?.id, 'Private on this Mac', here ? 'Nothing leaves this Mac, and it is free' : 'Nothing leaves this Mac, and it is free. Press to set it up']];
+    $('#mlist').replaceChildren(el('div.four', {}, ...four.map(([id, t, about]) => el('button.m' + (id === now ? '.on' : ''), { 'aria-pressed': id === now, onclick: () => id ? pick(id) : setting('Use AIs on this Mac') }, t, el('small', {}, about + (id && id !== 'auto' ? `. Now ${shortName(id)}` : ''))))), el('button.btn', { onclick: () => { allAIs = true; drawModels(); } }, models ? `All ${models.length} AIs` : 'All AIs')); return;
+  }
+  if (!pickFor && !pickKind && !q.length) L.push(el('button.m' + (now === 'auto' ? '.on' : ''), { onclick: () => pick('auto') }, 'Automatic', el('small', {}, 'Chooses the best AI for each task')));
   if (!list) L.push(el('p', { style: 'padding:8px;color:var(--dim)' }, fault || 'Loading models from OpenRouter'), fault && el('button.btn', { onclick: () => { loadModels(); drawModels(); } }, 'Try again'));
   else {
     const fit = list.filter(m => (pickKind || m.tools || pickFor === 'router' || pickFor.startsWith('cmp')) && q.every(w => (m.name + ' ' + m.id + ' ' + (m.good ?? m.about)).toLowerCase().includes(w)));
-    for (const [who, l] of makers(fit, list)) L.push(el('div.mk', { role: 'group', 'aria-label': who }, el('b', {}, who, l.word && l.word !== who ? el('small', {}, ' ' + l.word) : null), ...l.map(({ m, s }) => {
-      const no = S.zdr && !m.zdr;
-      return el('button' + (m.id === now ? '.on' : '') + (no ? '.no' : ''), { 'data-id': m.id, 'aria-label': m.name, 'aria-disabled': no && !pickKind, onclick: () => no && !pickKind ? toast('Blocked by Zero data retention only, in Settings') : pick(m.id) }, s);
+    const shut = m => S.zdr && !m.zdr, show = l => makers(l, list).map(([who, l]) => el('div.mk', { role: 'group', 'aria-label': who }, el('b', {}, who, l.word && l.word !== who ? el('small', {}, ' ' + l.word) : null), ...l.map(({ m, s }) => {
+      const no = shut(m);
+      return el('button' + (m.id === now ? '.on' : '') + (no ? '.no' : ''), { 'data-id': m.id, 'aria-label': m.name, 'aria-disabled': no && !pickKind, onclick: () => no && !pickKind ? toast('Your setting Zero data retention only blocks this AI', 'Change it', () => setting('Zero data retention only')) : pick(m.id) }, s);
     })));
+    L.push(...show(fit.filter(m => !shut(m)))); const no = fit.filter(shut);
+    if (no.length) L.push(el('section.barred', {}, el('b', {}, pickKind ? 'May keep what you send' : 'Blocked by your privacy settings'), el('p', {}, pickKind ? 'You chose to use only AIs that keep nothing. These may keep it, so their form asks you first.' : 'You chose to use only AIs that keep nothing after answering. These may keep what you send.'), el('button.btn', { onclick: () => setting('Zero data retention only') }, 'Change this setting'), ...show(no)));
     if (!fit.length) L.push(el('p', { style: 'padding:8px;color:var(--dim)' }, 'No model matches.'));
   }
   $('#mlist').replaceChildren(...L.filter(Boolean));
@@ -1264,11 +1389,11 @@ $('#mlist').addEventListener('focusin', e => tip(e.target.closest('[data-id]')))
 $('#mlist').addEventListener('focusout', () => tip(null));
 function drawModel() {
   const auto = S.model === 'auto'; drawAIs();
-  $('#model span').textContent = spec ? spec.name : auto ? 'Auto' : modelName(S.model);
+  $('#model span').textContent = spec ? spec.name : auto ? 'Automatic' : modelName(S.model);
   const used = auto && choice?.model ? shortName(choice.model) : '';
   $('#model small').textContent = spec ? '' : used;
   // "Auto" until the router has picked a model, then the one doing the work.
-  const now = auto ? (used ? 'Auto: ' + used : 'Auto') : shortName(S.model);
+  const now = auto ? (used ? 'Automatic: ' + used : 'Automatic') : shortName(S.model);
   $('#aside small').textContent = now; $('#aside').title = `Assistant, using ${now} (⌘E)`; $('#aside').classList.toggle('busy', busy);
 }
 
@@ -1289,13 +1414,13 @@ function switchAI(a) {
   if (m) { openForm(m); usedAI(a); } else if (specials[a.kind]) toast('OpenRouter no longer offers ' + a.name);
   else { waiting = a; toast('Loading ' + a.name); post('specials', { text: a.kind }); }
 }
-const chatAI = id => ({ id, name: id === 'auto' ? 'Auto' : shortName(id), kind: '', pin: false });
+const chatAI = id => ({ id, name: id === 'auto' ? 'Automatic' : shortName(id), kind: '', pin: false });
 function drawAIs() {
   const now = spec ? { id: spec.id, kind: spec.kind } : { id: S.model, kind: '' }, l = S.ais?.length ? S.ais : [chatAI(S.model)], b = $('#ais'), x = b.scrollLeft;
   b.replaceChildren(...l.map(a => {
     const kind = a.kind ? kindOf(a.kind)?.[1] : '', on = sameAI(a, now);
-    return el('div.aic' + (on ? '.on' : '') + (a.pin ? '.pinned' : ''), {}, el('button', { title: [a.name, kind].filter(Boolean).join(', '), 'aria-pressed': on, onclick: () => switchAI(a) }, a.name, kind ? el('small', {}, ' ' + kind) : null),
-      el('button.pin', { title: a.pin ? 'Unpin' : 'Keep here', ariaLabel: (a.pin ? 'Unpin ' : 'Keep ') + a.name, onclick: () => pinAI(a) }, icon(a.pin ? 'star-on' : 'star')));
+    return el('div.aic' + (on ? '.on' : '') + (a.pin ? '.pinned' : ''), {}, el('button', { title: [a.name, kind].filter(Boolean).join(', '), 'aria-pressed': on, onclick: () => switchAI(a) }, a.id === 'auto' ? 'Automatic' : a.name, kind ? el('small', {}, ' ' + kind) : null),
+      el('button.pin', { title: a.pin ? 'Unpin' : 'Keep here', ariaLabel: (a.pin ? 'Unpin ' : 'Keep ') + a.name, onclick: () => pinAI(a) }, icon('pin')));
   }));
   b.scrollLeft = x;
 }
@@ -1322,7 +1447,7 @@ function pageBox(m, put) {
     } };
     post('pageText', { id, text: m.id, value: { kind: m.kind, short, allow, over, site } });
   };
-  start(); box.draw = draw; return box;
+  start(); box.draw = draw; box.whole = () => go(false); return box;
 }
 
 // ---- specialized models
@@ -1457,9 +1582,22 @@ const log = $('#log'), texts = new Map(), stepEls = new Map(), cards = new Map()
 const atEnd = () => log.scrollHeight - log.scrollTop - log.clientHeight < 80;
 function add(e) { const b = atEnd(); $('#empty').hidden = true; log.append(e); if (b) log.scrollTop = log.scrollHeight; return e; }
 function drawEmpty() {
-  const e = $('#empty'); if (e.hidden) return;
-  if (!key.set) e.replaceChildren(el('h2', {}, 'Connect OpenRouter'), el('p', {}, 'The AI runs on your own OpenRouter account. Your key is encrypted and locked to this Mac.'), ...keyForm(), key.error && el('div.err', {}, key.error), el('button', { onclick: () => post('open', { text: 'https://openrouter.ai/keys' }) }, 'Get a key from openrouter.ai'));
-  else e.replaceChildren(el('h2', {}, 'What should we do?'), ...['Summarize this page', 'Compare what’s in my open tabs', 'Fill in this form with me'].map(t => el('button', { onclick: () => send(t) }, t)));
+  const e = $('#empty'), l = key.set || S?.model.startsWith('local/') ? ideas() : null, sig = l ? l.head + l.map(x => x[0]).join('|') : 'key' + (key.error || ''); if (e.hidden || e.dataset.s === sig && e.children.length) return; e.dataset.s = sig;
+  if (!l) e.replaceChildren(el('h2', {}, 'Connect OpenRouter'), el('p', {}, 'The AI runs on your own OpenRouter account. Your key is encrypted and locked to this Mac.'), ...keyForm(), key.error && el('div.err', {}, key.error), el('button', { onclick: () => post('open', { text: 'https://openrouter.ai/keys' }) }, 'Get a key from openrouter.ai'));
+  else e.replaceChildren(el('h2', {}, l.head), ...l.map(([t, f]) => el('button', { onclick: f || (() => send(t)) }, t)));
+}
+// What can be asked about the page on screen. Those ending in … are finished by the user.
+function ideas() {
+  const t = cur(), many = tabs.filter(x => /^https?:/.test(x.url)).length > 1, start = s => [s + '…', () => { ta.value = s + ' '; ta.oninput(); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }], ask = (head, ...l) => Object.assign(l.filter(Boolean).slice(0, 5), { head });
+  const lang = t.tongue && !t.lang && ['Translate this page', () => askTranslate()], both = many && ['Compare what’s in my open tabs'];
+  if (t.term) return ask('What about this terminal?', ['Explain what the last command printed'], ['Why did this fail, and how do I fix it?'], start('Write a command that'));
+  if (!t.url || panel) return ask('What should we do?', start('Find the best price for'), start('Explain in simple words'), start('Make a picture of'), many ? both : start('Plan a trip to'));
+  if (t.page === 'shop') return ask('Thinking of buying this?', ['Is this a good price?'], ['What do the reviews praise and complain about?'], ['Find something similar that costs less'], lang, both);
+  if (t.page === 'article') return ask('About this article', lang, ['Summarize this page'], ['What are the other sides of this story?'], ['Read this page aloud'], both);
+  if (t.page === 'form') return ask('Need a hand with this form?', ['Fill in this form with me'], ['What is this form asking for, and why?'], lang);
+  if (t.page === 'pdf') return ask('About this document', ['Summarize this document'], ['List the dates, amounts and names in it'], ['What do I have to do or decide here?']);
+  if (t.page === 'video') return ask('About this video', ['What is this video about?'], ['Find other videos like this one'], ['Save this video', () => openMedia()], lang);
+  return ask('What should we do?', lang, ['Summarize this page'], start('On this page, find'), both, ['Make a picture of this page']);
 }
 // Small Markdown subset, built as DOM nodes. Model output can be steered by web
 // pages, so it must never pass through an HTML parser. Images are not loaded.
@@ -1511,7 +1649,7 @@ log.onclick = e => { const a = e.target.closest('a[data-u]'); if (a) a.dataset.q
 const fileIn = el('input', { type: 'file', hidden: true, accept: '.pdf,.docx,.doc,.rtf,.odt,.txt,.md,.csv,.tsv,.json,.html,.xml,image/*,text/*' }); document.body.append(fileIn);
 const pickFile = () => { toggleSide(true); fileIn.value = ''; fileIn.click(); };
 function giveFile(f) { if (!f) return; if (f.size > 40 * 2 ** 20) return toast('This file is too large. 40 MB is the most'); closeForm(); toggleSide(true); const r = new FileReader(); r.onload = () => post('file', { text: f.name, value: r.result }); r.onerror = () => toast('This file could not be read'); r.readAsDataURL(f); }
-fileIn.onchange = () => giveFile(fileIn.files[0]); $('#clip').onclick = pickFile;
+fileIn.onchange = () => giveFile(fileIn.files[0]); $('#clip').onclick = () => runTool('clip');
 addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); document.body.classList.add('dropping'); } });
 addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
 addEventListener('drop', e => { document.body.classList.remove('dropping'); if (e.dataTransfer.files.length) { e.preventDefault(); giveFile(e.dataTransfer.files[0]); } });
@@ -1564,10 +1702,34 @@ $('#past').onkeydown = e => { if (e.key === 'Escape') $('#past').hidden = true; 
 // Under the last answer: copy it, or hand it on.
 function after() {
   log.querySelector('.after')?.remove(); const t = [...texts.values()].at(-1); if (!t || !t.s.trim() || log.querySelector('.err:last-child')) return;
-  t.e.after(el('div.after', {}, el('button', { onclick: () => copyText(real(t.s)) }, 'Copy'), sendTo({ name: 'Answer from the assistant', text: t.s }))); if (atEnd()) log.scrollTop = log.scrollHeight;
+  t.e.after(el('div.after', {}, el('button', { onclick: () => copyText(real(t.s)) }, 'Copy'), log.querySelectorAll('.undo').length > 1 ? el('button.backall', { title: 'Takes back every step that can be reversed, the newest first. What was sent to a site stays sent', onclick: () => post('undoStep', { id: 0 }) }, 'Go back to before') : null, sendTo({ name: 'Answer from the assistant', text: t.s }))); if (atEnd()) log.scrollTop = log.scrollHeight;
 }
 const noKey = () => !key.set && !S?.model.startsWith('local/');
-function send(t) { t = t.trim(); if (!t) return; if (cmp) { if (cmp.length < 2) return toast('Choose at least two AIs'); if (!key.set && cmp.some(m => !m.startsWith('local/'))) return toast('Add your OpenRouter key first'); post('compare', { id: ++makeId, text: t, value: cmp }); return; } if (noKey()) { drawEmpty(); toast('Add your OpenRouter key first'); return; } if (S) usedAI(chatAI(S.model)); post('send', { text: t }); }
+// "Make a picture of this" opens the right kind of AI by itself. The request is recognized on
+// this Mac, its form shows the cost, and nothing is sent before its button is pressed.
+const WANTS = [
+  ['image', /^(?:make|create|generate|draw|paint|design)(?: me| us)? (?:an? |the |some |\d+ |two |three )?(?:(?!of |for |about |with |from |in |to )[\w-]+ ){0,3}?(?:pictures?|images?|photos?|drawings?|illustrations?|logos?|posters?|wallpapers?|paintings?|cartoons?)(?= (?:of|for|about|from|that|with|showing|in|where|to|on|out)\b|[.,:!]|$)|^(?:draw|paint)(?: me)? (?!attention|conclusions?|on |from |a (?:line|comparison|conclusion|table|chart|diagram|graph))/i, /^(?:ارسم|(?:اصنع|أنشئ|صمم|اعمل|سو|سوي|سوّي)(?: لي)? (?:صورة|رسمة|لوحة|شعار))/],
+  ['video', /^(?:make|create|generate)(?: me| us)? (?:an? |the |some )?(?:(?!of |for |about |with |from |in |to )[\w-]+ ){0,3}?(?:videos?|clips?|animations?)(?= (?:of|for|about|from|that|with|showing|in|where|to|on|out)\b|[.,:!]|$)/i, /^(?:اصنع|أنشئ|اعمل|سو|سوي|سوّي)(?: لي)? (?:فيديو|مقطع)/],
+  ['music', /^(?:make|create|generate|write and sing|compose|sing)(?: me| us)? (?:an? |the |some )?(?:(?!of |for |about |with |from |in |to )[\w-]+ ){0,3}?(?:songs?|music|tunes?|jingles?|melod(?:y|ies))(?= (?:of|for|about|from|that|with|in|where|to|on|out)\b|[.,:!]|$)/i, /^(?:اصنع|أنشئ|اعمل|لحن|لحّن|سو|سوي|سوّي)(?: لي)? (?:أغنية|اغنية|موسيقى|لحن)/],
+  ['speech', /^(?:read|say|speak)\b.{0,40}?\b(?:aloud|out loud|to me)\b/i, /^(?:اقرأ|اقرا)(?: لي)?.{0,40}بصوت/],
+];
+function wants(said) {
+  const s = said.trim().replace(/^(?:please|can you|could you|would you|will you|i want you to|i(?:’|')?d like you to|من فضلك|لو سمحت|ممكن)[, ]+/i, '').replace(/^please /i, ''), w = WANTS.find(w => w[1].test(s) || w[2].test(s)); if (!w || s.length > 1500) return null;
+  const page = /\b(?:of|from|for|about|out of|read) (?:this|the|it|what is on this)(?: (?:whole |entire )?(?:page|article|story|text|site|website))?(?: (?:aloud|out loud|to me))?[.!?]*$/i.test(s) || /(?:هذه الصفحة|هذا المقال|الصفحة|المقال)(?: بصوت(?: عال[يٍ]?)?)?[.!؟]*$/.test(s), text = w[0] === 'speech' ? s.replace(w[1], '').replace(/^(?:اقرأ|اقرا)(?: لي)?(?: بصوت(?: عال[يٍ]?)?)?/, '').replace(/^[\s:,]+/, '') : s;
+  return { kind: w[0], page: page || w[0] === 'speech' && !text, text };
+}
+let making = null; const bests = {};
+function startMaking(w, said) {
+  const open = () => {
+    const l = specials[w.kind] || [], id = (S.ais || []).find(a => a.kind === w.kind && l.some(m => m.id === a.id))?.id || bests[w.kind], m = l.find(m => m.id === id) || l[0]; if (!m) return chat(said);
+    const page = w.page && /^https?:/.test(cur().url); handoff = page ? null : { kind: w.kind, text: w.text || said }; openForm(m, {}); usedAI({ id: m.id, name: nameOf(m), kind: m.kind }); learn('make');
+    $('#form header').after(el('div.notme', {}, el('span', {}, `${nameOf(m)} can do this. Check the form, then press the button.`), el('button.btn', { type: 'button', onclick: () => { closeForm(); chat(said); } }, 'Ask the chat instead')));
+    if (page) $('#form').page?.whole();
+  };
+  if (specials[w.kind]) open(); else { making = { kind: w.kind, open, said }; toast('Finding an AI for this'); post('specials', { text: w.kind }); }
+}
+function send(t) { const w = !cmp && !busy && key.set && $('#quote').hidden && wants(t); if (w) startMaking(w, t.trim()); else chat(t); }
+function chat(t) { t = t.trim(); if (!t) return; if (cmp) { if (cmp.length < 2) return toast('Choose at least two AIs'); if (!key.set && cmp.some(m => !m.startsWith('local/'))) return toast('Add your OpenRouter key first'); post('compare', { id: ++makeId, text: t, value: cmp }); return; } if (noKey()) { drawEmpty(); toast('Add your OpenRouter key first'); return; } if (S) usedAI(chatAI(S.model)); post('send', { text: t }); }
 const ta = $('#comp textarea');
 ta.oninput = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; drawSend(); };
 ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#comp').requestSubmit(); } };
@@ -1578,10 +1740,14 @@ function clearChat() { dropMade(); log.replaceChildren($('#empty')); $('#empty')
 $('#newchat').onclick = () => { post('reset'); clearChat(); ta.focus(); };
 $('#sent').onclick = () => show('ledger');
 // Under the chat: this task, this month and what is left in the OpenRouter account.
-let task = 0, money = null;
+// Shown when it matters: a costly task, a limit that is close, or when pointed at.
+let task = 0, money = null, sentOpen = false;
+for (const [e, v] of [['mouseenter', true], ['mouseleave', false], ['focus', true], ['blur', false]]) $('#sent').addEventListener(e, () => { sentOpen = v; drawSent(); });
 function drawSent() {
   const s = ledger.reduce((a, e) => a + e.bytes, 0), c = ledger.reduce((a, e) => a + e.cost, 0), since = money ? Math.max(0, c - money.at) : 0, d = n => usd(n) || '$0';
-  $('#sent').textContent = !key.set || !s ? 'Nothing has been sent this session' : ['Task ' + d(task), money ? `Spent ${d(money.month + since)} this month` : `Spent ${d(c)} this session`, money?.left != null && `${money.left - since < 0 ? '$0' : '$' + (money.left - since).toFixed(2)} left`].filter(Boolean).join(' · ');
+  const month = money ? money.month + since : 0, left = money?.left != null ? money.left - since : Infinity, near = key.set && (S?.taskLimit > 0 && task >= S.taskLimit * .6 || S?.monthLimit > 0 && month >= S.monthLimit * .8 || left < 1), all = near || task >= .1 || $('#sent').matches(':hover, :focus-visible') || sentOpen;
+  $('#sent').classList.toggle('near', !!near);
+  $('#sent').textContent = !key.set || !s ? 'Nothing has been sent this session' : !all ? 'What was sent, and what it cost' : ['Task ' + d(task), money ? `Spent ${d(money.month + since)} this month` : `Spent ${d(c)} this session`, money?.left != null && `${money.left - since < 0 ? '$0' : '$' + (money.left - since).toFixed(2)} left`].filter(Boolean).join(' · ');
   $('#sent').title = `${kb(s)} sent to OpenRouter this session, ${d(c)}. Click for the privacy ledger`;
 }
 
@@ -1590,12 +1756,19 @@ $('#grip').onpointerdown = e => {
   $('#grip').onpointermove = m => { width = Math.round(Math.min(720, innerWidth - 440, Math.max(320, innerWidth - m.clientX - 2 - parseFloat($('#side').style.right)))); layout(); };
   $('#grip').onpointerup = () => { $('#grip').onpointermove = null; save({ sidebarWidth: width }); };
 };
-let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => e.hidden = true, 4000); }
+let toastT; function toast(t, label, f) { const e = $('#toast'); e.replaceChildren(...[t, label && el('button', { onclick: () => { e.hidden = true; f(); } }, label)].filter(Boolean)); e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => e.hidden = true, label ? 8000 : 4000); }
 
 // ---- messages from Go
 window.kc = {
-  tabs(d) { const sw = d.active !== active; setTimeout(() => $('#form').page?.draw()); tabs = d.tabs; panes = d.panes || []; active = d.active; mark = d.mark; if (sw) { closeMenu(); closeSug(); $('#site').hidden = $('#find').hidden = $('#caution').hidden = true; } draw(); for (const k of [...turned.keys()]) { const t = tabs.find(t => t.id === k); if (!t || turned.get(k).done && !t.lang) turned.delete(k); } if (sw || !cur().lang && $('#turn').querySelector('.ttl')?.textContent.startsWith('Translated')) drawTurn(); if (sw && cur().term && !busy && !panel) setTimeout(() => T.get(active)?.x.focus(), 60); },
+  tabs(d) { const sw = d.active !== active; if (bubFor === 'peek' && !d.tabs.some(t => t.id === peekAt)) unpeek(); setTimeout(() => $('#form').page?.draw()); tabs = d.tabs; panes = d.panes || []; active = d.active; mark = d.mark; if (sw) { closeMenu(); closeSug(); $('#site').hidden = $('#find').hidden = $('#caution').hidden = true; } draw(); if (cur().url && cur().url !== movedTo) { movedTo = cur().url; moves++; if (bubFor === 'sel' || bubFor === 'hint') hush(); } for (const k of [...turned.keys()]) { const t = tabs.find(t => t.id === k); if (!t || turned.get(k).done && !t.lang) turned.delete(k); } if (sw || !cur().lang && $('#turn').querySelector('.ttl')?.textContent.startsWith('Translated')) drawTurn(); if (sw && cur().term && !busy && !panel) setTimeout(() => T.get(active)?.x.focus(), 60); },
   quote: drawQuote,
+  bubble(r) {
+    if (!r.w || panel) return hush('sel'); const p = $('#page').getBoundingClientRect(), b = (t, what, about) => el('button', { title: about, onclick: () => { hush('sel'); post('selection', { text: what }); } }, t);
+    light('sel', new DOMRect(p.left + r.x * p.width, p.top + r.y * p.height, r.w * p.width, r.h * p.height), [b('Explain', 'explain', 'Sends the selected text to the assistant (⌃⌘E)'), b('Translate', 'translate', 'Sends the selected text to the assistant (⌃⌘T)'), b('Ask…', 'ask', 'Write your own question about it (⌃⌘A)'),
+      el('button.x', { title: 'Close', ariaLabel: 'Close', onclick: () => { hush('sel'); toast('Show this when you select text?', 'Turn it off', () => { save({ bubble: false }); toast('Off. Settings can turn it on again'); }); } }, icon('x'))]);
+  },
+  peeked(d) { const s = bubFor === 'peek' && peekAt === d.tab && $('#bub .shot'); if (s) { s.style.backgroundImage = `url(data:image/jpeg;base64,${d.image})`; s.replaceChildren(); } },
+  undo(d) { toast(d.text, d.cmd === 'reopenMany' && !d.id ? '' : 'Undo', () => post(d.cmd, { id: d.id || 0 })); },
   translate(d) { turned.set(d.tab, d); if (d.tab === active) drawTurn(); },
   kept(v) { kept = v; if (panel === 'settings') drawSettings(); },
   report(t) { report = reportBox.value = t; if (panel === 'settings') drawSettings(); },
@@ -1612,7 +1785,7 @@ window.kc = {
   estimate(d) { const e = $('#est'); if (e && d.id === estId) e.textContent = 'Cost: ' + d.text.replace(/^About/, 'about'); },
   local(d) { localMsg = d.error || `Found ${d.found} ${d.found === 1 ? 'AI' : 'AIs'}. Choose one in the model list, under This Mac.`; models = null; if (panel === 'settings') drawSettings(); else toast(localMsg); },
   start(d) { begun = d; drawStart(); }, brief(d) { briefed = d; drawStart(); }, askHome: () => typeHome(),
-  settings(d) { const first = !S; const had = S?.localAI; S = d.s; slots = d.slots; version = d.version; if (first) { width = S.sidebarWidth; if (!S.toured && !panel) setTimeout(() => panel || show('tour')); } if (had !== undefined && had !== S.localAI) models = null; if (!$('#past').hidden) drawPast(); $('#appr').value = S.approval; drawModel(); if (panel === 'settings') drawSettings(); draw(); },
+  settings(d) { const first = !S; const had = S?.localAI; S = d.s; slots = d.slots; version = d.version; if (first) width = S.sidebarWidth; if (had !== undefined && had !== S.localAI) models = null; if (!$('#past').hidden) drawPast(); $('#appr').value = S.approval; drawModel(); if (panel === 'settings') drawSettings(); draw(); },
   book(d) { book = d; drawFavs(); drawStart(); drawMarks(); if (panel === 'settings') drawSettings(); },
   term(d) {
     if (d.gone) { const t = T.get(d.tab); if (t) { t.x.dispose(); t.box.remove(); T.delete(d.tab); } return; }
@@ -1626,7 +1799,7 @@ window.kc = {
   termRead(d) { const t = T.get(d.tab), say = s => post('termText', { id: d.id, text: s }); if (!t) say(''); else t.x.write('', () => say(termText(t, d.what))); },
   computers(d) { computers = d.list || []; if (panel === 'remote') drawRemote(); },
   nearby(d) { near = d; if (panel === 'remote') drawRemote(); },
-  homepage(u) { homepage = u; $('#webb').title = 'Internet home' + (u ? ': ' + u : '') + ' (⌃⌘H). Right-click to change it'; if (panel === 'settings') drawSettings(); },
+  homepage(u) { homepage = u; $('#webb').title = 'My website' + (u ? ': ' + u : '') + ' (⌃⌘H). Right-click to change it'; if (panel === 'settings') drawSettings(); },
   results(d) { results = d.results || {}; tips = d.tips || []; if (panel === 'settings') drawSettings(); },
   tip(t) {
     const c = el('div.card.tip', {}, el('b', {}, `${shortName(t.model)} may suit you better for ${slots.find(s => s.id === t.slot)?.name || t.slot}`), el('p', {}, `It ${t.why}.`), el('div.acts', {}, el('button.btn.pri', { onclick: () => { useTip(t); c.remove(); } }, 'Use it'), el('button.btn', { onclick: () => c.remove() }, 'Not now')));
@@ -1650,7 +1823,7 @@ window.kc = {
   due(d) { due = d; $('#due').hidden = !d; if (d) $('#due .ttl').textContent = `You asked to see “${d.title}” again`; closeMenu(); layout(); },
   key(d) { const was = key.set; key = d; drawSent(); if (d.set && !was) toast('Key saved. You’re ready to go.'); drawEmpty(); if (panel === 'settings') drawSettings(); else if (d.error && $('#empty').hidden) toast(d.error); },
   models(d) { models = d.error ? null : d.models; modelErr = d.error; drawModels(); drawModel(); if (panel === 'settings') drawSettings(); },
-  specials(d) { if (d.error) specErr[d.kind] = d.error; else specials[d.kind] = d.models; if (waiting?.kind === d.kind) { const a = waiting; waiting = null; if (d.error) toast(d.error); else switchAI(a); } if (pickKind === d.kind) drawModels(); if (d.kind === 'transcription' && panel === 'settings') drawSettings(); },
+  specials(d) { if (d.error) specErr[d.kind] = d.error; else { specials[d.kind] = d.models; bests[d.kind] = d.best; } if (making?.kind === d.kind) { const m = making; making = null; $('#toast').hidden = true; if (d.error) { toast(d.error); chat(m.said); } else m.open(); } if (waiting?.kind === d.kind) { const a = waiting; waiting = null; if (d.error) toast(d.error); else switchAI(a); } if (pickKind === d.kind) drawModels(); if (d.kind === 'transcription' && panel === 'settings') drawSettings(); },
   making(d) { const x = made.get(d.id); if (x) x.step = d.step; },
   made: showMade,
   ledger(l) { ledger = l || []; drawSent(); if (panel === 'ledger') drawLedger(); },
@@ -1681,24 +1854,24 @@ window.kc = {
   erased() { loads.clear(); $('#loadb i')?.remove(); past = []; drawQuote(null); clearChat(); closeForm(); closePanels(); toast('Erased'); },
   menu(c) {
     const bar = BARS.find(b => b.key === c); if (bar) return save({ [c]: S[c] === 'off' ? bar.home : 'off' });
-    if (c === 'palette') palette(); else if (c === 'translate') askTranslate(); else if (c === 'attach') pickFile(); else if (c === 'archive' || c === 'freeCopy') post(c); else if (c === 'location') focusUrl(); else if (c === 'update') $('#upd').click(); else if (c === 'bookmark') $('#star').click(); else if (c === 'settings' || c === 'ledger' || c === 'remote') show(c); else if (c === 'downloads') show('loads'); else if (c === 'media') openMedia(); else if (c === 'float') post('float'); else if (c === 'sidebar') toggleSide(); else if (c === 'erase') erase();
+    if (c === 'palette') palette(); else if (c === 'translate') askTranslate(); else if (c === 'attach') runTool('clip'); else if (c === 'archive') runTool('arch'); else if (c === 'freeCopy') runTool('copy'); else if (c === 'summarize') { if (cur().url) summarize(); else toast('Open a web page first'); } else if (c === 'dup' || c === 'pin') post(c, { tab: active }); else if (c === 'others') post('closeOthers', { tab: active }); else if (c === 'location') focusUrl(); else if (c === 'update') $('#upd').click(); else if (c === 'bookmark') $('#star').click(); else if (c === 'settings' || c === 'ledger' || c === 'remote') show(c); else if (c === 'downloads') show('loads'); else if (c === 'media') openMedia(); else if (c === 'float') post('float'); else if (c === 'sidebar') toggleSide(); else if (c === 'erase') erase();
     else if (c === 'find') { find.hidden = false; layout(); raw('focus'); setTimeout(() => { fi.focus(); fi.select(); }, 60); } else if (c === 'findnext') doFind(); else if (c === 'findprev') doFind(1);
   },
   agent(e) {
     if (!['cost', 'hidden'].includes(e.type)) { heard = Date.now(); asking = e.type === 'ask'; }
-    if (e.type === 'user') { log.querySelectorAll('.after,.again').forEach(x => x.remove()); add(el('div.me', { dir: 'auto' }, e.text, e.detail ? el('small', {}, e.detail) : null)); log.scrollTop = log.scrollHeight; if (!sideOpen) { sideOpen = true; layout(); } }
+    if (e.type === 'user') { log.querySelectorAll('.after,.again,.undo').forEach(x => x.remove()); add(el('div.me', { dir: 'auto' }, e.text, e.detail ? el('small', {}, e.detail) : null)); log.scrollTop = log.scrollHeight; if (!sideOpen) { sideOpen = true; layout(); } }
     else if (e.type === 'compare') { add(el('div.me', { dir: 'auto' }, e.text)); roundOf(e); log.scrollTop = log.scrollHeight; }
     else if (e.type === 'comparing' || e.type === 'compared') answered(e);
     else if (e.type === 'made') { made.set(e.id, { m: specials[e.kind]?.find(m => m.id === e.detail) || { id: e.detail, name: e.text, kind: e.kind, fields: [] }, e: add(el('div.made')) }); showMade({ id: e.id, out: e.out }); log.scrollTop = log.scrollHeight; }
     else if (e.type === 'hidden') hidden.set(e.text.toLowerCase(), e.detail);
     else if (e.type === 'cost') { task = e.cost || 0; drawSent(); }
     else if (e.type === 'finished') {
-      log.querySelector('.rate')?.remove(); const say = on => () => { post('rate', { id: e.id, on }); r.replaceChildren('Thanks. Only counted on this Mac.'); };
+      log.querySelector('.rate')?.remove(); if (e.kind === 'quiet') return; const say = on => () => { post('rate', { id: e.id, on }); r.replaceChildren('Thanks. Only counted on this Mac.'); };
       const r = add(el('div.rate', {}, 'Did this work?', el('button', { onclick: say(true) }, 'Yes'), el('button', { onclick: say(false) }, 'No')));
     }
     else if (e.type === 'sources') { for (const q of e.steps) unsure.add(q); const t = texts.get(e.id); if (t) setTimeout(() => t.e.replaceChildren(...md(real(t.s))), 50); }
     else if (e.type === 'note') add(el('div.route', {}, e.text));
-    else if (e.type === 'state') { busy = !!e.busy; if (!busy) $('#wait').hidden = true; aiTab = e.tab || 0; drawSend(); draw(); if (S) drawModel(); if (!busy) setTimeout(after, 60); }
+    else if (e.type === 'state') { busy = !!e.busy; log.classList.toggle('busy', busy); if (!busy) $('#wait').hidden = true; aiTab = e.tab || 0; drawSend(); draw(); if (S) drawModel(); if (!busy) setTimeout(after, 60); }
     else if (e.type === 'model') { choice = e.choice; drawModel(); if (e.choice.slot) add(el('div.route', {}, `Using ${modelName(e.choice.model).replace(/^.*: /, '')}${e.choice.why ? ': ' + e.choice.why : ''}`)); }
     else if (e.type === 'text') {
       let t = texts.get(e.id); if (!t) { t = { s: '', e: add(el('div.ai')) }; texts.set(e.id, t); }
@@ -1708,7 +1881,9 @@ window.kc = {
       let g = log.lastElementChild; if (!g?.classList.contains('steps')) g = add(el('div.steps'));
       const b = atEnd(), s = el('div.st.run', {}, el('i'), el('span', {}, real(e.text))); g.append(s); stepEls.set(e.id, s); if (b) log.scrollTop = log.scrollHeight;
     } else if (e.type === 'stepdone') {
-      const s = stepEls.get(e.id); if (!s) return; s.className = 'st' + (e.ok ? '' : ' bad'); s.firstChild.textContent = e.ok ? '✓' : '✕'; if (e.text) s.lastChild.append(el('small', {}, e.text));
+      const s = stepEls.get(e.id); if (!s) return; if (e.undo) s.append(el('button.undo', { title: 'Take this step back', onclick: () => post('undoStep', { id: e.id }) }, 'Undo')); s.className = 'st' + (e.ok ? '' : ' bad'); s.firstChild.textContent = e.ok ? '✓' : '✕'; if (e.text) s.children[1].append(el('small', {}, e.text));
+    } else if (e.type === 'undone') {
+      const s = stepEls.get(e.id); if (!s) { if (e.text) toast(e.text); return; } s.querySelector('.undo')?.remove(); if (e.ok) s.classList.add('undone'); s.children[1].append(el('small', {}, e.ok ? 'Undone' : 'Not undone: ' + e.text)); if (log.querySelectorAll('.undo').length < 2) log.querySelector('.backall')?.remove();
     } else if (e.type === 'error') {
       const go = id => () => { log.querySelectorAll('.again').forEach(x => x.remove()); if (id) { save({ model: id }); S.model = id; usedAI(chatAI(id)); drawModel(); } post('retry'); };
       log.querySelectorAll('.again').forEach(x => x.remove());

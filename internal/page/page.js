@@ -232,6 +232,53 @@
   addEventListener('copy', e => {
     const s = String(getSelection()); if (!free && e.defaultPrevented && s && e.isTrusted && !e.clipboardData.types.length) e.clipboardData.setData('text/plain', s);
   });
+  // ---- what the browser may offer here
+  // Written in which language: by its letters, then by its most common little words.
+  const LITTLE = { en: 'the and of to in is that for with was are this', fr: 'le la les des et une dans est que pour pas sur avec', es: 'el los las que una por con para del como está pero', de: 'der die und das ist nicht ein eine mit von den auf', it: 'il di che è una per non sono della con gli anche', pt: 'o que não uma os para com são mais dos como ao', tr: 've bir bu için ile da çok olarak daha olan ne gibi', nl: 'de het een van en dat niet voor zijn met op aan' };
+  function tongue() {
+    const said = (document.documentElement.lang || '').toLowerCase().split(/[-_]/)[0], s = clean((article() || document.body?.innerText || '').slice(0, 6000)), n = r => (s.match(r) || []).length, all = n(/\p{L}/gu);
+    if (all < 120) return '';
+    const part = (r, l) => n(r) > all * .5 ? l : '';
+    const other = n(/[\u3040-\u30ff]/g) > all * .1 ? 'ja' : part(/[\uac00-\ud7af]/g, 'ko') || part(/[\u4e00-\u9fff]/g, 'zh') || part(/[\u0400-\u04ff]/g, said && said !== 'en' ? said : 'ru') || part(/[\u0900-\u097f]/g, 'hi') || part(/[\u0370-\u03ff]/g, 'el') || part(/[\u0590-\u05ff]/g, 'he') || part(/[\u0e00-\u0e7f]/g, 'th');
+    if (other) return other;
+    if (n(/[\u0600-\u06ff]/g) > all * .5) return n(/[ٹڈڑےں]/g) > all * .01 ? 'ur' : n(/[پچژگ]/g) > all * .01 ? 'fa' : 'ar';
+    const words = s.toLowerCase().split(/[^\p{L}]+/u), got = Object.entries(LITTLE).map(([l, w]) => { const set = new Set(w.split(' ')); return [l, words.filter(x => set.has(x)).length / words.length]; }).sort((a, b) => b[1] - a[1]);
+    return got[0][1] > .06 && got[0][1] > got[1][1] * 1.3 ? got[0][0] : said;
+  }
+  const WALL = /subscribe (now )?(to|and) (continue|keep|read|unlock)|(continue|keep) reading (with|by|for) |to (continue|keep) reading,? |subscribers? only|this (article|story|content) is (for|only|exclusive)|already a subscriber|create (a|your) free account to|اشترك (الآن )?(لمتابعة|لقراءة|للقراءة|لمواصلة)|للمشتركين فقط/i;
+  function about() {
+    if (document.contentType === 'application/pdf') return { lang: '', kind: 'pdf', wall: false };
+    const ld = [...document.querySelectorAll('script[type="application/ld+json"]')].map(s => s.textContent.slice(0, 200000)).join('\n'), type = t => new RegExp(`"@type"\\s*:\\s*(\\[[^\\]]*)?"${t}"`).test(ld), og = document.querySelector('meta[property="og:type"]')?.content || '';
+    const fields = [...document.querySelectorAll('input, select, textarea')].filter(e => !/^(hidden|submit|button|search|image|reset)$/.test(e.type) && visible(e)), text = article(), big = [...document.querySelectorAll('video')].some(v => { const r = v.getBoundingClientRect(); return r.width * r.height > innerWidth * innerHeight * .2; });
+    const kind = type('(Product|ProductGroup)') || /^product/.test(og) || document.querySelector('[itemtype$="schema.org/Product"]') ? 'shop' : type('VideoObject') && big || /^video/.test(og) ? 'video' : type('(\\w*Article|BlogPosting|Report)') || /^article/.test(og) || document.querySelectorAll('article').length === 1 && text.length > 1500 ? 'article' : fields.length >= 4 ? 'form' : text.length > 4000 && document.querySelectorAll('p').length > 8 ? 'article' : '';
+    let wall = /"isAccessibleForFree"\s*:\s*"?false/i.test(ld);
+    if (!wall) for (const e of document.querySelectorAll('[class*="paywall" i], [id*="paywall" i], [class*="regwall" i], [class*="subscribe" i], [class*="piano" i], [role=dialog], dialog')) { const r = e.getBoundingClientRect(); if (r.width > 200 && r.height > 80 && visible(e) && WALL.test((e.innerText || '').slice(0, 1500))) { wall = true; break; } }
+    return { lang: tongue(), kind, wall };
+  }
+  // Where the user selected text, for the small bubble. Only real selections count, and the
+  // words themselves stay here until something in the bubble is pressed.
+  let shown = false, pickT = 0;
+  const unpick = () => { clearTimeout(pickT); if (shown) { shown = false; say('sel:'); } };
+  const pick = () => { clearTimeout(pickT); pickT = setTimeout(() => {
+    const s = getSelection(), a = deepActive(); if (!s.rangeCount || s.isCollapsed || clean(String(s)).length < 2 || a?.isContentEditable || a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return unpick();
+    const r = s.getRangeAt(0).getBoundingClientRect(), x = Math.max(0, r.left), y = Math.max(0, r.top), w = Math.min(innerWidth, r.right) - x, h = Math.min(innerHeight, r.bottom) - y; if (w <= 0 || h <= 0) return unpick();
+    shown = true; say('sel:' + JSON.stringify({ x: x / innerWidth, y: y / innerHeight, w: w / innerWidth, h: h / innerHeight }));
+  }, 220); };
+  if (parent === top && self === top) {
+    addEventListener('pointerup', e => { if (e.isTrusted && !e.button) pick(); }, true);
+    addEventListener('keyup', e => { if (e.isTrusted && (e.shiftKey && /^(Arrow|Home|End|Page)/.test(e.key) || e.metaKey && e.key === 'a')) pick(); }, true);
+    addEventListener('pointerdown', unpick, true); addEventListener('keydown', e => { if (!e.shiftKey && !e.metaKey) unpick(); }, true); addEventListener('scroll', unpick, { capture: true, passive: true }); addEventListener('resize', unpick);
+  }
+  // The user tried to select or copy and the page did not let them.
+  let down = null, barred = false;
+  const kept = () => { if (!barred && !free) { barred = true; say('nocopy'); } };
+  const prose = e => { const p = e?.closest?.('p, li, td, h1, h2, h3, blockquote, article, pre'); return p && !e.closest('button, a, input, textarea, select, label, [draggable=true], [role=button], [contenteditable]') && clean(p.textContent).length > 40 ? p : null; };
+  const shut = e => getComputedStyle(e).webkitUserSelect === 'none' || getComputedStyle(e).userSelect === 'none';
+  addEventListener('pointerdown', e => { down = e.isTrusted && !e.button && !free && prose(e.target) ? { x: e.clientX, y: e.clientY, e: e.target, no: false } : null; }, true);
+  addEventListener('selectstart', e => { if (down) setTimeout(() => { if (down && e.defaultPrevented) down.no = true; }); }, true);
+  addEventListener('pointerup', e => { const d = down; if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) < 40) return; setTimeout(() => { if (getSelection().isCollapsed && (d.no || shut(d.e))) kept(); down = null; }, 60); }, true);
+  addEventListener('keydown', e => { if (e.isTrusted && e.metaKey && (e.key === 'c' || e.key === 'a') && !/^(INPUT|TEXTAREA)$/.test(deepActive()?.tagName || '')) setTimeout(() => { if (getSelection().isCollapsed && document.body && (shut(document.body) || [...document.querySelectorAll('article, main, p')].slice(0, 5).some(shut))) kept(); }, 60); }, true);
+  addEventListener('contextmenu', e => { const p = e.isTrusted && !free && (prose(e.target) || e.target.tagName === 'IMG' && e.target); if (p) setTimeout(() => { if (e.defaultPrevented && document.elementFromPoint(e.clientX + 6, e.clientY + 6)?.closest('p, li, td, h1, h2, h3, blockquote, article, pre, img') === (prose(e.target) || e.target)) kept(); }, 250); }, true);
   // A page is fetched ahead when its link is pointed at: only on the same site, and never
   // where opening a link could do something.
   const acts = /log.?out|sign.?out|delete|remove|unsubscribe|add|buy|cart|checkout|order|confirm|accept|download|print|share|vote|like|follow|\.(zip|dmg|pdf|exe|pkg|mp[34])$/i, ahead = new Set();
@@ -402,6 +449,14 @@
     article: () => ({ url: location.href, title: clean(document.title), text: article().slice(0, 400000) }),
     selection: () => ({ url: location.href, text: String(getSelection()) }),
     info: ({ ref }) => describe(get(ref)),
+    // What a field holds, and whether it can be put back as it was.
+    value({ ref }) {
+      const el = get(ref), t = el.tagName; if (isSecret(el)) return { doc, value: '', plain: false };
+      if (t === 'SELECT') return { doc, value: clean(el.selectedOptions[0]?.text), plain: !el.multiple && !!el.selectedOptions[0] };
+      if (t === 'INPUT' || t === 'TEXTAREA') return { doc, value: el.value, plain: true };
+      return { doc, value: el.innerText || '', plain: !clean(el.innerText) };
+    },
+    about,
     focused() { const a = deepActive(); return a && a !== document.body ? describe(a) : null; },
     at({ x, y }) {
       let el = document.elementFromPoint(x, y);

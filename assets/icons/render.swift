@@ -368,6 +368,46 @@ func make(_ name: String) -> (SCNNode, V) {
             n.addChildNode(node(box(1.45, 1.45, 0.3, 0.3), gloss(c), V(-0.55 + k * 1.1, 0.5 - k * 0.95, k * 0.5))); n.addChildNode(l)
         }
         return (n, V(0.06, -0.3, 0))
+    case "sum":
+        n.addChildNode(node(box(2.05, 2.6, 0.16, 0.08), mat(0xffffff, rough: 0.5, coat: 0.3)))
+        for (i, w) in ([1.5, 1.5, 1.5] as [CGFloat]).enumerated() { n.addChildNode(node(box(w, 0.14, 0.05, 0.02), mat(0xa9bac1, rough: 0.5), V(0, 0.92 - CGFloat(i) * 0.36, 0.09))) }
+        n.addChildNode(node(box(1.72, 0.62, 0.2, 0.1), gloss(0xff7a1a), V(0, -0.72, 0.12)))
+        n.addChildNode(node(box(1.2, 0.13, 0.05, 0.02), mat(0xffffff, rough: 0.5), V(0, -0.72, 0.24)))
+        return (n, V(0.1, -0.35, 0))
+    case "arch":
+        n.addChildNode(node(box(2.3, 1.55, 1.5, 0.12), mat(0xd9a05b, rough: 0.5, coat: 0.3), V(0, -0.4, 0)))
+        n.addChildNode(node(box(2.6, 0.62, 1.75, 0.12), mat(0xb97a35, rough: 0.45, coat: 0.4), V(0, 0.62, 0)))
+        n.addChildNode(node(box(1.0, 0.5, 0.08, 0.06), mat(0xffffff, rough: 0.5), V(0, -0.35, 0.78)))
+        n.addChildNode(node(box(0.6, 0.1, 0.06, 0.02), mat(0x2f6fd0, rough: 0.4), V(0, -0.35, 0.84)))
+        return (n, V(0.36, -0.42, 0))
+    case "heart":
+        let h = NSBezierPath(); h.move(to: NSPoint(x: 0, y: -1.35))
+        h.curve(to: NSPoint(x: -1.45, y: 0.45), controlPoint1: NSPoint(x: -0.5, y: -0.85), controlPoint2: NSPoint(x: -1.45, y: -0.35))
+        h.curve(to: NSPoint(x: 0, y: 0.72), controlPoint1: NSPoint(x: -1.45, y: 1.5), controlPoint2: NSPoint(x: -0.3, y: 1.55))
+        h.curve(to: NSPoint(x: 1.45, y: 0.45), controlPoint1: NSPoint(x: 0.3, y: 1.55), controlPoint2: NSPoint(x: 1.45, y: 1.5))
+        h.curve(to: NSPoint(x: 0, y: -1.35), controlPoint1: NSPoint(x: 1.45, y: -0.35), controlPoint2: NSPoint(x: 0.5, y: -0.85)); h.close()
+        n.addChildNode(node(solid(h, 0.75, 0.24), gloss(0xe5263f)))
+        return (n, V(0.08, -0.3, 0))
+    case "tiles":
+        n.addChildNode(node(box(1.25, 2.6, 0.45, 0.2), gloss(0x1c8f83), V(-0.72, 0, 0)))
+        n.addChildNode(node(box(1.25, 1.0, 0.45, 0.2), gloss(0xffbe1a), V(0.72, 0.8, 0)))
+        n.addChildNode(node(box(1.25, 1.42, 0.45, 0.2), gloss(0xff7a1a), V(0.72, -0.59, 0)))
+        return (n, V(0.12, -0.34, 0))
+    case "apps":
+        for (i, c) in [0xff7a1a, 0x1c8f83, 0x2f86e0, 0xffbe1a].enumerated() { let s = SCNSphere(radius: 0.66); s.segmentCount = 64; n.addChildNode(node(s, gloss(c), V(i % 2 == 0 ? -0.74 : 0.74, i < 2 ? 0.74 : -0.74, 0))) }
+        return (n, V(0.05, -0.2, 0))
+    case "pin":
+        n.addChildNode(node(cyl(0.72, 0.28), gloss(0x2f86e0), V(0, 1.05, 0)))
+        n.addChildNode(node(cone(0.36, 0.5, 0.95), gloss(0x2f86e0), V(0, 0.48, 0)))
+        n.addChildNode(node(cyl(0.9, 0.24), gloss(0x2f86e0), V(0, -0.1, 0)))
+        n.addChildNode(node(cone(0.1, 0.02, 1.35), chrome(), V(0, -0.88, 0)))
+        return (n, V(0.2, 0, -0.5))
+    case "copy":
+        for (i, c) in [0x2f86e0, 0xffffff].enumerated() {
+            let k = CGFloat(i); n.addChildNode(node(box(1.7, 2.1, 0.2, 0.1), mat(c, rough: 0.35, coat: 0.7), V(-0.42 + k * 0.84, 0.36 - k * 0.72, -0.3 + k * 0.6)))
+        }
+        for i in 0..<3 { n.addChildNode(node(box(1.1, 0.13, 0.05, 0.02), mat(0x8fa5ad, rough: 0.5), V(0.42, 0.14 - CGFloat(i) * 0.42, 0.42))) }
+        return (n, V(0.08, -0.34, 0))
     default: fatalError(name)
     }
 }
@@ -383,8 +423,8 @@ let studio = NSImage(size: NSSize(width: 1024, height: 512), flipped: false) { r
 }
 
 let out = CommandLine.arguments[1], big = 512
-let bar = ["find", "out", "in", "print", "spark", "term", "remote", "undo", "list", "trash", "update", "tabs-low", "tabs-top", "side-left", "side-right", "view-one", "view-grid", "view-cols", "view-rows", "view-main", "load", "film", "float", "window", "lang"]
-let small = ["back", "fwd", "down", "up", "x", "plus", "ok", "stop", "re", "shield", "shield-bad", "star", "star-on", "clock", "ghost", "key", "bell", "no", "gear", "new", "chat", "house", "globe", "mic", "folder", "compare", "chats", "clip"]
+let bar = ["find", "out", "in", "print", "spark", "term", "remote", "undo", "list", "trash", "update", "tabs-low", "tabs-top", "side-left", "side-right", "view-one", "view-grid", "view-cols", "view-rows", "view-main", "load", "film", "float", "window", "lang", "sum", "arch"]
+let small = ["back", "fwd", "down", "up", "x", "plus", "ok", "stop", "re", "shield", "shield-bad", "star", "star-on", "clock", "ghost", "key", "bell", "no", "gear", "new", "chat", "house", "globe", "mic", "folder", "compare", "chats", "clip", "heart", "tiles", "apps", "pin", "copy"]
 let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
 for name in bar + small {
     let size = bar.contains(name) ? 128 : 88, edge = size / 22

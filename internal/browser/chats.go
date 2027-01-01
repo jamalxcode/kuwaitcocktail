@@ -61,10 +61,16 @@ func (a *App) hear(e agent.Event) {
 		defer a.toUI("agent", e)
 		e.Kind, e.Options = "", nil // trying again is for now, not for a chat opened later
 	}
+	told := e.Type == "error"
+	if e.Type == "stepdone" && e.Undo {
+		a.toUI("agent", e)
+		e.Undo = false // only for now, too
+		told = true
+	}
 	a.talk.talkMu.Lock()
 	l := a.talk.events
 	switch e.Type {
-	case "state", "finished", "comparing", "cost":
+	case "state", "finished", "comparing", "cost", "undone":
 	case "text":
 		i := len(l) - 1
 		for i >= 0 && (l[i].Type != "text" || l[i].ID != e.ID) && i > len(l)-20 {
@@ -84,7 +90,7 @@ func (a *App) hear(e agent.Event) {
 		}
 	}
 	a.talk.talkMu.Unlock()
-	if e.Type != "error" {
+	if !told {
 		a.toUI("agent", e)
 	}
 	if e.Type == "state" && !e.Busy {

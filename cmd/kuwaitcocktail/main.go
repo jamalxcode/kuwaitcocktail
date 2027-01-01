@@ -28,5 +28,7 @@ func main() {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "settings were unreadable, using defaults:", err)
 	}
-	browser.New(host, st, platform.NewSecrets(dir), agent.DefaultAPI).Run()
+	app := browser.New(host, st, platform.NewSecrets(dir), agent.DefaultAPI)
+	app.Reads = platform.Languages()
+	app.Run()
 }

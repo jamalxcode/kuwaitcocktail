@@ -7,8 +7,8 @@ import (
 	"github.com/jamalxcode/kuwaitcocktail/internal/agent"
 )
 
-// There are two home buttons: local home is the start page that comes with the browser,
-// and Internet home is a website the user chose.
+// There are two home buttons: the start page comes with the browser,
+// and My website is a website the user chose.
 // It tells something about the user, so it is encrypted rather than in the settings file.
 const homeName = "homepage"
 
@@ -41,7 +41,7 @@ func (a *App) setHome(text string) {
 
 func (a *App) sendHome() { a.toUI("homepage", a.homepage) }
 
-// web opens the website chosen as Internet home in place of the page in use. Call with
+// web opens the website chosen as My website in place of the page in use. Call with
 // mu held.
 func (a *App) web() {
 	t, u := a.get(a.active), a.homepage

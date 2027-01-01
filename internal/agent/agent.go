@@ -22,6 +22,7 @@ import (
 
 // Tab as the agent sees it.
 type Tab struct {
+	Once    bool   // forgets everything when it closes
 	Public  bool   // opened by the AI in a fresh cookie jar where nobody has signed in
 	Hidden  bool   // out of sight, for looking things up
 	Term    string // the computer, if this tab is a terminal
@@ -79,6 +80,7 @@ type Event struct {
 	Steps   []string `json:"steps,omitempty"` // of a plan
 	Cost    float64  `json:"cost,omitempty"`  // of the task so far
 	Out     *Output  `json:"out,omitempty"`   // what the assistant made
+	Undo    bool     `json:"undo,omitempty"`  // the step can be taken back
 }
 
 type Agent struct {
@@ -113,8 +115,10 @@ type Agent struct {
 	epoch   int
 	tab     int
 	current Choice
-	pages   map[int]string // last outline the model saw, per tab
-	images  []Message      // screenshots to attach after this round of tools
+	pages   map[int]string              // last outline the model saw, per tab
+	undos   []step                      // of the last task
+	back    func(context.Context) error // takes back the step being done
+	images  []Message                   // screenshots to attach after this round of tools
 }
 
 type pending struct {
@@ -227,6 +231,7 @@ func (a *Agent) begin(q question) {
 	a.denied, a.allowed = map[string]bool{}, map[string]bool{}
 	a.opened, a.public = map[int]bool{}, map[string]int{}
 	a.spent, a.limit = 0, 0
+	a.undos, a.back = nil, nil
 	a.tools, a.stuck, a.first = map[string]int{}, false, Choice{}
 	if a.carried == nil {
 		a.carried = map[string]int{}

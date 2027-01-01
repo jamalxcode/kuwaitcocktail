@@ -186,7 +186,14 @@ func (cocoa) SetInsets(win int, i Insets) {
 	C.kcInsets(C.int(win), C.double(i.Top), C.double(i.Right), C.double(i.Bottom), C.double(i.Left))
 }
 func (cocoa) SetPopover(win int, r Rect) {
-	C.kcPopover(C.int(win), C.double(r.X), C.double(r.Y), C.double(r.W), C.double(r.H))
+	C.kcPopover(C.int(win), C.double(r.X), C.double(r.Y), C.double(r.W), C.double(r.H), C.bool(r.Light))
+}
+
+// Languages are the ones the user reads, by the system settings.
+func Languages() []string {
+	s := C.kcLanguages()
+	defer C.free(unsafe.Pointer(s))
+	return strings.Fields(C.GoString(s))
 }
 func (cocoa) OpenTab(t, c int, block, fraud bool) {
 	C.kcOpenTab(C.int(t), C.int(c), C.bool(block), C.bool(fraud))

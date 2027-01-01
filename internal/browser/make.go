@@ -32,7 +32,8 @@ func (a *App) specials(kind string) {
 	if err != nil {
 		msg = err.Error()
 	}
-	a.toUI("specials", map[string]any{"kind": kind, "models": l, "error": msg})
+	best, _ := a.Client.Choose(ctx, a.Store.Get(), kind, "")
+	a.toUI("specials", map[string]any{"kind": kind, "models": l, "error": msg, "best": best.ID})
 }
 
 // makeCommand handles the messages about specialized models.

@@ -102,13 +102,20 @@ type Settings struct {
 	NewsOff       map[string]bool   `json:"newsOff"`       // topics not wanted
 	City          string            `json:"city"`          // for prayer times; empty goes by the time zone
 	StartOff      map[string]bool   `json:"startOff"`      // parts of the start page not wanted
+	BarLabels     bool              `json:"barLabels"`     // names under the tools
+	Tools         map[string]int    `json:"tools"`         // times a tool outside the bar was used; -1 takes one out
+	Tips          bool              `json:"tips"`          // explain a feature when it first helps
+	Seen          map[string]bool   `json:"seen"`          // tips already shown
+	Bubble        bool              `json:"bubble"`        // offer help with selected text
+	Previews      bool              `json:"previews"`      // show a tab when it is pointed at
+	NoTranslate   map[string]bool   `json:"noTranslate"`   // languages never to offer translation from
 	Favorites     []Favorite        `json:"favorites"`     // moved to the encrypted bookmarks; read once
 }
 
 func Defaults() Settings {
 	s := Settings{
-		SleepMinutes: 30,
-		Model:        "auto", Router: "anthropic/claude-haiku-5.5", Slots: map[string]string{},
+		SleepMinutes: 30, BarLabels: true, Tips: true, Bubble: true, Previews: true,
+		Model: "auto", Router: "anthropic/claude-haiku-5.5", Slots: map[string]string{},
 		Approval: ApproveSensitive, AskShare: true, HidePersonal: true, ZDR: true, DenyTraining: true,
 		Search: "duckduckgo", BlockTrackers: true, BlockAds: true, HideBanners: true, Disguise: true, CookieMinutes: 5, SidebarWidth: 400, AutoBookmarks: true, TaskLimit: 1, AutoUpdate: true, LearnUse: true, News: true, NewsOff: map[string]bool{}, StartOff: map[string]bool{},
 		Lists: map[string]bool{"threats": true, "shops": true, "ads": true}, ListUpdates: true, Mistypes: true, ShortLinks: true, HomeShield: true,
@@ -224,6 +231,7 @@ func (st *Store) Get() Settings {
 	s := st.s
 	s.Lists = maps.Clone(st.s.Lists)
 	s.NewsOff, s.StartOff = maps.Clone(st.s.NewsOff), maps.Clone(st.s.StartOff)
+	s.Tools, s.Seen, s.NoTranslate = maps.Clone(st.s.Tools), maps.Clone(st.s.Seen), maps.Clone(st.s.NoTranslate)
 	s.Slots = map[string]string{}
 	for k, v := range st.s.Slots {
 		s.Slots[k] = v

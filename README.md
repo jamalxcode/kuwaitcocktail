@@ -36,19 +36,19 @@ On first launch, paste an OpenRouter key in the sidebar.
 
 Ask a question and the answer comes in the chat, with links when they help. It searches and reads pages out of sight, in signed-out tabs that share nothing with yours, and closes them afterwards. Or give it a job: it can open, read, switch and close tabs, click, type, fill forms, choose options, scroll, use frames and pop-ups, answer page dialogs, control video, take screenshots and run scripts. Type while it works to add a question or redirect it; ⌘. stops it. Long tasks start with a short plan that you approve or change.
 
-**Choosing models.** In *Auto*, a small router model reads your request and passes it to the model you assigned to that kind of work: quick, browsing, research, deep thinking or vision. A working model can hand over midway when it gets stuck or needs to see the page. Or pin one model from the sidebar.
+**Choosing models.** Choose *Automatic*, *Fast*, *Smartest* or *Private on this Mac*, or press *All AIs*. With *Automatic*, a small router model reads your request and passes it to the model you assigned to that kind of work: quick, browsing, research, deep thinking or vision. A working model can hand over midway when it gets stuck or needs to see the page. AIs that your privacy settings block stand apart at the end of the list.
 
-**Better suggestions.** Settings shows how often each model worked for you, with its average cost and time, and suggests another when your own results favour it. Answer *Did this work?* to correct the count. Only these numbers are kept, encrypted on this Mac; nothing about the tasks.
+**Better suggestions.** Settings shows how often each model worked for you, with its average cost and time, and suggests another when your own results favour it. Answer *Did this work?*, which is asked now and then, to correct the count. Only these numbers are kept, encrypted on this Mac; nothing about the tasks.
 
-**Money.** Under the chat: the cost of this task, what the key spent this month, and what is left. The last two are asked of OpenRouter when a task ends or a key is saved. If your key may not see the account's balance, only its own limit is shown.
+**Money.** Under the chat, for a task of 10 cents or more, near a limit, or when you point at the line: the cost of this task, what the key spent this month, and what is left. The last two are asked of OpenRouter when a task ends or a key is saved. If your key may not see the account's balance, only its own limit is shown.
 
 **Before you press the button.** Each form shows the expected cost, worked out from the prices OpenRouter publishes and what you filled in. Where there is no published price, it says so, and tells what your last one cost.
 
 **Spending limits.** A monthly limit (off by default, in Settings) covers chat, forms and everything else. It counts what the key spent this calendar month, in this browser or anywhere else, and going over it needs your OK. When one task has cost $1 (change it in Settings), the AI pauses and asks whether to keep going. The cost is what OpenRouter reports after each step, so a task can pass the limit by one step. Claude models also get prompt caching, which makes repeated context cheaper.
 
-**AI bar.** The top of the panel shows your pinned AIs, then the eight used last, chat and specialized ones alike. Click one to switch; its star pins it. The list is in your settings; *Erase everything* removes all but the pinned ones.
+**AI bar.** The top of the panel shows your pinned AIs, then the eight used last, chat and specialized ones alike. Click one to switch; its pin keeps it first. The list is in your settings; *Erase everything* removes all but the pinned ones.
 
-**Images, video, speech and more.** The tabs at the top of the model list choose the kind of AI. Each model other than a chat model has a form, made from what OpenRouter says it accepts, and its result appears in the panel. The home button in the panel goes back to choosing.
+**Images, video, speech and more.** The tabs at the top of the model list choose the kind of AI. Each model other than a chat model has a form, made from what OpenRouter says it accepts, and its result appears in the panel. The four dots in the panel go back to choosing. Decision, Embeddings and Rerank are under *Advanced*.
 
 | Tab | You fill in | You get |
 | --- | --- | --- |
@@ -65,7 +65,7 @@ Ask a question and the answer comes in the chat, with links when they help. It s
 
 Files can be chosen, dropped or pasted, up to 25 MB each. Most video models take a starting video or sound only from a public https address. Results stay in memory until you clear the chat; *Save* keeps one. These models follow the monthly limit, not the one per task: each press of the button is one request, its cost is shown with the result, and it is never repeated automatically.
 
-You can also just ask for a picture, a recording or a short video in the chat. The assistant shows the description, the model and the cost, and makes it after you agree.
+**Or just ask.** “Make a picture of this page”, “Read this aloud” or “Draw a cat on a boat” in the chat opens the form of a fitting AI, filled in and with its cost. This is recognized on your Mac. *Ask the chat instead* sends your words to the chat model.
 
 **Passing results on.** *Send to…* under a result or an answer hands it to another AI: a transcript to the chat for a summary, a picture to a video model.
 
@@ -73,7 +73,9 @@ You can also just ask for a picture, a recording or a short video in the chat. T
 
 **Speaking.** The microphone button records until you press *Done*, and then sends the recording to the transcription model it names. *Cancel* sends nothing. The recording is never saved. A transcription form can record too.
 
-**Selected text.** Select text on a page, right-click and choose *Ask AI*: explain (⌃⌘E), translate (⌃⌘T), rewrite (⌃⌘R) or your own question (⌃⌘A). The site needs your consent as always.
+**Undo.** Steps the assistant took can be taken back one by one, or all at once with *Go back to before*: typing, choices in lists, moving between pages, opening or closing tabs. What was sent, bought or deleted on a site cannot be.
+
+**Selected text.** Select text on a page for *Explain*, *Translate* and *Ask*, or right-click and choose *Ask AI*: explain (⌃⌘E), translate (⌃⌘T), rewrite (⌃⌘R) or your own question (⌃⌘A). The site needs your consent as always.
 
 **AIs on this Mac.** With [Ollama](https://ollama.com) or LM Studio running, press *Find* in Settings. Its models then appear under *This Mac* in the model list. They need no key and cost nothing, and what you ask them never leaves the Mac. Only addresses on this Mac are accepted. Small models may not manage to operate websites.
 
@@ -124,20 +126,21 @@ The rest is automatic. A website you visit twice, at least 30 minutes apart, is 
 
 **Import and export** are in Settings. Import reads Safari, Chrome, Opera, Opera GX, Firefox, Edge, Brave, Vivaldi, Arc and Chromium on this Mac, or an exported bookmarks file. It reads only bookmarks, only when you press the button, and skips those you have. macOS protects Safari's: if it refuses, use *File → Export* in Safari and import that file. Export writes the standard HTML file, which is not encrypted.
 
-## Start page and the two home buttons
+## Start page and My website
 
-- **Local home** (the house, ⇧⌘H) opens your start page; so do new tabs. It needs no account.
-- **Internet home** (the globe, ⌃⌘H) opens a website you choose. The first press asks for it; right-click to change it.
+- **Start page** (the house, ⇧⌘H) is also what new tabs show. It needs no account.
+- **My website** (the heart, ⌃⌘H) opens a website you choose. The first press asks for it; right-click to change it.
 
 The start page shows the sites you use most, news, your bookmarks, a note, and a directory of useful websites with the shelves you use first. Point at a site and press × to leave it out. Words above the news are what you read about; press one to stop using it. The gear chooses the parts and news topics, and adds RSS or Atom feeds of your own.
 
 - **Arrange it.** Drag a card by its title. Point at a site and press the star to pin it, then drag pins into order. *New shelf* under the gear makes a shelf of your own; drag sites onto it or press *Edit*.
 - **News.** Reports of the same thing become one story; *+3 reports* shows how others tell it. Stories that many outlets carry, or that are about your country and its neighbours, come first. *Breaking* means at least three known outlets within 90 minutes.
-- **Brief me** has the chosen AI (or the quick one, with *Auto*) sum up the headlines on the page. It says what is sent and the highest cost first.
+- **Brief me** has the chosen AI (or the quick one, with *Automatic*) sum up the headlines on the page. It says what is sent and the highest cost first.
 - **Prayer times** are worked out from the sun's position, for the city of this Mac's time zone or one you pick. They can differ by a minute or two from the official table.
 
 ## Tools for the page
 
+- **Offers in the address bar.** *Translate* on a page in a language that is not among the languages of this Mac, *Archived copy* when an article asks for a subscription, *Allow copying* when a site stopped you. The browser notices this on your Mac. Right-click an offer to be rid of it, for a language also for good.
 - **Command palette** (⌘K) finds tabs, bookmarks, settings and actions by name.
 - **Translate** (⌃⌘L) replaces the text of the page with a translation by the quick AI. Text that appears later needs *New text*. Text in pictures and in frames from other sites stays.
 - **Archived copy** (⌃⌘Y) opens the newest copy in the Internet Archive. Some sites keep their pages out of it.
@@ -152,10 +155,13 @@ The start page shows the sites you use most, news, your bookmarks, a note, and a
 
 ## Bars and tabs
 
-- **Bookmark bar**, under the address bar. ⌘-click opens a bookmark in a new tab.
-- **Several tabs at once.** The buttons at the end of the tab bar show one tab, a grid of four, four side by side, four stacked, or the first tab large with three above it. With fewer tabs they fill the space. Click in a page to use it: the address bar, the tools and the AI follow. Choosing a tab that is not on screen puts it in place of the one in use.
-- **Tools bar**, on the left: find, zoom, print, summarize with AI, terminal, remote computers, reopen closed tab, privacy ledger, erase, tools bar on the left or right, tabs at the bottom or top, updates.
+Right-click any bar to move it, move the tabs, or choose the tools.
 
+- **Bookmark bar**, under the address bar, once you have a bookmark. ⌘-click opens a bookmark in a new tab.
+- **Several tabs at once.** The button at the end of the tab bar shows one tab, a grid of four, four side by side, four stacked, or the first tab large with three above it. With fewer tabs they fill the space. Click in a page to use it: the address bar, the tools and the AI follow. Choosing a tab that is not on screen puts it in place of the one in use.
+- **Tools bar**, on the left, with the name under each tool. Attach, Archive and Copying join it once you have used them three times. *Choose the tools* in its menu adds and removes any.
+
+- **Tab menu.** Right-click a tab to reload, duplicate or pin it, close the others, or reopen a closed one. *Close other tabs* leaves pinned tabs, terminals and pages you typed into. Point at a tab for a small picture of it, made on the spot and not kept.
 - **Groups.** Right-click a tab to put it in a group or to group all tabs by website. Click a group's label to fold it, right-click it to rename, ungroup or close it. Tabs the assistant opens for a task get a group of their own.
 - **Windows.** ⌘N opens another window. Right-click a tab to move it to its own. The assistant, bookmarks and settings are shared by all of them.
 - **Downloads** (⌥⌘L) lists this session's downloads, with progress, *Cancel* and *Show in Finder*. Each one first asks where to save it.
@@ -206,7 +212,7 @@ Websites you visit still see your IP address and make their own requests. The sh
 
 ## Shortcuts
 
-⌘T new tab · ⌘N new window · ⌥⌘L downloads · ⌥⌘S save or record · ⌥⌘T terminal · ⌥⌘R remote computers · ⌘L address · ⌘K command palette · ⌃⌘L translate · ⌃⌘Y archived copy · ⌘O attach a file · ⇧⌘H local home · ⌃⌘H Internet home · ⌘E AI sidebar · ⌘. stop AI · ⌘D bookmark · ⌘F find · ⇧⌘T reopen tab · ⇧⌘L ledger · ⇧⌘B bookmark bar · ⇧⌘K tools bar · ⇧⌘⌫ erase everything
+⌘T new tab · ⌘N new window · ⌥⌘L downloads · ⌥⌘S save or record · ⌥⌘T terminal · ⌥⌘R remote computers · ⌘L address · ⌘K command palette · ⌃⌘L translate · ⌃⌘Y archived copy · ⌘O attach a file · ⇧⌘H start page · ⌃⌘H my website · ⌃⌘S summarize · ⌘E AI sidebar · ⌘. stop AI · ⌘D bookmark · ⌘F find · ⇧⌘T reopen tab · ⇧⌘L ledger · ⇧⌘B bookmark bar · ⇧⌘K tools bar · ⇧⌘⌫ erase everything
 
 ## Code
 

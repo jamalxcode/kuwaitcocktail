@@ -136,7 +136,7 @@ func (a *Agent) step(ctx context.Context, name string, args map[string]any) outp
 			out.sites = a.site()
 		}
 	}
-	a.emit(Event{Type: "stepdone", ID: id, Ok: err == nil, Text: map[bool]string{true: "", false: clip(fmt.Sprint(err), 200)}[err == nil]})
+	a.emit(Event{Type: "stepdone", ID: id, Ok: err == nil, Undo: a.keepUndo(id, err == nil), Text: map[bool]string{true: "", false: clip(fmt.Sprint(err), 200)}[err == nil]})
 	return out
 }
 
@@ -351,10 +351,22 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 			}
 			a.mu.Unlock()
 			a.setTab(id)
+			out, err := a.arrived(ctx)
+			if now, e := a.find(id); e == nil && name == "open_tab" {
+				a.reversible(func(context.Context) error {
+					if t, err := a.find(id); err != nil || stripHash(t.URL) != stripHash(now.URL) {
+						return errMoved
+					}
+					return b.Close(id)
+				})
+			}
+			return out, err
 		} else if err := b.Navigate(t.ID, u); err != nil {
 			return output{}, err
 		}
-		return a.arrived(ctx)
+		out, err := a.arrived(ctx)
+		a.backFrom(t.ID, t.URL)
+		return out, err
 
 	case "switch_tab":
 		id := int(num(args, "tab", 0))
@@ -377,6 +389,9 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 			return output{}, err
 		}
 		b.Close(id)
+		if t.URL != "" && t.Term == "" && !t.Once {
+			a.reversible(func(context.Context) error { b.Open(t.URL, false); return nil })
+		}
 		for _, t := range b.Tabs() {
 			if t.Active {
 				a.setTab(t.ID)
@@ -721,7 +736,11 @@ func (a *Agent) act(ctx context.Context, t Tab, name string, args map[string]any
 		if err != nil {
 			return output{}, err
 		}
-		return a.changed(ctx, t, fmt.Sprintf("Clicked %s %q.%s", e.Role, clip(e.Name, 100), note), before)
+		out, err := a.changed(ctx, t, fmt.Sprintf("Clicked %s %q.%s", e.Role, clip(e.Name, 100), note), before)
+		if e.Role == "link" && judgeClick(e) == free { // anything else may have done more than move on
+			a.backFrom(t.ID, t.URL)
+		}
+		return out, err
 
 	case "hover":
 		var p aim
@@ -756,6 +775,8 @@ func (a *Agent) act(ctx context.Context, t Tab, name string, args map[string]any
 		}
 		a.carriedTo(where, n)
 		b.Call(ctx, t.ID, frame, "aim", map[string]any{"ref": ref, "flash": true}, nil)
+		var was value
+		b.Call(ctx, t.ID, frame, "value", map[string]any{"ref": ref}, &was)
 		var r struct {
 			Value string `json:"value"`
 		}
@@ -768,6 +789,8 @@ func (a *Agent) act(ctx context.Context, t Tab, name string, args map[string]any
 				return output{}, err
 			}
 			msg += " Pressed Enter."
+		} else if !e.Secret {
+			a.fieldBack(ctx, t.ID, frame, ref, "type", "text", was)
 		}
 		return a.changed(ctx, t, msg, before)
 
@@ -775,12 +798,15 @@ func (a *Agent) act(ctx context.Context, t Tab, name string, args map[string]any
 		if err := approve("Choose “"+str(args, "option")+"” in "+name2, free, ""); err != nil {
 			return output{}, err
 		}
+		var was value
+		b.Call(ctx, t.ID, frame, "value", map[string]any{"ref": ref}, &was)
 		var r struct {
 			Value string `json:"value"`
 		}
 		if err := b.Call(ctx, t.ID, frame, "select", map[string]any{"ref": ref, "option": str(args, "option")}, &r); err != nil {
 			return output{}, err
 		}
+		a.fieldBack(ctx, t.ID, frame, ref, "select", "option", was)
 		return a.changed(ctx, t, fmt.Sprintf("Selected %q.", r.Value), before)
 	}
 	return output{}, fmt.Errorf("there is no tool named %q", name)

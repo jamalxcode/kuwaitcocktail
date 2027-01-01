@@ -105,6 +105,7 @@ func TestTabGroups(t *testing.T) {
 	a.HandleUI(`{"cmd":"groupName","text":"A","value":"B"}`)
 	is("renamed", []int{5, 1, 2, 4, 3}, ",,B,B,")
 	a.HandleUI(`{"cmd":"groupClose","text":"B"}`)
+	until(t, "closed", func() bool { a.mu.Lock(); defer a.mu.Unlock(); return len(a.tabs) == 3 })
 	is("closed", []int{5, 1, 3}, ",,")
 	a.tabs[0].URL, a.tabs[2].URL = "https://x.com/1", "https://www.x.com/2"
 	a.HandleUI(`{"cmd":"groupSites"}`)
