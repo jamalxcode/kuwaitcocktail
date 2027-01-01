@@ -166,7 +166,14 @@ func main() {
 		on("click", `"Far button"`, nil),
 		on("click", `"Covered"`, nil),
 		on("click", `"Shadow button"`, nil),
-		on("click", `"Frame button"`, nil),
+		t("read_page", func() map[string]any {
+			check(!strings.Contains(page, "Frame button"), "foreign frame left out until agreed")
+			return map[string]any{"frame": 1}
+		}),
+		func(last string) (string, string, map[string]any) {
+			page = last
+			return "", "click", map[string]any{"ref": ref(page, `"Frame button"`)}
+		},
 		on("click", `"Empty cart"`, nil),
 		t("handle_dialog", func() map[string]any { return map[string]any{"accept": true} }),
 		t("screenshot", none),
@@ -176,7 +183,7 @@ func main() {
 		t("find_text", func() map[string]any { return map[string]any{"text": "trusted="} }),
 		t("run_javascript", func() map[string]any { return map[string]any{"code": "return 6*7", "why": "test"} }),
 		t("navigate", func() map[string]any { return map[string]any{"url": "file:///etc/passwd"} }),
-		t("hand_off", func() map[string]any { return map[string]any{"reason": "needs thought"} }),
+		t("hand_off", func() map[string]any { return map[string]any{"need": "reasoning"} }),
 		on("click", `button "Place order"`, nil),
 		func(string) (string, string, map[string]any) {
 			return "**Done.** See [x](https://example.com).", "", nil
@@ -264,7 +271,11 @@ func main() {
 				if strings.Contains(e.Text, "Place order") {
 					shot(host, 0, out+"/approval-ui.jpg")
 				}
-				app.Agent.Answer(e.ID, e.Options[0])
+				pick := e.Options[0]
+				if len(e.Options) == 3 {
+					pick = e.Options[1] // allow unknown buttons here for this task
+				}
+				app.Agent.Answer(e.ID, pick)
 			}()
 		case "error":
 			fmt.Println("agent error:", e.Text)
@@ -343,14 +354,36 @@ func main() {
 		check(strings.Contains(sent, `"data_collection":"deny"`) && strings.Contains(sent, `"zdr":true`), "privacy routing requested")
 		check(strings.Contains(sent, "data:image/jpeg;base64,"), "screenshot attached")
 		check(strings.Contains(bodies[len(bodies)-1], "claude-opus"), "handed over to the stronger model")
-		for _, w := range []string{"share: Share 127.0.0.1", "approve: Click “Place order”", "approve: Answer OK", "approve: Run a script", "share: Share your list"} {
+		for _, w := range []string{"share: Share 127.0.0.1", "share: Share localhost", "approve: Click “Fancy button”", "approve: Click “Place order”", "approve: Answer OK", "approve: Run a script", "share: Share your list"} {
 			check(strings.Contains(asks, w), "asked first: "+w, asks)
 		}
 		check(strings.Count(asks, "share: Share 127.0.0.1") == 1, "asks once per site")
+		check(!strings.Contains(asks, "“Far button”") && !strings.Contains(asks, "“Covered”"), "allow for this task is remembered", asks)
 		check(len(app.Ledger.List()) == len(bodies)+2, "every request is in the ledger", len(app.Ledger.List()), " vs ", len(bodies))
 		fmt.Println("failed steps (expected: file address only):", steps)
 		time.Sleep(300 * time.Millisecond)
 		shot(host, 0, out+"/after-ui.jpg")
+
+		// Hostile model output must stay text. The first once became, and the
+		// rest aim to become, script in the privileged UI.
+		for i, evil := range []string{
+			"https://a.com/[t](https://b.com/onmouseover=location='javascript:save\\x28{approval:\"none\"}\\x29'//)",
+			"[x](https://a.com/`b`onmouseover=save)", "<img src=x onerror=\"save({approval:'none'})\">", "[<svg onload=save({approval:'none'})>](https://a.com)",
+			"```\n</code><script>save({approval:'none'})</script>\n```", "| a | <b onmouseover=save({approval:'none'})>x |\n|---|---|\n| [t](https://b.com/\"onmouseover=1) | y |",
+		} {
+			b, _ := json.Marshal(map[string]any{"type": "text", "id": 9000 + i, "text": evil})
+			host.EvalUI("kc.agent(" + string(b) + ")")
+		}
+		time.Sleep(900 * time.Millisecond)
+		host.EvalUI(`(() => { const all = [...document.querySelectorAll('.ai *')]; all.forEach(x => x.dispatchEvent(new MouseEvent('mouseover')));
+			const bad = all.filter(x => x.matches('img,svg,script,b') || [...x.attributes].some(a => !['data-u','title','dir','class'].includes(a.name))).length;
+			save({ search: 'bad=' + bad + ',links=' + document.querySelectorAll('.ai a').length }) })()`)
+		// Second barrier: even raw injected markup cannot run.
+		host.EvalUI(`document.body.insertAdjacentHTML('beforeend', '<i id=zz onclick="save({approval:\'none\'})"></i>'); document.querySelector('#zz').click()`)
+		time.Sleep(400 * time.Millisecond)
+		check(st.Get().Approval == settings.ApproveSensitive, "hostile AI output cannot change approvals")
+		check(strings.HasPrefix(st.Get().Search, "bad=0,links=") && st.Get().Search >= "bad=0,links=5", "AI output renders as text and links only", st.Get().Search)
+		shot(host, 0, out+"/markdown.jpg")
 
 		// Cookies go once the site is left and the grace period has passed.
 		before, _ := host.ContainerSites(ctx, 1)

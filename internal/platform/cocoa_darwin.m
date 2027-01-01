@@ -529,7 +529,7 @@ void kcRun(const char *html, const char *js, const char *rules) {
                                                       encodedContentRuleList:rulesJSON
                                                            completionHandler:^(WKContentRuleList *l, NSError *e) {
                                                              ruleList = l;
-                                                             if (e) NSLog(@"content blocker: %@", e);
+                                                             if (!l) emit("noblock", 0, e.localizedDescription);
                                                              start();
                                                            }];
     [NSApp run];

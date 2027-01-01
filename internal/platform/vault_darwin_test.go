@@ -88,3 +88,19 @@ func TestVaultSealsAreUnique(t *testing.T) {
 		t.Error("sealing must use fresh keys")
 	}
 }
+
+func TestVaultUpgradesOldFiles(t *testing.T) {
+	v := open(t)
+	b, _ := os.ReadFile(v.path("k"))
+	old := bytes.Replace(b, []byte(`"version" : 2`), []byte(`"version" : 1`), 1)
+	if bytes.Equal(old, b) {
+		t.Fatal("version not found")
+	}
+	os.WriteFile(v.path("k"), old, 0o600)
+	if got, err := v.Get("k"); err != nil || got != fake {
+		t.Fatal(err)
+	}
+	if now, _ := os.ReadFile(v.path("k")); !bytes.Contains(now, []byte(`"version" : 2`)) {
+		t.Fatal("not upgraded")
+	}
+}

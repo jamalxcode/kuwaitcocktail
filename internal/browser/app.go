@@ -52,6 +52,7 @@ type App struct {
 	overlay   bool     // settings or ledger cover the page
 	janitor   privacy.Janitor
 	dirty     bool
+	noBlock   bool // the content blocker failed to start
 	OnUIReady func()
 }
 
@@ -124,6 +125,12 @@ func (a *App) get(id int) *tab {
 // mu held.
 func (a *App) navigate(t *tab, url string) {
 	if url == "" {
+		return
+	}
+	if a.noBlock && a.Store.Get().BlockTrackers { // never browse unprotected by surprise
+		t.URL, t.Loading = url, false
+		t.Err = "Tracker blocking could not start, so the page was not opened. Restart the browser, or turn off Block trackers in Settings to continue without it."
+		a.show()
 		return
 	}
 	if t.container == 0 {
@@ -263,6 +270,11 @@ func (a *App) onEvent(e platform.Event) {
 	case platform.EvMenu:
 		a.menu(e.Data)
 		return
+	case platform.EvNoBlock:
+		a.mu.Lock()
+		a.noBlock = true
+		a.mu.Unlock()
+		return
 	case platform.EvDownload:
 		a.toUI("download", json.RawMessage(e.Data))
 		return
@@ -385,12 +397,12 @@ func (a *App) menu(cmd string) {
 
 func (a *App) command(id int, cmd string) error {
 	t := a.get(id)
-	if t == nil || t.container == 0 {
-		return errors.New("no page is open in that tab")
-	}
-	if t.Err != "" && cmd == "reload" {
+	if t != nil && t.Err != "" && cmd == "reload" {
 		a.navigate(t, t.URL)
 		return nil
+	}
+	if t == nil || t.container == 0 {
+		return errors.New("no page is open in that tab")
 	}
 	if t.Err != "" && cmd == "back" {
 		t.Err = ""
@@ -682,7 +694,7 @@ func (c control) Settle(ctx context.Context, id int) {
 		}
 	}
 	if k, _ := c.Dialog(id); k == "" {
-		cctx, cancel := context.WithTimeout(ctx, 6*time.Second)
+		cctx, cancel := context.WithTimeout(ctx, 11*time.Second)
 		defer cancel()
 		c.Call(cctx, id, 0, "settle", map[string]any{}, nil)
 	}

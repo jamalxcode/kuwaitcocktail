@@ -55,7 +55,7 @@ func toolSpecs(auto bool) []map[string]any {
 		spec("close_tab", "Close a tab.", param{"tab", "integer", "Tab id", true}),
 		spec("navigate", "Go to an address in the current tab and read it.", param{"url", "string", "Full https address", true}),
 		spec("history", "Go back, forward or reload in the current tab.", param{"action", "string", "back, forward or reload", true}),
-		spec("read_page", "Read the page as a text outline with refs for every control. Long pages come in parts.", tab, param{"offset", "integer", "Continue from this character", false}),
+		spec("read_page", "Read the page as a text outline with refs for every control. Long pages come in parts.", tab, param{"offset", "integer", "Continue from this character", false}, param{"frame", "integer", "Also include this frame from another site, e.g. 2 for f2", false}),
 		spec("find_text", "Find text on the page; returns matching lines with refs. Cheaper than reading a long page.", param{"text", "string", "Text to look for", true}),
 		spec("click", "Click a control.", ref, param{"double", "boolean", "Double-click", false}),
 		spec("click_at", "Click a point in the last screenshot. Only when there is no ref.", param{"x", "number", "Pixels from left", true}, param{"y", "number", "Pixels from top", true}, param{"double", "boolean", "Double-click", false}),
@@ -73,7 +73,7 @@ func toolSpecs(auto bool) []map[string]any {
 		spec("ask_user", "Ask the user something you need to continue, or to do something only they can (sign in, CAPTCHA, payment details). Waits for the reply.", param{"question", "string", "Question", true}, param{"options", "strings", "Short answers to offer", false}),
 	}
 	if auto {
-		t = append(t, spec("hand_off", "Hand this task to a better suited AI model, which continues from here. Use when it needs deeper reasoning, vision or writing than you do well, or only simple work remains.", param{"reason", "string", "What is needed", true}))
+		t = append(t, spec("hand_off", "Hand this task to a better suited AI model, which continues from here. Use when it needs deeper reasoning, vision or writing than you do well, or only simple work remains.", param{"need", "string", "reasoning, vision, writing, operating or simple", true}))
 	}
 	return t
 }
@@ -198,26 +198,6 @@ func (a *Agent) site() []string {
 	return nonEmpty(privacy.Site(t.URL))
 }
 
-// known reports whether the user or this chat already deals with a site.
-func (a *Agent) known(site string) bool {
-	for _, t := range a.Browser.Tabs() {
-		if privacy.Site(t.URL) == site {
-			return true
-		}
-	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.grants[site] {
-		return true
-	}
-	for _, m := range a.msgs {
-		if s, ok := m.Content.(string); ok && m.Role == "user" && strings.Contains(s, site) {
-			return true
-		}
-	}
-	return site == privacy.Site(SearchURL(a.Settings().Search, ""))
-}
-
 func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (output, error) {
 	if flag(args, "_invalid") {
 		return output{}, errors.New("the arguments were not valid JSON")
@@ -230,7 +210,6 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 		}
 		cur, _ := a.cur()
 		var s strings.Builder
-		var sites []string
 		for _, t := range b.Tabs() {
 			mark := ""
 			if t.ID == cur.ID {
@@ -240,23 +219,27 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 				fmt.Fprintf(&s, "tab %d: new tab%s\n", t.ID, mark)
 				continue
 			}
-			sites = append(sites, nonEmpty(privacy.Site(t.URL))...)
 			fmt.Fprintf(&s, "tab %d: %s: %s%s\n", t.ID, clip(t.Title, 100), clip(t.URL, 200), mark)
 		}
-		return output{text: fence("open tabs", s.String()), sites: sites}, nil
+		return output{text: fence("open tabs", s.String()), sites: []string{"your tab list"}}, nil
 
 	case "open_tab", "navigate":
 		u := strings.TrimSpace(str(args, "url"))
 		if !strings.Contains(u, "://") && u != "" {
 			u = "https://" + u
 		}
-		why, err := judgeURL(u, a.known)
+		v, n, err := checkURL(u)
 		if err != nil {
 			return output{}, err
 		}
-		if err := a.approve(ctx, "Open "+clip(u, 400), why); err != nil {
+		site := privacy.Site(u)
+		if v == free {
+			v = a.carry(site, n)
+		}
+		if err := a.approve(ctx, "Open "+clip(u, 400), v, "data to "+site); err != nil {
 			return output{}, err
 		}
+		a.carriedTo(site, n)
 		t, err := a.cur()
 		if name == "open_tab" || err != nil {
 			a.setTab(b.Open(u))
@@ -282,7 +265,7 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 		if err != nil {
 			return output{}, err
 		}
-		if err := a.approve(ctx, "Close the tab “"+clip(t.Title, 80)+"”", ""); err != nil {
+		if err := a.approve(ctx, "Close the tab “"+clip(t.Title, 80)+"”", free, ""); err != nil {
 			return output{}, err
 		}
 		b.Close(id)
@@ -314,18 +297,37 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 	if t.URL == "" {
 		return output{}, errors.New("this is an empty new tab; use navigate to open a page")
 	}
+	// Nothing about a page, not even a button's label, goes out before consent.
+	if name != "history" && name != "browser_control" {
+		if _, err := a.share(ctx, t.URL); err != nil {
+			return output{}, err
+		}
+		if now, err := a.find(t.ID); err != nil || privacy.Site(now.URL) != privacy.Site(t.URL) {
+			return output{}, errors.New("the page changed; try again")
+		}
+	}
 	if kind, msg := b.Dialog(t.ID); kind != "" && name != "handle_dialog" {
-		return output{text: fmt.Sprintf("A %s dialog is blocking the page: %q. Use handle_dialog first.", kind, clip(msg, 500))}, nil
+		return output{text: fmt.Sprintf("A %s dialog is blocking the page: %q. Use handle_dialog first.", kind, clip(msg, 500)), sites: nonEmpty(privacy.Site(t.URL))}, nil
 	}
 
 	switch name {
 	case "read_page":
+		if f := int(num(args, "frame", 0)); f != 0 {
+			if _, err := a.shareFrame(ctx, t, f); err != nil {
+				return output{}, err
+			}
+		}
 		return a.read(ctx, t, int(num(args, "offset", 0)))
 
 	case "find_text":
 		var all []string
 		where := t.URL
-		for _, f := range append([]int{0}, b.Frames(ctx, t.ID)...) {
+		used := nonEmpty(privacy.Site(t.URL))
+		for _, fr := range append([]frame{{}}, a.frames(ctx, t)...) {
+			if !fr.shared && fr.id != 0 {
+				continue
+			}
+			f := fr.id
 			var r struct {
 				URL     string   `json:"url"`
 				Matches []string `json:"matches"`
@@ -339,18 +341,20 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 			if f == 0 {
 				where = r.URL
 			}
+			if len(r.Matches) > 0 && fr.site != "" {
+				used = append(used, fr.site)
+			}
 			for _, m := range r.Matches {
 				all = append(all, frameRefs(m, f))
 			}
 		}
-		site, err := a.share(ctx, where)
-		if err != nil {
+		if _, err := a.share(ctx, where); err != nil {
 			return output{}, err
 		}
 		if len(all) == 0 {
-			return output{text: "No visible match.", sites: nonEmpty(site)}, nil
+			return output{text: "No visible match.", sites: used}, nil
 		}
-		return output{text: fence(where, strings.Join(all, "\n---\n")), sites: nonEmpty(site)}, nil
+		return output{text: fence(where, strings.Join(all, "\n---\n")), sites: used}, nil
 
 	case "screenshot":
 		if m, ok := a.Client.Lookup(ctx, a.current.Model); ok && !m.Vision {
@@ -358,7 +362,11 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 			if s.Model != "auto" {
 				return output{}, errors.New("the chosen model cannot see images; use read_page")
 			}
-			a.setChoice(Choice{"vision", s.Slots["vision"], "needs to see the page"})
+			if ok, err := a.adopt(ctx, Choice{"vision", s.Slots["vision"], "needs to see the page"}, true); err != nil {
+				return output{}, err
+			} else if !ok {
+				return output{}, fmt.Errorf("%w to share this with a model that can see; use read_page", errDeclined)
+			}
 		}
 		if !b.Visible(t.ID) {
 			b.Activate(t.ID)
@@ -402,6 +410,9 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 			if f, ref, err = parseRef(s); err != nil {
 				return output{}, err
 			}
+			if _, err := a.shareFrame(ctx, t, f); err != nil {
+				return output{}, err
+			}
 			in["ref"] = ref
 		}
 		var r struct {
@@ -426,6 +437,9 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 		if s := str(args, "ref"); s != "" {
 			ref := 0
 			if f, ref, err = parseRef(s); err != nil {
+				return output{}, err
+			}
+			if _, err := a.shareFrame(ctx, t, f); err != nil {
 				return output{}, err
 			}
 			in["ref"] = ref
@@ -453,7 +467,7 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 		if act != "back" && act != "forward" && act != "reload" {
 			return output{}, errors.New("action must be back, forward or reload")
 		}
-		if err := a.approve(ctx, label(name, args), ""); err != nil {
+		if err := a.approve(ctx, label(name, args), free, ""); err != nil {
 			return output{}, err
 		}
 		if err := b.Command(t.ID, act); err != nil {
@@ -467,11 +481,11 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 			return output{}, errors.New("no dialog is open")
 		}
 		ok := flag(args, "accept")
-		why := ""
+		why := free
 		if ok && kind != "alert" {
-			why = "the page is asking for confirmation"
+			why = hard("the page is asking for confirmation")
 		}
-		if err := a.approve(ctx, fmt.Sprintf("Answer %s to “%s”", map[bool]string{true: "OK", false: "Cancel"}[ok], clip(msg, 300)), why); err != nil {
+		if err := a.approve(ctx, fmt.Sprintf("Answer %s to “%s”", map[bool]string{true: "OK", false: "Cancel"}[ok], clip(msg, 300)), why, ""); err != nil {
 			return output{}, err
 		}
 		b.AnswerDialog(t.ID, ok, str(args, "text"))
@@ -479,7 +493,7 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 
 	case "run_javascript":
 		code := str(args, "code")
-		if err := a.approve(ctx, "Run a script on "+privacy.Site(t.URL)+": "+str(args, "why"), "code: "+clip(code, 1500)); err != nil {
+		if err := a.approve(ctx, "Run a script on "+privacy.Site(t.URL)+": "+str(args, "why"), hard("code: "+clip(code, 1500)), ""); err != nil {
 			return output{}, err
 		}
 		if now, err := a.find(t.ID); err != nil || privacy.Site(now.URL) != privacy.Site(t.URL) {
@@ -519,7 +533,7 @@ func (a *Agent) act(ctx context.Context, t Tab, name string, args map[string]any
 		if f != nil && f.Name != "" {
 			what = fmt.Sprintf("Press %s in “%s” on %s", key, f.Name, where)
 		}
-		if err := a.approve(ctx, what, judgeKey(key, mods, f)); err != nil {
+		if err := a.approve(ctx, what, judgeKey(key, mods, f), where); err != nil {
 			return output{}, err
 		}
 		if err := a.key(ctx, t.ID, frame, key, mods); err != nil {
@@ -538,10 +552,10 @@ func (a *Agent) act(ctx context.Context, t Tab, name string, args map[string]any
 			return output{}, errors.New("that point is outside the page")
 		}
 		why := judgeClick(*e)
-		if why == "" && (e.Tag == "IFRAME" || e.Tag == "CANVAS") {
-			why = "the browser cannot tell what is at this point"
+		if e.Tag == "IFRAME" || e.Tag == "CANVAS" {
+			why = unknown
 		}
-		if err := a.approve(ctx, fmt.Sprintf("Click “%s” on %s", clip(e.Name, 100), where), why); err != nil {
+		if err := a.approve(ctx, fmt.Sprintf("Click “%s” on %s", clip(e.Name, 100), where), why, where); err != nil {
 			return output{}, err
 		}
 		if !b.Visible(t.ID) {
@@ -556,6 +570,9 @@ func (a *Agent) act(ctx context.Context, t Tab, name string, args map[string]any
 	if err != nil {
 		return output{}, err
 	}
+	if where, err = a.shareFrame(ctx, t, frame); err != nil {
+		return output{}, err
+	}
 	var e, again Element
 	if err := b.Call(ctx, t.ID, frame, "info", map[string]any{"ref": ref}, &e); err != nil {
 		return output{}, err
@@ -563,15 +580,15 @@ func (a *Agent) act(ctx context.Context, t Tab, name string, args map[string]any
 	if e.Disabled {
 		return output{}, errors.New("that control is disabled")
 	}
-	approve := func(what, why string) error {
-		if err := a.approve(ctx, what+" on "+where, why); err != nil {
+	approve := func(what string, v verdict, scope string) error {
+		if err := a.approve(ctx, what+" on "+where, v, scope); err != nil {
 			return err
 		}
 		// The page may have changed while the user was deciding.
 		if err := b.Call(ctx, t.ID, frame, "info", map[string]any{"ref": ref}, &again); err != nil {
 			return err
 		}
-		if again.Name != e.Name || again.Href != e.Href || again.Secret != e.Secret {
+		if again.Name != e.Name || again.Text != e.Text && !e.Field || again.Href != e.Href || again.Secret != e.Secret {
 			return errors.New("the page changed that control; read the page again")
 		}
 		return nil
@@ -580,7 +597,7 @@ func (a *Agent) act(ctx context.Context, t Tab, name string, args map[string]any
 
 	switch name {
 	case "click":
-		if err := approve("Click "+name2, judgeClick(e)); err != nil {
+		if err := approve("Click "+name2, judgeClick(e), where); err != nil {
 			return output{}, err
 		}
 		note, err := a.click(ctx, t.ID, frame, ref, clicks(args))
@@ -604,18 +621,23 @@ func (a *Agent) act(ctx context.Context, t Tab, name string, args map[string]any
 
 	case "type_text":
 		text := str(args, "text")
-		why := ""
-		if e.Secret {
-			why = "this is a password, code or payment field"
+		n := len(text)
+		if a.said(text) {
+			n = 0 // the user's own words
 		}
-		if err := approve(fmt.Sprintf("Type “%s” into %s", clip(text, 400), name2), why); err != nil {
+		why := a.carry(where, n)
+		if e.Secret {
+			why = hard("this is a password, code or payment field")
+		}
+		if err := approve(fmt.Sprintf("Type “%s” into %s", clip(text, 400), name2), why, "data to "+where); err != nil {
 			return output{}, err
 		}
 		if flag(args, "submit") { // settle the question before anything is typed
-			if err := approve("Submit "+name2+" with “"+clip(text, 400)+"”", judgeKey("enter", nil, &e)); err != nil {
+			if err := approve("Submit "+name2+" with “"+clip(text, 400)+"”", judgeKey("enter", nil, &e), where); err != nil {
 				return output{}, err
 			}
 		}
+		a.carriedTo(where, n)
 		b.Call(ctx, t.ID, frame, "aim", map[string]any{"ref": ref, "flash": true}, nil)
 		var r struct {
 			Value string `json:"value"`
@@ -633,7 +655,7 @@ func (a *Agent) act(ctx context.Context, t Tab, name string, args map[string]any
 		return a.changed(ctx, t, msg, before)
 
 	case "select_option":
-		if err := approve("Choose “"+str(args, "option")+"” in "+name2, ""); err != nil {
+		if err := approve("Choose “"+str(args, "option")+"” in "+name2, free, ""); err != nil {
 			return output{}, err
 		}
 		var r struct {
@@ -734,6 +756,52 @@ type snapshot struct {
 	Tall   bool   `json:"tall"`
 	W      int    `json:"w"`
 	H      int    `json:"h"`
+
+	sites []string // other sites whose frames are included
+}
+
+// frame is an embedded document. One from another site needs its own consent.
+type frame struct {
+	id     int
+	site   string // "" when it belongs to the page's own site
+	shared bool
+	snapshot
+}
+
+func (a *Agent) frames(ctx context.Context, t Tab) (out []frame) {
+	page := privacy.Site(t.URL)
+	for _, id := range a.Browser.Frames(ctx, t.ID) {
+		f := frame{id: id}
+		if a.Browser.Call(ctx, t.ID, id, "where", map[string]any{}, &f.snapshot) != nil {
+			continue
+		}
+		if s := privacy.Site(f.URL); s != page {
+			f.site = s
+		}
+		f.shared = a.may(a.model(), nonEmpty(f.site))
+		out = append(out, f)
+	}
+	return
+}
+
+// shareFrame gets consent for a frame from another site before it is used.
+// It returns the site the frame belongs to.
+func (a *Agent) shareFrame(ctx context.Context, t Tab, id int) (string, error) {
+	if id == 0 {
+		return privacy.Site(t.URL), nil
+	}
+	for _, f := range a.frames(ctx, t) {
+		if f.id == id {
+			if f.shared {
+				if f.site == "" {
+					return privacy.Site(t.URL), nil
+				}
+				return f.site, nil
+			}
+			return a.share(ctx, f.URL)
+		}
+	}
+	return "", errors.New("that frame is gone; read the page again")
 }
 
 func (a *Agent) snapshot(ctx context.Context, tab int) (snapshot, error) {
@@ -743,13 +811,21 @@ func (a *Agent) snapshot(ctx context.Context, tab int) (snapshot, error) {
 		return s, err
 	}
 	seen := map[string]bool{s.Doc: true}
-	for _, f := range a.Browser.Frames(ctx, tab) {
-		var x snapshot
-		if a.Browser.Call(ctx, tab, f, "snapshot", in, &x) != nil || seen[x.Doc] || x.W < 40 || x.H < 20 || strings.TrimSpace(x.Text) == "" {
+	for _, f := range a.frames(ctx, Tab{ID: tab, URL: s.URL}) {
+		if seen[f.Doc] || f.W < 40 || f.H < 20 {
 			continue
 		}
-		seen[x.Doc] = true
-		s.Text += fmt.Sprintf("\n\n[frame f%d from %s]\n%s", f, privacy.Site(x.URL), frameRefs(x.Text, f))
+		seen[f.Doc] = true
+		if !f.shared {
+			s.Text += fmt.Sprintf("\n\n[frame f%d is from another site and not shared with you; read_page with frame=%d asks the user]", f.id, f.id)
+			continue
+		}
+		var x snapshot
+		if a.Browser.Call(ctx, tab, f.id, "snapshot", in, &x) != nil || privacy.Site(x.URL) != privacy.Site(f.URL) || strings.TrimSpace(x.Text) == "" {
+			continue
+		}
+		s.sites = append(s.sites, nonEmpty(f.site)...)
+		s.Text += fmt.Sprintf("\n\n[frame f%d from %s]\n%s", f.id, privacy.Site(x.URL), frameRefs(x.Text, f.id))
 	}
 	return s, nil
 }
@@ -779,7 +855,7 @@ func (a *Agent) read(ctx context.Context, t Tab, offset int) (output, error) {
 		body = "(no visible text; try a screenshot)"
 	}
 	// The title is page-controlled too, so it goes inside the fence.
-	return output{text: fence(s.URL, head+"\n\n"+body), sites: nonEmpty(site), bulk: "page"}, nil
+	return output{text: fence(s.URL, head+"\n\n"+body), sites: append(s.sites, nonEmpty(site)...), bulk: "page"}, nil
 }
 
 func (a *Agent) remember(tab int, text string) {
@@ -814,6 +890,12 @@ func (a *Agent) changed(ctx context.Context, t Tab, msg string, before []Tab) (o
 		return output{}, ctx.Err()
 	}
 	if k, m := b.Dialog(t.ID); k != "" {
+		if now, err := a.find(t.ID); err == nil {
+			t = now // the dialog may come from the page it moved on to
+		}
+		if _, err := a.share(ctx, t.URL); err != nil {
+			return a.after(msg+" ", output{}, err)
+		}
 		return output{text: fmt.Sprintf("%s A %s dialog opened: %q. Answer it with handle_dialog.", msg, k, clip(m, 500)), sites: nonEmpty(privacy.Site(t.URL))}, nil
 	}
 	if before != nil {
@@ -852,7 +934,7 @@ func (a *Agent) changed(ctx context.Context, t Tab, msg string, before []Tab) (o
 	if diff == "" {
 		return output{text: msg + " Nothing else visibly changed.", sites: nonEmpty(site)}, nil
 	}
-	return output{text: msg + " New on the page:\n" + fence(s.URL, diff), sites: nonEmpty(site), bulk: "page"}, nil
+	return output{text: msg + " New on the page:\n" + fence(s.URL, diff), sites: append(s.sites, nonEmpty(site)...), bulk: "page"}, nil
 }
 
 // after reports an action that worked even if its result may not be shared.

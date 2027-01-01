@@ -12,6 +12,7 @@ void kcVaultFree(void *p, intptr_t n);
 import "C"
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -47,7 +48,12 @@ func (v vault) Get(name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return unseal(name, b)
+	s, err := unseal(name, b)
+	var f struct{ Version int }
+	if err == nil && json.Unmarshal(b, &f) == nil && f.Version < 2 {
+		v.Set(name, s) // upgrade; the old file stays if this fails
+	}
+	return s, err
 }
 
 func (v vault) Set(name, value string) error {

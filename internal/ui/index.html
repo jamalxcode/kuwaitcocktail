@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-{{NONCE}}'; img-src data:">
 <title>Kuwait Cocktail</title>
 <style>
 :root {
@@ -184,7 +184,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 </aside>
 <div id="toast" role="status" hidden></div>
 
-<script>
+<script nonce="{{NONCE}}">
 'use strict';
 const $ = s => document.querySelector(s);
 const post = (cmd, o = {}) => webkit.messageHandlers.kc.postMessage(JSON.stringify({ cmd, ...o }));
@@ -310,8 +310,8 @@ function drawSettings() {
     row('Router', 'Decides who does the work. Sees your words, never page content.', pickBtn('router', S.router)),
     ...slots.map(s => row(s.name, s.about, pickBtn(s.id, S.slots[s.id]))),
     el('h2', {}, 'AI permissions'),
-    row('Approvals', 'Big actions are buying, sending, posting, deleting, submitting forms and passwords. Full control lets the AI do these without asking.', choose('approval', [['sensitive', 'Ask before big actions'], ['all', 'Ask before every action'], ['none', 'Full control']])),
-    row('Ask before sharing a site', 'The AI must get your OK for each site before its content is sent. Everything sent is in the privacy ledger either way.', sw('askShare', S.askShare)),
+    row('Approvals', 'Big actions are buying, sending, posting, deleting, submitting forms and passwords, and any button the browser can’t tell is harmless. Full control lets the AI do these without asking.', choose('approval', [['sensitive', 'Ask before big actions'], ['all', 'Ask before every action'], ['none', 'Full control']])),
+    row('Ask before sharing a site', 'The AI must get your OK for each site, and for each AI company, before content is sent. Everything sent is in the privacy ledger either way.', sw('askShare', S.askShare)),
     row('Zero data retention only', 'Use only providers that keep nothing after answering. Some models are unavailable.', sw('zdr', S.zdr)),
     row('No training on your data', 'Skip providers that may store or train on requests.', sw('denyTraining', S.denyTraining)),
     el('h2', {}, 'Browsing privacy'),
@@ -375,35 +375,49 @@ function drawEmpty() {
   if (!key.set) e.replaceChildren(el('h2', {}, 'Connect OpenRouter'), el('p', {}, 'The AI runs on your own OpenRouter account. Your key is encrypted and locked to this Mac.'), ...keyForm(), key.error && el('div.err', {}, key.error), el('button', { onclick: () => post('open', { text: 'https://openrouter.ai/keys' }) }, 'Get a key from openrouter.ai'));
   else e.replaceChildren(el('h2', {}, 'What should we do?'), ...['Summarize this page', 'Compare what’s in my open tabs', 'Fill in this form with me'].map(t => el('button', { onclick: () => send(t) }, t)));
 }
-const esc = s => s.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-// Small Markdown subset. Input is escaped first; images are never loaded.
+// Small Markdown subset, built as DOM nodes. Model output can be steered by web
+// pages, so it must never pass through an HTML parser. Images are not loaded.
+const INL = /`([^`\n]+)`|!?\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>)\]]+[^\s<>)\].,;:!?'"*])|\*\*(.+?)\*\*|(?<![\w*])[*_]([^*_\s][^*_\n]*)[*_](?!\w)/;
+const link = (u, t) => el('a', { 'data-u': u, title: u }, t);
+function inl(s, depth = 0) {
+  const out = [];
+  for (let m; s && (m = depth < 4 && INL.exec(s)); s = s.slice(m.index + m[0].length)) {
+    out.push(s.slice(0, m.index));
+    if (m[1] != null) out.push(el('code', {}, m[1]));
+    else if (m[3]) out.push(link(m[3], m[2].replace(/\*\*/g, '')));
+    else if (m[4]) out.push(link(m[4], m[4].length > 60 ? m[4].slice(0, 57) + '…' : m[4]));
+    else out.push(el(m[5] != null ? 'strong' : 'em', {}, ...inl(m[5] ?? m[6], depth + 1)));
+  }
+  return [...out, s].filter(x => x !== '');
+}
 function md(src) {
-  const code = [], keep = h => `\u0001${code.push(h) - 1}\u0001`;
-  src = src.replace(/\u0001/g, '').replace(/```[^\n]*\n([\s\S]*?)(?:```|$)/g, (_, c) => '\n' + keep(`<pre><code>${esc(c)}</code></pre>`) + '\n').replace(/`([^`\n]+)`/g, (_, c) => keep(`<code>${esc(c)}</code>`));
-  const link = (u, t) => keep(`<a data-u="${esc(u)}" title="${esc(u)}">${esc(t)}</a>`);
-  src = src.replace(/!?\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, t, u) => link(u, t.replace(/\*\*/g, ''))).replace(/https?:\/\/[^\s<>)\]]+[^\s<>)\].,;:!?'"*]/g, u => link(u, u.length > 60 ? u.slice(0, 57) + '…' : u));
-  const inl = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(^|[\s(])[*_]([^*_\s][^*_]*)[*_](?=[\s).,;:!?]|$)/g, '$1<em>$2</em>');
-  const out = []; let list = null, para = [], m;
-  const flush = () => { if (para.length) out.push(`<p dir="auto">${para.map(inl).join('<br>')}</p>`); para = []; if (list) out.push(`<${list.t} dir="auto">${list.i.map(x => `<li>${inl(x)}</li>`).join('')}</${list.t}>`); list = null; };
-  const L = src.split('\n');
+  const out = [], L = src.split('\n'), auto = { dir: 'auto' };
+  let list = null, para = [], m;
+  const flush = () => {
+    if (para.length) out.push(el('p', auto, ...para.flatMap((l, i) => i ? [el('br'), ...inl(l)] : inl(l))));
+    if (list) out.push(el(list.t, auto, ...list.i.map(x => el('li', {}, ...inl(x)))));
+    para = []; list = null;
+  };
+  const cells = r => r.trim().replace(/^\||\|$/g, '').split('|');
   for (let i = 0; i < L.length; i++) {
     const l = L[i];
-    if (!l.trim()) { if (!(list && /^\s*([-*+]|\d+[.)])\s/.test(L[i + 1] || ''))) flush(); }
-    else if (m = l.match(/^#{1,6}\s+(.*)/)) { flush(); out.push(`<h3 dir="auto">${inl(m[1])}</h3>`); }
+    if (/^\s*```/.test(l)) {
+      flush(); const c = []; while (++i < L.length && !/^\s*```/.test(L[i])) c.push(L[i]);
+      out.push(el('pre', {}, el('code', {}, c.join('\n'))));
+    } else if (!l.trim()) { if (!(list && /^\s*([-*+]|\d+[.)])\s/.test(L[i + 1] || ''))) flush(); }
+    else if (m = l.match(/^#{1,6}\s+(.*)/)) { flush(); out.push(el('h3', auto, ...inl(m[1]))); }
     else if (m = l.match(/^\s*(?:([-*+])|\d+[.)])\s+(.*)/)) { const t = m[1] ? 'ul' : 'ol'; if (!list || list.t !== t) { flush(); list = { t, i: [] }; } list.i.push(m[2]); }
     else if (/^\s*\|.*\|/.test(l) && /^\s*\|[\s:|-]+\|?\s*$/.test(L[i + 1] || '')) {
-      flush(); const c = r => r.trim().replace(/^\||\|$/g, '').split('|'); let h = `<tr>${c(l).map(x => `<th>${inl(x.trim())}</th>`).join('')}</tr>`;
-      for (i += 2; i < L.length && /^\s*\|/.test(L[i]); i++) h += `<tr>${c(L[i]).map(x => `<td>${inl(x.trim())}</td>`).join('')}</tr>`;
-      i--; out.push(`<div class="tw"><table dir="auto">${h}</table></div>`);
+      flush(); const rows = [el('tr', {}, ...cells(l).map(x => el('th', {}, ...inl(x.trim()))))];
+      for (i += 2; i < L.length && /^\s*\|/.test(L[i]); i++) rows.push(el('tr', {}, ...cells(L[i]).map(x => el('td', {}, ...inl(x.trim())))));
+      i--; out.push(el('div.tw', {}, el('table', auto, ...rows)));
     } else if (/^\s*(---+|\*\*\*+)\s*$/.test(l)) flush();
-    else if (m = l.match(/^>\s?(.*)/)) { flush(); out.push(`<blockquote dir="auto">${inl(m[1])}</blockquote>`); }
-    else if (/^\u0001\d+\u0001$/.test(l.trim()) && code[+l.trim().slice(1, -1)].startsWith('<pre')) { flush(); out.push(l.trim()); }
+    else if (m = l.match(/^>\s?(.*)/)) { flush(); out.push(el('blockquote', auto, ...inl(m[1]))); }
     else if (list && /^\s+/.test(l)) list.i[list.i.length - 1] += ' ' + l.trim();
     else { if (list) flush(); para.push(l); }
   }
   flush();
-  let h = out.join(''); for (let n = 0; n < 3; n++) h = h.replace(/\u0001(\d+)\u0001/g, (_, i) => code[i]);
-  return h;
+  return out;
 }
 log.onclick = e => { const a = e.target.closest('a[data-u]'); if (a) post('open', { text: a.dataset.u }); };
 function send(t) { t = t.trim(); if (!t) return; if (!key.set) { drawEmpty(); toast('Add your OpenRouter key first'); return; } post('send', { text: t }); }
@@ -453,7 +467,8 @@ window.kc = {
     else if (e.type === 'model') { choice = e.choice; drawModel(); if (e.choice.slot) add(el('div.route', {}, `Using ${modelName(e.choice.model).replace(/^.*: /, '')}${e.choice.why ? ': ' + e.choice.why : ''}`)); }
     else if (e.type === 'text') {
       let t = texts.get(e.id); if (!t) { t = { s: '', e: add(el('div.ai')) }; texts.set(e.id, t); }
-      t.s += e.text; if (!t.q) { t.q = true; requestAnimationFrame(() => { const b = atEnd(); t.q = false; t.e.innerHTML = md(t.s); if (b) log.scrollTop = log.scrollHeight; }); }
+      t.s += e.text; if (!t.q) { t.q = true; setTimeout(() => { const b = atEnd(); t.q = false; t.e.replaceChildren(...md(t.s)); if (b) log.scrollTop = log.scrollHeight; }, 30); // not rAF: that stops while the window is covered
+      }
     } else if (e.type === 'step') {
       let g = log.lastElementChild; if (!g?.classList.contains('steps')) g = add(el('div.steps'));
       const b = atEnd(), s = el('div.st.run', {}, el('i'), el('span', {}, e.text)); g.append(s); stepEls.set(e.id, s); if (b) log.scrollTop = log.scrollHeight;

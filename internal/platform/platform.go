@@ -26,6 +26,7 @@ const (
 	EvCrash    = "crash"    // web content process died
 	EvDialog   = "dialog"   // alert/confirm/prompt opened ("" when it closes)
 	EvMenu     = "menu"     // menu command or shortcut
+	EvNoBlock  = "noblock"  // the content blocker could not start
 	EvDownload = "download" // download finished or failed
 )
 

@@ -160,7 +160,9 @@
     return f ? cut([...f.querySelectorAll('button,input[type=submit]')].map(name).join(' '), 200) : '';
   };
   const describe = el => ({
-    role: role(el), name: name(el), tag: el.tagName, type: el.type || '', href: el.tagName === 'A' ? el.href : '',
+    role: role(el), name: name(el), text: cut(/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) ? (/^(submit|button)$/.test(el.type) ? el.value : '') : el.innerText, 200),
+    opens: el.tagName === 'SUMMARY' || el.hasAttribute('aria-expanded') || /^(true|menu|listbox|dialog|tree|grid)$/.test(el.getAttribute('aria-haspopup') || ''),
+    field: /^(TEXTAREA)$/.test(el.tagName) || el.isContentEditable || (el.tagName === 'INPUT' && !/^(submit|button|image|reset|file|checkbox|radio|range|color)$/.test(el.type)), tag: el.tagName, type: el.type || '', href: el.tagName === 'A' ? el.href : '',
     secret: isSecret(el), submits: (el.tagName === 'BUTTON' || el.tagName === 'INPUT') && el.type === 'submit' && !!el.form,
     disabled: !!el.disabled, method: (el.form || el.closest('form'))?.method || '', form: formText(el),
     formSecret: !![...((el.form || el.closest('form'))?.querySelectorAll('input') || [])].some(isSecret),
@@ -177,7 +179,7 @@
         w: innerWidth, h: innerHeight,
       };
     },
-    where: () => ({ url: location.href, title: document.title }),
+    where: () => ({ doc, url: location.href, title: document.title, w: innerWidth, h: innerHeight }),
     selection: () => ({ url: location.href, text: String(getSelection()) }),
     info: ({ ref }) => describe(get(ref)),
     focused() { const a = deepActive(); return a && a !== document.body ? describe(a) : null; },
@@ -296,9 +298,10 @@
     async settle({ quiet = 350, max = 4000 }) {
       const end = performance.now() + max;
       // Apps often pause on an empty shell before their content arrives.
-      const empty = () => (document.body?.innerText.length || 0) < 300 && document.scripts.length > 3;
-      while (performance.now() < end) {
-        if (document.readyState !== 'loading' && performance.now() - mutations.last > (empty() ? 2000 : quiet)) break;
+      const size = () => document.body?.innerText.trim().length || 0, scripted = document.scripts.length > 0, late = end + 5000;
+      const empty = () => size() < 300 && document.scripts.length > 3;
+      while (performance.now() < end || (scripted && !size() && performance.now() < late)) {
+        if (document.readyState !== 'loading' && (size() || !scripted) && performance.now() - mutations.last > (empty() ? 2000 : quiet)) break;
         await new Promise(r => setTimeout(r, 60));
       }
       return { url: location.href, title: document.title, ready: document.readyState };

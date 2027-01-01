@@ -5,13 +5,14 @@
 //
 // The enclave's private key never leaves the chip. What is stored is the
 // enclave's own encrypted handle to it, which is useless on any other machine.
-// It needs no keychain, Touch ID or password; it does need the Mac unlocked.
+// It needs no keychain, Touch ID or password; the Mac must have been
+// unlocked once since it started, so a long task survives the screen locking.
 // The AES key is derived for each operation and never stored.
 import CryptoKit
 import Foundation
 
 private struct Sealed: Codable {
-  var version = 1
+  var version = 2 // 1 could not be opened while the screen was locked
   var algorithm = "P256-SecureEnclave+HKDF-SHA256+AES-256-GCM"
   let enclaveKey, peer, salt, box: Data
 }
@@ -41,7 +42,7 @@ public func seal(_ secret: UnsafeRawPointer, _ n: Int, _ label: UnsafeRawPointer
   defer { wipe(&plain) }
   let label = Data(bytes: label, count: labelN)
   do {
-    let access = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, .privateKeyUsage, nil)!
+    let access = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly, .privateKeyUsage, nil)!
     let enclave = try SecureEnclave.P256.KeyAgreement.PrivateKey(accessControl: access)
     let once = P256.KeyAgreement.PrivateKey()
     let salt = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
@@ -60,7 +61,7 @@ public func open(_ blob: UnsafeRawPointer, _ n: Int, _ label: UnsafeRawPointer, 
                  _ out: UnsafeMutablePointer<UnsafeMutableRawPointer?>, _ outN: UnsafeMutablePointer<Int>) -> Int32 {
   guard SecureEnclave.isAvailable else { return Status.noEnclave.rawValue }
   let label = Data(bytes: label, count: labelN)
-  guard let s = try? JSONDecoder().decode(Sealed.self, from: Data(bytes: blob, count: n)), s.version == 1,
+  guard let s = try? JSONDecoder().decode(Sealed.self, from: Data(bytes: blob, count: n)), (1...2).contains(s.version),
         let peer = try? P256.KeyAgreement.PublicKey(x963Representation: s.peer),
         let box = try? AES.GCM.SealedBox(combined: s.box) else { return Status.damaged.rawValue }
   do {

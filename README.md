@@ -29,17 +29,20 @@ Ask a question or give it a job. It can open, read, switch and close tabs, click
 
 | Mode | Asks before |
 | --- | --- |
-| Asks before big actions (default) | Buying, sending, posting, deleting, submitting forms, passwords, scripts, local network addresses |
+| Asks before big actions (default) | Buying, sending, posting, deleting, submitting forms, passwords, scripts, local network addresses, and any button it cannot tell is harmless |
 | Asks before every action | Everything that changes something |
 | Full control | Nothing |
 
-The browser makes this decision from the actual control on the page, not the model, so text on a malicious page cannot argue its way past it. Detection of "big actions" relies on wording (English and Arabic) and form structure, so it can miss an unusual button. Use the stricter mode on sensitive accounts.
+The browser decides this from the actual control on the page, not from what the model says. Ordinary links, fields, menus and buttons such as *Next* or *Show more* go through; everything else asks. For buttons that are merely unknown you can choose *Allow such actions here for this task*. Paying, sending, deleting and the like are always asked one by one.
+
+This is a strong check, not a guarantee. A dishonest site can label a harmful button "Next" or hide an action behind an ordinary link. Use *every action* on sensitive accounts.
 
 ## Privacy
 
-- **Nothing goes to the AI unannounced.** The first time the AI needs a site, you are asked. The **privacy ledger** (⇧⌘L) lists every request the browser sends, with its exact contents.
+- **Nothing goes to the AI unannounced.** The first time the AI needs a site, you are asked; until you agree, not even a button label from it is sent. Content embedded from other sites is left out unless you agree to that site too. Consent is per AI company: if a task moves to a model from another one, you are asked before the chat goes along. The **privacy ledger** (⇧⌘L) lists every request the browser sends, with its exact contents.
+- **Moving data between sites.** Once the chat holds content from one site, you are asked before the AI puts longer text into the address or fields of another site you did not name. Very small amounts can still slip under the limit.
 - **Passwords and card fields** are replaced with "secret, filled" before a page is read. Screenshots show what you see, so a card number visible on screen would be in one.
-- **Cookies** and all site data live in memory. They are removed a few minutes after no tab is on that site (1 to 60, default 5), when its tab closes, and at quit. Different sites opened in separate tabs get separate cookie jars. Third-party cookies and known trackers are blocked.
+- **Cookies** and all site data live in memory. They are removed a few minutes after no tab is on that site (1 to 60, default 5), when its tab closes, and at quit. Different sites opened in separate tabs get separate cookie jars. Third-party cookies and known trackers are blocked; if the blocker cannot start, pages are not opened.
 - **OpenRouter routing** asks for zero-data-retention providers that do not train on requests. Both are on by default.
 - **No history, telemetry, crash reports, search suggestions or favicon lookups.** On disk: your settings, favorites you save (`~/Library/Application Support/Kuwait Cocktail/settings.json`), downloads you accept, window size, WebKit's compiled block list, and the encrypted API key.
 - **Fraudulent-site warnings are off**, because they send partial hashed addresses to a safe-browsing service. Turn them on in Settings if you prefer that protection.
@@ -48,6 +51,7 @@ The browser makes this decision from the actual control on the page, not the mod
 
 `~/Library/Application Support/Kuwait Cocktail/openrouter.sealed`, encrypted with CryptoKit AES-256-GCM. The AES key is derived from a key that lives inside this Mac's Secure Enclave and a one-time key, so the file cannot be opened on another Mac. No keychain, Touch ID, password or sync is involved.
 
+- It opens once the Mac has been unlocked after starting up, so long tasks continue while the screen is locked.
 - It is decrypted for each request to OpenRouter and not cached. The UI never receives it back, and it is never in the ledger or an error message.
 - If there is no Secure Enclave (Intel Macs without a T2 chip), saving fails with an explanation. There is no plaintext fallback.
 - It protects the file, backups and a stolen disk. Because unlocking is automatic and the keychain is not used, macOS does not tie it to this app: malware already running as you, on this unlocked Mac, could ask the enclave to open it too. Set a spending limit on the key at OpenRouter.
