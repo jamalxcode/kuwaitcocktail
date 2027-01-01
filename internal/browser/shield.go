@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -110,6 +111,7 @@ func (a *App) gate(e platform.Event) {
 		case <-time.After(10 * time.Second):
 		}
 	}
+	nobody := missing(q.URL)
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	t := a.get(e.Tab)
@@ -127,6 +129,14 @@ func (a *App) gate(e platform.Event) {
 		v = &guard.Verdict{Kind: "short", Host: h}
 		go a.unshorten(t.ID, q.URL)
 	}
+	if v == nil && nobody && t.gone != h { // a second try goes through, as a proxy may know better
+		t.gone = h
+		a.Host.Answer(q.ID, "missing")
+		t.Err, t.URL, t.Loading, t.pending = "There is no website called "+h+". Check the spelling, or search for it instead.", q.URL, false, false
+		a.show()
+		a.push()
+		return
+	}
 	if v == nil {
 		ease := a.eased(q.URL)
 		if ease != "" {
@@ -137,6 +147,22 @@ func (a *App) gate(e platform.Event) {
 	}
 	a.Host.Answer(q.ID, v.Kind)
 	a.warn(t, v, q.URL)
+}
+
+var lookup = net.DefaultResolver.LookupHost
+
+// missing reports whether an unencrypted address leads to a name nobody has. WebKit
+// would say that the site is not secure, and ask whether to go on to nowhere.
+func missing(addr string) bool {
+	u, err := url.Parse(addr)
+	if err != nil || u.Scheme != "http" || privacy.Local(addr) || net.ParseIP(u.Hostname()) != nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	_, err = lookup(ctx, u.Hostname())
+	var d *net.DNSError
+	return errors.As(err, &d) && d.IsNotFound && !d.IsTimeout
 }
 
 // warn shows a page of the browser's own instead. Call with mu held.

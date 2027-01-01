@@ -36,6 +36,7 @@ type tab struct {
 	Secure   bool           `json:"secure"`
 	Err      string         `json:"err"`
 	Warn     *guard.Verdict `json:"warn"` // why it was stopped
+	gone     string         // a name nobody has, as told once
 
 	Term   string `json:"term"` // the computer, if this is a terminal
 	Remote bool   `json:"remote"`

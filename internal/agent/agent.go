@@ -97,6 +97,7 @@ type Agent struct {
 	public  map[string]int  // vendor → may it read those without asking per site: 1 yes, 2 no
 	spent   float64         // dollars this task has cost
 	limit   float64         // ask the user when spent reaches this
+	talkers map[string]bool // models that answer without tools under the privacy settings of then
 	grants  map[string]bool // vendor+site → shared for this chat
 	denied  map[string]bool // vendor+site → refused during this task
 	allowed map[string]bool // site → unknown actions allowed during this task
@@ -257,11 +258,11 @@ func (a *Agent) SendWith(text string, q *Quote) {
 			o.Slot = kind(a.tools)
 		}
 		a.mu.Unlock()
-		if a.Done != nil && !stale && o.Model != "" && !errors.Is(err, context.Canceled) && !errors.Is(err, errPaused) {
+		if a.Done != nil && !stale && o.Model != "" && !errors.Is(err, context.Canceled) && !errors.Is(err, errPaused) && !errors.As(err, new(*APIError)) { // no answer says nothing about the model
 			a.Done(o)
 		}
 		if err != nil && !errors.Is(err, context.Canceled) && !stale {
-			a.emit(Event{Type: "error", Text: err.Error()})
+			a.emit(Event{Type: "error", Text: err.Error(), Detail: a.model()})
 		}
 		a.emitState()
 		if len(left) > 0 && !stale && !errors.Is(err, context.Canceled) {
@@ -741,6 +742,19 @@ func (a *Agent) run(ctx context.Context, task string, q *Quote) (err error) {
 		a.spend(res.Cost)
 		if err != nil {
 			var ae *APIError
+			// Some models have providers that fit the privacy settings, but none of those
+			// takes tools. Then the model can still talk.
+			if ctx.Err() == nil && errors.As(err, &ae) && ae.noProvider() && a.Settings().Model != "auto" && !a.talker(cur.Model) {
+				key := a.talkKey(cur.Model)
+				a.mu.Lock()
+				if a.talkers == nil {
+					a.talkers = map[string]bool{}
+				}
+				a.talkers[key] = true
+				a.mu.Unlock()
+				a.emit(Event{Type: "note", Text: "With your privacy settings this model can only chat. It cannot see or use your pages, or search the web."})
+				continue
+			}
 			// In auto mode a model that is unavailable is replaced, once each.
 			if ctx.Err() == nil && errors.As(err, &ae) && ae.Code != 401 && ae.Code != 402 && res.Text == "" && a.Settings().Model == "auto" {
 				tried[cur.Model] = true
@@ -885,6 +899,10 @@ func (a *Agent) request(model string, step int) Request {
 			m.Reasoning = nil
 		}
 	}
+	if a.talker(model) {
+		return Request{Model: model, Messages: append([]Message{{Role: "system", Content: talkPrompt + "\n\nToday is " + time.Now().Format("Monday, 2 January 2006") + "."}}, talk(msgs)...),
+			Provider: provider(s), purpose: "Chat"}
+	}
 	sys := systemPrompt + "\n\nToday is " + time.Now().Format("Monday, 2 January 2006") + ". The user's search engine: " + SearchURL(s.Search, "QUERY")
 	var system any = sys
 	var cache map[string]any
@@ -900,6 +918,33 @@ func (a *Agent) request(model string, step int) Request {
 		Provider: provider(s),
 		purpose:  fmt.Sprintf("AI step %d", step),
 	}
+}
+
+const talkPrompt = `You are the AI in the side panel of Kuwait Cocktail, a private web browser. Right now you can only talk: you cannot see the user's pages, open anything or search the web. Answer from what you know, directly and in the user's language. Give links as [name](https://address) when they help and you are sure of them, and say when something may have changed. If a request needs the page or the web, say that another model can do it, chosen at the top of this panel.`
+
+// talker reports whether a model answers without tools.
+func (a *Agent) talker(model string) bool {
+	key := a.talkKey(model)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.talkers[key]
+}
+
+func (a *Agent) talkKey(model string) string { // other settings deserve another try
+	s := a.Settings()
+	return fmt.Sprint(model, s.ZDR, s.DenyTraining)
+}
+
+// talk leaves only what was said in a chat, without tools and what they returned.
+func talk(msgs []Message) (out []Message) {
+	for _, m := range msgs {
+		if m.Role == "tool" || m.Content == nil || m.bulk == "image" {
+			continue
+		}
+		m.ToolCalls, m.Reasoning = nil, nil
+		out = append(out, m)
+	}
+	return
 }
 
 // keep says how many recent items of n stay in the request: at least low, dropping

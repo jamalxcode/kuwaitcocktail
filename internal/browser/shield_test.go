@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -306,4 +307,44 @@ func TestRecording(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(h.folder, "T.mp4")); string(b) != "film" || a.rec != nil {
 		t.Error(string(b))
 	}
+}
+
+func TestNameNobodyHas(t *testing.T) {
+	was := lookup
+	defer func() { lookup = was }()
+	asked := 0
+	lookup = func(_ context.Context, h string) ([]string, error) {
+		if asked++; h == "dmo.zz" {
+			return nil, &net.DNSError{Err: "no such host", Name: h, IsNotFound: true}
+		} else if h == "slow.example" {
+			return nil, &net.DNSError{Err: "timeout", Name: h, IsTimeout: true}
+		}
+		return []string{"192.0.2.1"}, nil
+	}
+	a, h := bookApp(t, box{})
+	load(a, "https://example.org/")
+	gateTo(a, "http://dmo.zz/", false)
+	if e := a.get(a.active).Err; h.answer() != "missing" || !strings.Contains(e, "no website called dmo.zz") {
+		t.Fatal(h.answer(), e)
+	}
+	gateTo(a, "http://dmo.zz/", false)
+	if h.answer() != "" {
+		t.Fatal("a second try goes through", h.answer())
+	}
+	for _, u := range []string{"http://slow.example/", "http://neverssl.com/"} {
+		if gateTo(a, u, false); h.answer() != "" {
+			t.Fatal(u, h.answer())
+		}
+	}
+	n := asked
+	for _, u := range []string{"https://example.org/", "http://localhost:8080/", "http://192.168.1.1/"} {
+		gateTo(a, u, false)
+	}
+	if asked != n {
+		t.Fatal("looked up without need")
+	}
+}
+
+func init() { // tests stay off the network
+	lookup = func(context.Context, string) ([]string, error) { return []string{"192.0.2.1"}, nil }
 }

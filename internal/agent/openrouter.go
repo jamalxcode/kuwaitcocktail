@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -41,6 +42,7 @@ type Client struct {
 
 	zMu      sync.Mutex
 	zero     map[string]bool // models with a zero-retention provider
+	acts     map[string]bool // and those where one of them takes tools
 	spMu     sync.Mutex
 	specials map[string][]Special
 }
@@ -57,6 +59,7 @@ type Model struct {
 	About   string  `json:"about"` // OpenRouter's description
 	Good    string  `json:"good"`  // what for
 	Local   bool    `json:"local"` // runs on this Mac
+	Talks   bool    `json:"talks"` // its zero-retention providers take no tools, so it can only chat with them
 }
 
 type ToolCall struct {
@@ -109,13 +112,19 @@ type APIError struct {
 	Msg  string
 }
 
+// noProvider: nobody who serves the model fits the settings and what was asked for.
+func (e *APIError) noProvider() bool {
+	m := strings.ToLower(e.Msg)
+	return e.Code == 404 && (strings.Contains(m, "data policy") || strings.Contains(m, "no endpoints"))
+}
+
 func (e *APIError) Error() string {
 	switch {
 	case e.Code == 401:
 		return "OpenRouter rejected the API key. Check it in Settings."
 	case e.Code == 402:
 		return "Your OpenRouter account is out of credit."
-	case e.Code == 404 && strings.Contains(strings.ToLower(e.Msg), "data policy"), e.Code == 404 && strings.Contains(strings.ToLower(e.Msg), "no endpoints"):
+	case e.noProvider():
 		return "No provider serves this model under your privacy settings. Pick another model, or relax zero data retention in Settings. (" + e.Msg + ")"
 	}
 	return fmt.Sprintf("OpenRouter error %d: %s", e.Code, e.Msg)
@@ -478,18 +487,27 @@ func (c *Client) retention(ctx context.Context) (map[string]bool, error) {
 	}
 	var zdr struct {
 		Data []struct {
-			ID string `json:"model_id"`
+			ID     string   `json:"model_id"`
+			Params []string `json:"supported_parameters"`
 		} `json:"data"`
 	}
 	if err := c.get(ctx, "/endpoints/zdr", "Load zero-retention list", "", &zdr); err != nil {
 		return nil, err
 	}
-	z := map[string]bool{}
+	z, acts := map[string]bool{}, map[string]bool{}
 	for _, e := range zdr.Data {
 		z[e.ID] = true
+		acts[e.ID] = acts[e.ID] || e.Params == nil || slices.Contains(e.Params, "tools")
 	}
-	c.zero = z
+	c.zero, c.acts = z, acts
 	return z, nil
+}
+
+// canAct reports whether a zero-retention provider of a model takes tools.
+func (c *Client) canAct(id string) bool {
+	c.zMu.Lock()
+	defer c.zMu.Unlock()
+	return c.acts[id]
 }
 
 // Models returns the chat-capable catalogue, fetched at most once per session.
@@ -546,7 +564,7 @@ func (c *Client) Models(ctx context.Context) ([]Model, error) {
 		}
 		text, good := about(m.About)
 		out = append(out, Model{m.ID, m.Name, m.Context, price(m.Pricing.Prompt), price(m.Pricing.Completion),
-			has(m.Arch.In, "image"), has(m.Params, "tools"), z[m.ID], text, good, false})
+			has(m.Arch.In, "image"), has(m.Params, "tools"), z[m.ID], text, good, false, z[m.ID] && !c.canAct(m.ID)})
 	}
 	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
 	c.models = out

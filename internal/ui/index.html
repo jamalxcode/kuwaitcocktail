@@ -207,6 +207,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 #comp textarea { width: 100%; border: 0; outline: 0; resize: none; background: none; padding: 7px 9px 2px; max-height: 160px; display: block; user-select: text; -webkit-user-select: text; }
 #comp div { display: flex; align-items: center; } #comp select { border: 0; background: none; color: var(--dim); font-size: 12px; padding: 4px; border-radius: 6px; max-width: 210px; }
 #sendb { margin-left: auto; width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; } #sendb svg { width: 19px; height: 19px; filter: drop-shadow(0 1px 1px #0004); }
+#wait { padding: 4px 16px 8px; color: var(--dim); font-size: 12.5px; display: flex; gap: 8px; align-items: center; } #wait[hidden] { display: none; }
 #sent { display: block; width: 100%; text-align: center; color: var(--dim); font-size: 11.5px; padding: 0 10px 8px; font-variant-numeric: tabular-nums; } #sent:hover { color: var(--ink); }
 
 /* model picker */
@@ -361,6 +362,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
   <header><button class="ib" id="again" title="Start over: choose the kind of AI again" aria-label="Start over"><svg><use href="#i-house"/></svg></button><button id="model" title="Choose the AI model"><span></span><small></small><svg><use href="#i-down"/></svg></button><button class="ib" id="chatsb" title="Earlier chats" aria-label="Earlier chats"><svg><use href="#i-chats"/></svg></button><button class="ib" id="newchat" title="New chat" aria-label="New chat"><svg><use href="#i-new"/></svg></button></header>
   <nav id="ais" aria-label="Your AIs"></nav>
   <div id="log" aria-live="polite"><div id="empty"></div></div>
+  <div id="wait" class="st run" hidden><i></i><span></span></div>
   <form id="comp"><div class="with" id="quote" hidden></div><div class="with" id="micbar" hidden></div><div class="with wrap" id="cmp" hidden></div><textarea rows="1" placeholder="Ask, or tell it what to do" aria-label="Message the AI" dir="auto"></textarea><div>
     <button type="button" class="ib" id="other" title="Use an AI for images, video, speech and more" aria-label="Other kinds of AI"><svg><use href="#i-spark"/></svg></button><button type="button" class="ib" id="mic" title="Speak instead of typing" aria-label="Dictate"><svg><use href="#i-mic"/></svg></button><button type="button" class="ib" id="cmpb" title="Ask two or three AIs at once and compare" aria-label="Compare AIs"><svg><use href="#i-compare"/></svg></button><select id="appr" aria-label="When to ask for approval"><option value="sensitive">Asks before big actions</option><option value="all">Asks before every action</option><option value="none">Full control, never asks</option></select>
     <button id="sendb" aria-label="Send"><svg><use href="#i-up"/></svg></button></div></form>
@@ -1065,7 +1067,7 @@ function tip(b) {
     const n = m.context, size = n >= 1e6 ? +(n / 1e6).toFixed(1) + 'M' : Math.round(n / 1e3) + 'K';
     t.replaceChildren(...[el('b', { dir: 'auto' }, m.name), m.good && el('p', {}, 'Good for ' + m.good + '.'), m.about && el('p.d', { dir: 'auto' }, m.about),
       m.kind ? m.price && el('p', {}, m.price) : el('p', {}, m.local ? 'Free, and private: it runs on this Mac.' : [`$${+m.in.toFixed(2)} in, $${+m.out.toFixed(2)} out per million tokens`, m.vision ? 'sees images' : 'text only', n && `reads ${size} tokens`].filter(Boolean).join(' · ')),
-      el('p', {}, m.local ? '' : m.zdr ? 'Zero retention.' : S.zdr ? m.kind ? 'May retain data. The form asks before anything is sent.' : 'May retain data, so your settings block it.' : 'May retain data.')].filter(Boolean));
+      el('p', {}, m.local ? '' : m.zdr ? 'Zero retention.' + (S.zdr && m.talks ? ' With that it can only chat, not see or use your pages.' : '') : S.zdr ? m.kind ? 'May retain data. The form asks before anything is sent.' : 'May retain data, so your settings block it.' : 'May retain data.')].filter(Boolean));
     t.hidden = false;
     const p = $('#picker').getBoundingClientRect(), r = b.getBoundingClientRect(), h = t.offsetHeight, below = r.bottom - p.top + 6;
     t.style.top = (below + h < p.height - 6 ? below : Math.max(6, r.top - p.top - h - 6)) + 'px';
@@ -1258,6 +1260,12 @@ function copyText(t) { const a = el('textarea', { value: t }); document.body.app
 function dropMade() { pageAsk?.done({}); for (const x of made.values()) clearInterval(x.t); made.clear(); for (const u of blobs) URL.revokeObjectURL(u); blobs.clear(); }
 
 // ---- chat
+// Something always shows that an answer is on its way, and from whom.
+let heard = 0, asking = false;
+setInterval(() => {
+  const s = Math.round((Date.now() - heard) / 1000), on = busy && !asking && s > 0 && !log.querySelector('.steps .run'), w = $('#wait'); if (!on) { w.hidden = true; return; }
+  const m = S.model === 'auto' ? choice?.model : S.model; w.lastChild.textContent = (m ? modelName(m).replace(/^.*: /, '') + ' is thinking…' : 'Choosing an AI…') + ` ${s} s`; const b = atEnd(); w.hidden = false; if (b) log.scrollTop = log.scrollHeight;
+}, 500);
 // Personal details the AI did not see come back here, on this Mac only.
 const hidden = new Map(), real = s => s && s.replace(/\[(?:email|phone|id|card|account)-\d+\]/gi, m => hidden.get(m.toLowerCase()) ?? m);
 const log = $('#log'), texts = new Map(), stepEls = new Map(), cards = new Map();
@@ -1477,6 +1485,7 @@ window.kc = {
     else if (c === 'find') { find.hidden = false; layout(); raw('focus'); setTimeout(() => { fi.focus(); fi.select(); }, 60); } else if (c === 'findnext') doFind(); else if (c === 'findprev') doFind(1);
   },
   agent(e) {
+    if (!['cost', 'hidden'].includes(e.type)) { heard = Date.now(); asking = e.type === 'ask'; }
     if (e.type === 'user') { log.querySelector('.after')?.remove(); add(el('div.me', { dir: 'auto' }, e.text, e.detail ? el('small', {}, e.detail) : null)); log.scrollTop = log.scrollHeight; if (!sideOpen) { sideOpen = true; layout(); } }
     else if (e.type === 'compare') { add(el('div.me', { dir: 'auto' }, e.text)); roundOf(e); log.scrollTop = log.scrollHeight; }
     else if (e.type === 'comparing' || e.type === 'compared') answered(e);
@@ -1487,7 +1496,8 @@ window.kc = {
       log.querySelector('.rate')?.remove(); const say = on => () => { post('rate', { id: e.id, on }); r.replaceChildren('Thanks. Only counted on this Mac.'); };
       const r = add(el('div.rate', {}, 'Did this work?', el('button', { onclick: say(true) }, 'Yes'), el('button', { onclick: say(false) }, 'No')));
     }
-    else if (e.type === 'state') { busy = !!e.busy; aiTab = e.tab || 0; drawSend(); draw(); if (S) drawModel(); if (!busy) setTimeout(after, 60); }
+    else if (e.type === 'note') add(el('div.route', {}, e.text));
+    else if (e.type === 'state') { busy = !!e.busy; if (!busy) $('#wait').hidden = true; aiTab = e.tab || 0; drawSend(); draw(); if (S) drawModel(); if (!busy) setTimeout(after, 60); }
     else if (e.type === 'model') { choice = e.choice; drawModel(); if (e.choice.slot) add(el('div.route', {}, `Using ${modelName(e.choice.model).replace(/^.*: /, '')}${e.choice.why ? ': ' + e.choice.why : ''}`)); }
     else if (e.type === 'text') {
       let t = texts.get(e.id); if (!t) { t = { s: '', e: add(el('div.ai')) }; texts.set(e.id, t); }
@@ -1498,7 +1508,7 @@ window.kc = {
       const b = atEnd(), s = el('div.st.run', {}, el('i'), el('span', {}, real(e.text))); g.append(s); stepEls.set(e.id, s); if (b) log.scrollTop = log.scrollHeight;
     } else if (e.type === 'stepdone') {
       const s = stepEls.get(e.id); if (!s) return; s.className = 'st' + (e.ok ? '' : ' bad'); s.firstChild.textContent = e.ok ? '✓' : '✕'; if (e.text) s.lastChild.append(el('small', {}, e.text));
-    } else if (e.type === 'error') add(el('div.err', {}, e.text));
+    } else if (e.type === 'error') add(el('div.err', {}, e.detail ? el('b', {}, modelName(e.detail).replace(/^.*: /, '') + ': ') : null, e.text));
     else if (e.type === 'ask') {
       const ans = v => post('answer', { id: e.id, text: v }), acts = el('div.acts');
       (e.options || []).forEach((o, i) => acts.append(el('button.btn' + (i === 0 && e.kind !== 'question' ? '.pri' : ''), { onclick: () => ans(o) }, o)));

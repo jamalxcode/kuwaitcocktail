@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.1 – 2027-01-01
+
+Fixed
+- Some models, such as DeepSeek R1, were offered but then refused with “No provider serves this model under your privacy settings”. Their zero-retention providers only allow chatting. They now answer as plain chat, with the same privacy, and a line says that they cannot see or use your pages. Pointing at such a model in the list says so too.
+- While an answer is on its way, the panel shows which AI is thinking and for how long. Errors name the AI they came from.
+- An address that does not exist now says so, instead of *This Connection Is Not Secure*.
+- *Did this work?* is no longer asked when a model could not be reached, and that no longer counts against it.
+
 ## 0.11.0 – 2027-01-01
 
 The page you are on
