@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2 – 2027-01-01
+
+- Terminal tabs use the font, colours and cursor of your default profile in the Mac’s Terminal app, so prompt symbols show as they do there.
+- Remote computers looks for computers by itself when opened, and can scan every address on your network to find PCs that do not announce themselves.
+
 ## 0.5.1 – 2027-01-01
 
 - The Kuwait Cocktail menu has Check for Updates.

@@ -89,8 +89,13 @@ type Host interface {
 	// Terminal runs a program in a pseudo-terminal; no arguments means the user's shell.
 	Terminal(argv []string) (Terminal, error)
 	// Nearby lists computers on the local network that offer remote login or screen
-	// sharing. It asks the network, so call it only when the user wants that.
-	Nearby(ctx context.Context) ([]Computer, error)
+	// sharing: those that announce it or, with every, also those that answer when
+	// each address is tried. It uses the network, so only call it for the user.
+	Nearby(ctx context.Context, every bool) ([]Computer, error)
+	// TerminalStyle is how the user's own terminal app looks, as JSON: font (size, and
+	// files with base64 data, weight and style) and theme (colours by xterm.js name).
+	// Web pages cannot use fonts the user installed, hence the data. "{}" if unknown.
+	TerminalStyle() string
 	OpenScreen(host string) error // the system's own screen sharing app
 
 	// Containers are isolated in-memory cookie jars. Nothing in them reaches disk.

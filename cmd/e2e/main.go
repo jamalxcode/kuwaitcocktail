@@ -674,7 +674,7 @@ func main() {
 		time.Sleep(400 * time.Millisecond)
 		got = peek("document.querySelectorAll('.ent .hit').length > 0")
 		check(got == "true", "and in what was sent", got)
-		host.EvalUI("find.querySelector('[data-x]').click(); closePanels(); kc.menu('remote')")
+		host.EvalUI("find.querySelector('[data-x]').click(); closePanels(); nearAt = Date.now(); near = { list: [{ name: 'Living Room', host: 'living-room.local', login: true, screen: true }, { name: '192.168.1.20', host: '192.168.1.20', login: true }] }; kc.menu('remote')")
 		time.Sleep(300 * time.Millisecond)
 		shot(host, 0, out+"/remote.jpg")
 		host.EvalUI("closePanels()")
@@ -705,6 +705,18 @@ func main() {
 		ui("close", "tab", term.ID)
 		time.Sleep(300 * time.Millisecond)
 		check(still && front().ID != term.ID, "closing warns while a program runs")
+
+		// The user's own prompt, only to look at: nothing is typed into it.
+		if os.Getenv("KC_PROMPT") != "" {
+			os.Setenv("SHELL", "/bin/zsh")
+			ui("term")
+			time.Sleep(5 * time.Second)
+			host.EvalUI("T.get(active).x._core._renderService._renderRows(0, T.get(active).x.rows - 1)") // even if the window is covered
+			time.Sleep(200 * time.Millisecond)
+			shot(host, 0, out+"/prompt.jpg")
+			ui("close", "tab", front().ID)
+			os.Setenv("SHELL", "/bin/sh")
+		}
 
 		// Every field takes typing and pasting: no handler may cancel ordinary keys.
 		host.EvalUI(`(() => { kc.key({ set: false, error: '' }); clearChat(); show('settings'); kc.agent({ type: 'ask', id: 9999, kind: 'question', text: 'q' }); $('#empty').hidden = false; drawEmpty();

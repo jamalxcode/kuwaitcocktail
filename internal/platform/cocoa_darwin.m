@@ -844,6 +844,54 @@ void kcPopover(double x, double y, double w, double h) {
     stage.layer.mask = m;
   });
 }
+// kcTermStyle reads the font and colours of Terminal's default profile.
+// It touches no views, so it may run on any thread. The caller frees the result.
+char *kcTermStyle(void) {
+  @autoreleasepool {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:@"com.apple.Terminal"];
+    NSString *name = [d stringForKey:@"Default Window Settings"];
+    NSDictionary *all = [d dictionaryForKey:@"Window Settings"];
+    NSDictionary *p = name ? all[name] : nil;
+    if (![p isKindOfClass:NSDictionary.class]) return strdup("{}");
+    id (^read)(NSString *, Class) = ^id(NSString *k, Class c) {
+      return [p[k] isKindOfClass:NSData.class] ? [NSKeyedUnarchiver unarchivedObjectOfClass:c fromData:p[k] error:nil] : nil;
+    };
+    NSMutableDictionary *out = [NSMutableDictionary new], *theme = [NSMutableDictionary new];
+    NSMutableDictionary *names = [@{@"BackgroundColor" : @"background", @"TextColor" : @"foreground", @"CursorColor" : @"cursor", @"SelectionColor" : @"selectionBackground"} mutableCopy];
+    for (NSString *c in @[ @"Black", @"Red", @"Green", @"Yellow", @"Blue", @"Magenta", @"Cyan", @"White" ]) {
+      names[[NSString stringWithFormat:@"ANSI%@Color", c]] = c.lowercaseString;
+      names[[NSString stringWithFormat:@"ANSIBright%@Color", c]] = [@"bright" stringByAppendingString:c];
+    }
+    for (NSString *k in names) {
+      NSColor *c = [read(k, NSColor.class) colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+      if (!c) continue;
+      int (^b)(CGFloat) = ^int(CGFloat v) { return (int)lround(MIN(1, MAX(0, v)) * 255); };
+      NSString *s = [NSString stringWithFormat:@"#%02x%02x%02x", b(c.redComponent), b(c.greenComponent), b(c.blueComponent)];
+      if ([k isEqual:@"SelectionColor"]) s = [s stringByAppendingFormat:@"%02x", b(c.alphaComponent)]; // the rest is drawn solid
+      theme[names[k]] = s;
+    }
+    out[@"theme"] = theme;
+    NSFont *f = read(@"Font", NSFont.class);
+    if (f) {
+      NSMutableArray *files = [NSMutableArray new];
+      NSMutableSet *seen = [NSMutableSet new];
+      const NSFontTraitMask want[] = {0, NSBoldFontMask, NSItalicFontMask, NSBoldFontMask | NSItalicFontMask};
+      for (int i = 0; i < 4; i++) {
+        NSFont *v = i ? [NSFontManager.sharedFontManager convertFont:f toHaveTrait:want[i]] : f;
+        NSURL *u = CFBridgingRelease(CTFontCopyAttribute((__bridge CTFontRef)v, kCTFontURLAttribute));
+        if (!u || [seen containsObject:u]) continue;
+        [seen addObject:u];
+        NSData *data = [NSData dataWithContentsOfURL:u];
+        if (data && data.length < 12 << 20)
+          [files addObject:@{@"weight" : i & 1 ? @"bold" : @"normal", @"style" : i & 2 ? @"italic" : @"normal", @"data" : [data base64EncodedStringWithOptions:0]}];
+      }
+      out[@"font"] = @{@"size" : @(f.pointSize), @"family" : f.familyName ?: @"", @"files" : files};
+    }
+    if (p[@"CursorType"]) out[@"cursor"] = p[@"CursorType"];
+    if (p[@"CursorBlink"]) out[@"blink"] = p[@"CursorBlink"];
+    return strdup(J(out).UTF8String);
+  }
+}
 void kcShot(int tab, int token) {
   onMain(^{
     WKWebView *w = tab ? tabs[@(tab)].wv : ui;

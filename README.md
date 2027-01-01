@@ -60,9 +60,9 @@ This is a strong check, not a guarantee. A dishonest site can label a harmful bu
 
 ## Terminal and remote computers
 
-**Terminal** (⌥⌘T, or the tools bar) opens your shell in a tab. The assistant can read it after you agree, and run commands there; you see each command first unless it only looks. Closing the tab ends what runs in it.
+**Terminal** (⌥⌘T, or the tools bar) opens your shell in a tab, with the font, colours and cursor of your default profile in the Mac's Terminal app. Text gets smaller if 80 characters would not fit. The assistant can read it after you agree, and run commands there; you see each command first unless it only looks. Closing the tab ends what runs in it.
 
-**Remote computers** (⌥⌘R) opens a terminal on another Mac, Windows PC or Linux computer with the system's own `ssh`, over the network or a direct cable. Type `user@computer`, or press *Look* to find computers nearby. Saved ones are encrypted. Passwords go to `ssh` and are not saved.
+**Remote computers** (⌥⌘R) opens a terminal on another Mac, Windows PC or Linux computer with the system's own `ssh`, over the network or a direct cable. Type `user@computer`, or pick one under *Nearby*. Opening the page looks for computers that announce themselves; *Scan every address* also tries each address on your own network, which finds most PCs with remote login on. Use it only on networks you may scan. Saved ones are encrypted. Passwords go to `ssh` and are not saved.
 
 - Mac: turn on *System Settings → General → Sharing → Remote Login*.
 - Windows: add *OpenSSH Server* in *Optional features* and start its service.

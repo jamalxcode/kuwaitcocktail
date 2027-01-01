@@ -115,7 +115,10 @@ func (a *App) openTerm(where string) (*tab, error) {
 	if err != nil {
 		return nil, err
 	}
-	a.emulator.Do(func() { a.Host.EvalUI(ui.Terminal()) })
+	a.emulator.Do(func() {
+		a.Host.EvalUI(ui.Terminal())
+		a.toUI("termStyle", json.RawMessage(a.Host.TerminalStyle()))
+	})
 	a.nextTab++
 	t.ID = a.nextTab
 	s := &session{Terminal: p, argv: argv, in: make(chan string, 1024), gate: sync.NewCond(new(sync.Mutex)), last: time.Now()}
@@ -261,8 +264,8 @@ func (a *App) termCommand(cmd string, id, n int, text string, value json.RawMess
 		}
 	case "nearby":
 		go func() {
-			n := a.Ledger.Begin(privacy.Entry{Host: "your local network", Purpose: "Look for nearby computers", Body: "Asks which computers offer remote login or screen sharing."})
-			l, err := a.Host.Nearby(context.Background())
+			n := a.Ledger.Begin(privacy.Entry{Host: "your local network", Purpose: "Look for nearby computers", Body: map[bool]string{false: "Asks which computers offer remote login or screen sharing.", true: "Asks which computers offer remote login or screen sharing, and tries ports 22 and 5900 on each address of your own network."}[text == "every"]})
+			l, err := a.Host.Nearby(context.Background(), text == "every")
 			a.Ledger.Finish(n, "ok", 0, 0)
 			msg := ""
 			if err != nil {

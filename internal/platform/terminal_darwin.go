@@ -15,6 +15,7 @@ static int kcPty(char *name, int n) {
   if (grantpt(m) || unlockpt(m) || ptsname_r(m, name, n)) { close(m); return -1; }
   return m;
 }
+char *kcTermStyle(void);
 static void kcPtySize(int fd, int cols, int rows) {
   struct winsize w = {.ws_row = rows, .ws_col = cols};
   ioctl(fd, TIOCSWINSZ, &w);
@@ -25,6 +26,8 @@ import "C"
 import (
 	"context"
 	"errors"
+	"net"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -34,6 +37,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"unsafe"
 )
 
 type pty struct {
@@ -43,6 +47,12 @@ type pty struct {
 }
 
 func (cocoa) Terminal(argv []string) (Terminal, error) { return openTerminal(argv) }
+
+func (cocoa) TerminalStyle() string {
+	s := C.kcTermStyle()
+	defer C.free(unsafe.Pointer(s))
+	return C.GoString(s)
+}
 
 func openTerminal(argv []string) (Terminal, error) {
 	var name [128]C.char
@@ -110,7 +120,8 @@ func (p *pty) Close() error {
 	return nil
 }
 
-func (cocoa) Nearby(ctx context.Context) ([]Computer, error) {
+func (cocoa) Nearby(ctx context.Context, every bool) ([]Computer, error) {
+	var found []Computer
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
 	var wg sync.WaitGroup
@@ -118,10 +129,100 @@ func (cocoa) Nearby(ctx context.Context) ([]Computer, error) {
 	for i, s := range []string{"_ssh._tcp", "_rfb._tcp"} {
 		wg.Go(func() { out[i], _ = exec.CommandContext(ctx, "/usr/bin/dns-sd", "-Z", s, "local.").Output() })
 	}
+	if every {
+		wg.Go(func() { found = probe(ctx, neighbours()) })
+	}
 	wg.Wait()
 	self, _ := os.Hostname()
-	return nearby(string(out[0]), string(out[1]), self), nil
+	l := nearby(string(out[0]), string(out[1]), self)
+	if len(found) == 0 {
+		return l, nil
+	}
+	known := map[string]bool{}
+	ctx, done := context.WithTimeout(context.Background(), 2*time.Second)
+	defer done()
+	for _, c := range l {
+		a, _ := net.DefaultResolver.LookupHost(ctx, c.Host)
+		for _, ip := range a {
+			known[ip] = true
+		}
+	}
+	for _, c := range found {
+		if !known[c.Host] {
+			l = append(l, c)
+		}
+	}
+	return l, nil
 }
+
+// neighbours lists the addresses around this Mac on its own private networks, at most
+// 254 for each. VPNs and public networks are left alone.
+func neighbours() (out []netip.Addr) {
+	l, _ := net.Interfaces()
+	for _, i := range l {
+		if i.Flags&net.FlagUp == 0 || i.Flags&(net.FlagLoopback|net.FlagPointToPoint) != 0 {
+			continue
+		}
+		as, _ := i.Addrs()
+		for _, a := range as {
+			if p, err := netip.ParsePrefix(a.String()); err == nil {
+				out = append(out, around(p)...)
+			}
+		}
+	}
+	return
+}
+
+func around(p netip.Prefix) (out []netip.Addr) {
+	me := p.Addr()
+	if !me.Is4() || !me.IsPrivate() && !me.IsLinkLocalUnicast() {
+		return
+	}
+	p = netip.PrefixFrom(me, max(p.Bits(), 24)).Masked()
+	for a := p.Addr(); p.Contains(a); a = a.Next() {
+		if b := a.As4()[3]; a != me && b != 0 && b != 255 {
+			out = append(out, a)
+		}
+	}
+	return
+}
+
+// probe finds which addresses accept remote login or screen sharing. It only opens
+// the connection and closes it again.
+func probe(ctx context.Context, l []netip.Addr) []Computer {
+	found := make([]Computer, len(l))
+	turn := make(chan bool, 64)
+	var wg sync.WaitGroup
+	for i, a := range l {
+		wg.Go(func() {
+			turn <- true
+			defer func() { <-turn }()
+			var c Computer
+			open := func(port uint16) bool {
+				d := net.Dialer{Timeout: 350 * time.Millisecond}
+				s, err := d.DialContext(ctx, "tcp", netip.AddrPortFrom(a, port).String())
+				if err == nil {
+					s.Close()
+				}
+				return err == nil
+			}
+			if c.Login, c.Screen = open(22), open(5900); !c.Login && !c.Screen {
+				return
+			}
+			c.Host, c.Name = a.String(), a.String()
+			ctx, done := context.WithTimeout(ctx, time.Second)
+			defer done()
+			if n, _ := net.DefaultResolver.LookupAddr(ctx, c.Host); len(n) > 0 && plain.MatchString(n[0]) {
+				c.Name = strings.TrimSuffix(strings.TrimSuffix(n[0], "."), ".local")
+			}
+			found[i] = c
+		})
+	}
+	wg.Wait()
+	return slices.DeleteFunc(found, func(c Computer) bool { return c.Host == "" })
+}
+
+var plain = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,200}$`)
 
 var srv = regexp.MustCompile(`(?m)^(\S+)\._(?:ssh|rfb)\._tcp\S*\s+SRV\s+\d+\s+\d+\s+\d+\s+([A-Za-z0-9._-]+)`)
 

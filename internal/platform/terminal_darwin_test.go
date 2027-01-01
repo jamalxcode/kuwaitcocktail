@@ -1,6 +1,9 @@
 package platform
 
 import (
+	"context"
+	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -69,5 +72,17 @@ func TestNearby(t *testing.T) {
 	l := nearby(ssh, rfb, "Me.local")
 	if len(l) != 1 || l[0] != (Computer{"Living Room", "living-room.local", true, true}) {
 		t.Fatalf("%+v", l)
+	}
+}
+
+func TestProbe(t *testing.T) {
+	for in, want := range map[string]int{"192.168.1.7/24": 253, "10.1.2.3/8": 253, "192.168.1.9/30": 3, "8.8.8.8/24": 0, "fe80::1/64": 0} {
+		l := around(netip.MustParsePrefix(in))
+		if len(l) != want || slices.Contains(l, netip.MustParsePrefix(in).Addr()) {
+			t.Error(in, len(l))
+		}
+	}
+	if l := probe(context.Background(), []netip.Addr{netip.MustParseAddr("127.0.0.77")}); len(l) != 0 {
+		t.Error(l)
 	}
 }
