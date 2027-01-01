@@ -76,6 +76,7 @@ type Event struct {
 	Choice  *Choice  `json:"choice,omitempty"`
 	Steps   []string `json:"steps,omitempty"` // of a plan
 	Cost    float64  `json:"cost,omitempty"`  // of the task so far
+	Out     *Output  `json:"out,omitempty"`   // what the assistant made
 }
 
 type Agent struct {
@@ -136,6 +137,7 @@ How to work
 - Placeholders such as [email-1] or [phone-2] stand for personal details hidden from you. Use them exactly as written, in answers and when typing: the browser fills in the real value. Call see_hidden only if you cannot do the task without reading one.
 - If something fails, try another way: scroll, find_text, a screenshot, a different route. Don't repeat a failing action.
 - Use a screenshot when the outline is not enough (maps, canvas, images, visual layout); click_at uses its pixel coordinates.
+- Use make_media when the user asks for a picture, something read aloud or a video. Describe it fully in "text".
 - Before finishing, check that the result actually happened. Never claim something you did not verify.
 - Grey boxes in a screenshot hide content from other sites that is not shared with you.
 - Close tabs you opened only for lookups once you are done, except ones the user will want.
@@ -172,7 +174,10 @@ func (a *Agent) Busy() (bool, int) {
 }
 
 // Send starts a task, or steers the one that is running.
-func (a *Agent) Send(text string) {
+func (a *Agent) Send(text string) { a.SendWith(text, nil) }
+
+// SendWith also attaches something. While a task runs only the words are taken.
+func (a *Agent) SendWith(text string, q *Quote) {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return
@@ -184,7 +189,7 @@ func (a *Agent) Send(text string) {
 		answered := false
 		var open []pending
 		for id, p := range a.asks {
-			if p.kind != "limit" { // spending needs its own yes
+			if p.kind != "limit" && p.kind != "make" { // spending needs its own yes
 				open = append(open, p)
 				delete(a.asks, id)
 				answered = answered || p.kind == "question" || p.kind == "plan"
@@ -223,12 +228,16 @@ func (a *Agent) Send(text string) {
 			a.setTab(t.ID)
 		}
 	}
-	a.emit(Event{Type: "user", Text: text})
+	e := Event{Type: "user", Text: text}
+	if q != nil {
+		e.Detail = q.Name
+	}
+	a.emit(e)
 	a.emitState()
 	a.emit(Event{Type: "cost"})
 	go func() {
 		start := time.Now()
-		err := a.run(ctx, text)
+		err := a.run(ctx, text, q)
 		cancel()
 		for _, t := range a.Browser.Tabs() { // lookups are done with
 			if t.Hidden {
@@ -337,7 +346,7 @@ func vendor(model string) string { v, _, _ := strings.Cut(model, "/"); return v 
 
 // may reports whether content from all these sites may go to a model's vendor.
 func (a *Agent) may(model string, sites []string) bool {
-	if !a.Settings().AskShare {
+	if !a.Settings().AskShare || local(model) { // nothing leaves the Mac
 		return true
 	}
 	a.mu.Lock()
@@ -676,14 +685,14 @@ func (a *Agent) add(epoch int, m ...Message) bool {
 	return true
 }
 
-func (a *Agent) run(ctx context.Context, task string) (err error) {
+func (a *Agent) run(ctx context.Context, task string, q *Quote) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("the AI hit an internal error: %v", r)
 			fmt.Println(string(debug.Stack()))
 		}
 	}()
-	if !a.Client.HasKey() {
+	if s := a.Settings(); !a.Client.HasKey() && !local(s.Model) && !local(s.Router) {
 		return errNoKey
 	}
 	a.mu.Lock()
@@ -692,6 +701,11 @@ func (a *Agent) run(ctx context.Context, task string) (err error) {
 	a.add(epoch, Message{Role: "user", Content: task})
 	if err := a.choose(ctx, task, ""); err != nil {
 		return err
+	}
+	if q != nil {
+		if err := a.attach(ctx, epoch, q); err != nil {
+			return err
+		}
 	}
 	tried := map[string]bool{}
 	failures := 0
@@ -712,6 +726,9 @@ func (a *Agent) run(ctx context.Context, task string) (err error) {
 		a.mu.Unlock()
 
 		if err := a.budget(ctx); err != nil {
+			return err
+		}
+		if err := a.month(ctx); err != nil {
 			return err
 		}
 		msgID := a.id()
@@ -781,7 +798,10 @@ func (a *Agent) run(ctx context.Context, task string) (err error) {
 					}
 					out = output{text: "Handing over to a better suited model."}
 				} else {
-					out = a.step(ctx, c.Function.Name, a.unhide(args))
+					if c.Function.Name != "make_media" { // that goes to another company: details stay hidden
+						args = a.unhide(args)
+					}
+					out = a.step(ctx, c.Function.Name, args)
 					if c.Function.Name != "ask_user" && c.Function.Name != "see_hidden" { // the user's own words, or what they allowed
 						out.text = a.hide(out.text, out.sites)
 					}

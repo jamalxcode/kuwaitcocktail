@@ -4,7 +4,7 @@ package platform
 
 /*
 #cgo CFLAGS: -fobjc-arc -mmacosx-version-min=14.5 -Wno-unguarded-availability-new
-#cgo LDFLAGS: -mmacosx-version-min=14.5 -framework Cocoa -framework WebKit -framework QuartzCore
+#cgo LDFLAGS: -mmacosx-version-min=14.5 -framework Cocoa -framework WebKit -framework QuartzCore -framework AVFoundation
 #include <stdlib.h>
 #include "cocoa.h"
 */
@@ -134,24 +134,39 @@ func (cocoa) Save(name string, data []byte) {
 	defer C.free(p)
 	with(name, func(c *C.char) { C.kcSave(c, p, C.long(len(data))) })
 }
-func (cocoa) EvalUI(js string) { with(js, func(c *C.char) { C.kcEvalUI(c) }) }
-func (cocoa) SetInsets(i Insets) {
-	C.kcInsets(C.double(i.Top), C.double(i.Right), C.double(i.Bottom), C.double(i.Left))
+func (cocoa) EvalUI(js string)            { with(js, func(c *C.char) { C.kcEvalUI(0, c) }) }
+func (cocoa) EvalIn(win int, js string)   { with(js, func(c *C.char) { C.kcEvalUI(C.int(win), c) }) }
+func (cocoa) OpenWindow(win int)          { C.kcOpenWindow(C.int(win)) }
+func (cocoa) CloseWindow(win int)         { C.kcCloseWindow(C.int(win)) }
+func (cocoa) Download(id int, cmd string) { with(cmd, func(c *C.char) { C.kcLoad(C.int(id), c) }) }
+func (cocoa) Record(ctx context.Context) error {
+	_, err := await(ctx, func(t C.int) { C.kcRecord(t) })
+	return err
 }
-func (cocoa) SetPopover(r Rect) {
-	C.kcPopover(C.double(r.X), C.double(r.Y), C.double(r.W), C.double(r.H))
+func (cocoa) StopRecord(ctx context.Context) ([]byte, error) {
+	s, err := await(ctx, func(t C.int) { C.kcRecordStop(t) })
+	if err != nil {
+		return nil, err
+	}
+	return base64.StdEncoding.DecodeString(s)
+}
+func (cocoa) SetInsets(win int, i Insets) {
+	C.kcInsets(C.int(win), C.double(i.Top), C.double(i.Right), C.double(i.Bottom), C.double(i.Left))
+}
+func (cocoa) SetPopover(win int, r Rect) {
+	C.kcPopover(C.int(win), C.double(r.X), C.double(r.Y), C.double(r.W), C.double(r.H))
 }
 func (cocoa) OpenTab(t, c int, block, fraud bool) {
 	C.kcOpenTab(C.int(t), C.int(c), C.bool(block), C.bool(fraud))
 }
 func (cocoa) CloseTab(t int) { C.kcCloseTab(C.int(t)) }
-func (cocoa) Show(v []View, front int) {
+func (cocoa) Show(win int, v []View, front int) {
 	n := make([]C.double, 0, len(v)*5+1)
 	for _, p := range v {
 		n = append(n, C.double(p.Tab), C.double(p.X), C.double(p.Y), C.double(p.W), C.double(p.H))
 	}
 	n = append(n, 0) // never empty
-	C.kcShow(&n[0], C.int(len(v)), C.int(front), Gap)
+	C.kcShow(C.int(win), &n[0], C.int(len(v)), C.int(front), Gap)
 }
 func (cocoa) DropContainer(c int) { C.kcDropContainer(C.int(c)) }
 

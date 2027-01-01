@@ -46,7 +46,8 @@ type Special struct {
 	Price  string  `json:"price"` // "" when OpenRouter's figures do not say it plainly
 	Fields []Field `json:"fields"`
 
-	only string // sound format unless another is chosen
+	only   string         // sound format unless another is chosen
+	prices map[string]any // as OpenRouter lists them
 }
 
 // Field is one thing to fill in.
@@ -143,6 +144,7 @@ type listed struct {
 	Creativity  []int             `json:"creativity"`
 	Upscale     *limits           `json:"upscale_factor"`
 	Prices      map[string]string `json:"pricing_skus"`
+	Rates       map[string]any    `json:"pricing"`
 }
 
 // Specials lists the models of one kind, fetched at most once per session.
@@ -172,7 +174,13 @@ func (c *Client) Specials(ctx context.Context, kind string) ([]Special, error) {
 			continue
 		}
 		text, _ := about(m.About)
-		x := Special{ID: m.ID, Name: m.Name, Kind: kind, About: text, ZDR: z[m.ID], Price: perSecond(m.Prices), Fields: m.fields(kind)}
+		x := Special{ID: m.ID, Name: m.Name, Kind: kind, About: text, ZDR: z[m.ID], Price: perSecond(m.Prices), Fields: m.fields(kind), prices: m.Rates}
+		if kind == "video" {
+			x.prices = map[string]any{}
+			for k, v := range m.Prices {
+				x.prices[k] = v
+			}
+		}
 		if kind == "speech" {
 			x.only = m.format()
 		}
@@ -719,22 +727,22 @@ func (m listed) format() string {
 	return "pcm" // OpenRouter's default
 }
 
-// Make runs a specialized model on a filled form. A model that may keep what it is
-// sent is only used with allow, which the user gives for one request at a time.
-func (c *Client) Make(ctx context.Context, s settings.Settings, kind, id string, vals map[string]json.RawMessage, allow bool, step func(string)) (out Output, err error) {
+// Consent is what the user allowed for one request.
+type Consent struct {
+	Keep bool `json:"allow"` // a model that may keep what it is sent
+	Over bool `json:"over"`  // going over the monthly limit
+}
+
+// Make runs a specialized model on a filled form.
+func (c *Client) Make(ctx context.Context, s settings.Settings, kind, id string, vals map[string]json.RawMessage, ok Consent, step func(string)) (out Output, err error) {
 	if !c.HasKey() {
 		return out, errNoKey
 	}
-	l, err := c.Specials(ctx, kind)
+	m, err := c.special(ctx, kind, id)
 	if err != nil {
 		return out, err
 	}
-	i := slices.IndexFunc(l, func(m Special) bool { return m.ID == id })
-	if i < 0 {
-		return out, errors.New("OpenRouter no longer offers this model.")
-	}
-	m := l[i]
-	if s.ZDR && !m.ZDR && !allow {
+	if s.ZDR && !m.ZDR && !ok.Keep {
 		return out, errors.New("This model may keep what you send. Allow it for this request first.")
 	}
 	f, err := m.read(vals)
@@ -745,6 +753,12 @@ func (c *Client) Make(ctx context.Context, s settings.Settings, kind, id string,
 	if err != nil {
 		return out, err
 	}
+	if !ok.Over {
+		if err := c.Gate(ctx, c.Estimate(ctx, kind, id, vals).High); err != nil {
+			return out, err
+		}
+	}
+	defer func() { c.paid(id, out.Cost) }()
 	p := provider(s)
 	if !m.ZDR {
 		delete(p, "zdr")
@@ -1022,7 +1036,7 @@ func (c *Client) speech(ctx context.Context, o *Output, r reply, format, name st
 		if rate <= 0 {
 			rate = 24000
 		}
-		data, format = wav(data, rate), "wav"
+		data, format = Wav(data, rate), "wav"
 	}
 	typ := map[string]string{"mp3": "audio/mpeg", "wav": "audio/wav", "flac": "audio/flac", "opus": "audio/ogg"}[format]
 	o.Files = []File{{name + "." + format, cmp.Or(typ, "audio/mpeg"), data}}
@@ -1047,8 +1061,8 @@ func (c *Client) speech(ctx context.Context, o *Output, r reply, format, name st
 	return nil
 }
 
-// wav puts a header on plain 16-bit mono sound so that it can be played.
-func wav(pcm []byte, rate int) []byte {
+// Wav puts a header on plain 16-bit mono sound so that it can be played.
+func Wav(pcm []byte, rate int) []byte {
 	var b bytes.Buffer
 	n := uint32(len(pcm))
 	b.WriteString("RIFF")
@@ -1112,10 +1126,13 @@ func (o *Output) transcript(b []byte) error {
 		o.Text = strings.Join(lines, "\n")
 	}
 	if strings.TrimSpace(o.Text) == "" {
-		o.Text = "No speech was heard."
+		o.Text = Silence
 	}
 	return nil
 }
+
+// Silence is the text of a recording without words.
+const Silence = "No speech was heard."
 
 func percent(f float64) string { return strconv.Itoa(int(math.Round(f*100))) + "%" }
 

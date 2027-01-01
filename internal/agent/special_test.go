@@ -94,7 +94,7 @@ func special(t *testing.T, kind, id, form string, allow bool, s settings.Setting
 	if err := json.Unmarshal([]byte(form), &v); err != nil {
 		t.Fatal(err)
 	}
-	out, err := c.Make(context.Background(), s, kind, id, v, allow, func(string) {})
+	out, err := c.Make(context.Background(), s, kind, id, v, Consent{Keep: allow}, func(string) {})
 	return out, sent, l, err
 }
 

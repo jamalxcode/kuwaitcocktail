@@ -27,13 +27,19 @@ type host struct {
 	gone    []string
 	menu    []string
 	saved   []string
+	wins    []int
 }
 
-func (h *host) EvalUI(string)                {}
-func (h *host) Show([]platform.View, int)    {}
-func (h *host) SetTabs(l []string, _ int)    { boxMu.Lock(); h.menu = l; boxMu.Unlock() }
-func (h *host) OpenTab(int, int, bool, bool) { h.opened++ }
-func (h *host) Navigate(_ int, u string)     { boxMu.Lock(); h.gone = append(h.gone, u); boxMu.Unlock() }
+func (h *host) EvalUI(string)                  {}
+func (h *host) EvalIn(int, string)             {}
+func (h *host) OpenWindow(w int)               { h.wins = append(h.wins, w) }
+func (h *host) CloseWindow(w int)              { h.wins = append(h.wins, -w) }
+func (h *host) SetInsets(int, platform.Insets) {}
+func (h *host) Download(int, string)           {}
+func (h *host) Show(int, []platform.View, int) {}
+func (h *host) SetTabs(l []string, _ int)      { boxMu.Lock(); h.menu = l; boxMu.Unlock() }
+func (h *host) OpenTab(int, int, bool, bool)   { h.opened++ }
+func (h *host) Navigate(_ int, u string)       { boxMu.Lock(); h.gone = append(h.gone, u); boxMu.Unlock() }
 
 type noKey struct{}
 
@@ -95,11 +101,11 @@ func (h *host) SetCookies(_ context.Context, c int, drop, set []platform.Cookie)
 	h.jar[c] = append(slices.DeleteFunc(h.jar[c], func(k platform.Cookie) bool { return slices.Contains(drop, k) }), set...)
 	return nil
 }
-func (h *host) CloseTab(int)             {}
-func (h *host) Save(n string, _ []byte)  { h.saved = append(h.saved, n) }
-func (h *host) DropContainer(int)        {}
-func (h *host) SetPopover(platform.Rect) {}
-func (h *host) Command(int, string)      {}
+func (h *host) CloseTab(int)                  {}
+func (h *host) Save(n string, _ []byte)       { h.saved = append(h.saved, n) }
+func (h *host) DropContainer(int)             {}
+func (h *host) SetPopover(int, platform.Rect) {}
+func (h *host) Command(int, string)           {}
 func (h *host) ContainerSites(context.Context, int) ([]string, error) {
 	return []string{"example.com", "other.com"}, nil
 }

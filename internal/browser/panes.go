@@ -46,8 +46,9 @@ func (a *App) arrange() {
 		a.panes, a.front = []int{a.active}, a.active
 		return
 	}
-	ids := make([]int, len(a.tabs))
-	for i, t := range a.tabs {
+	l := a.mine()
+	ids := make([]int, len(l))
+	for i, t := range l {
 		ids[i] = t.ID
 	}
 	for i, id := range a.panes { // closed tabs leave a place
@@ -90,12 +91,14 @@ func (a *App) sortPanes() {
 	slices.SortFunc(a.panes, func(x, y int) int { return at[x] - at[y] })
 }
 
-func (a *App) views() (out []platform.View) { // call with mu held
-	if len(a.panes) == 0 {
+func (a *App) views() []platform.View { return a.viewsOf(a.window) } // call with mu held
+
+func (a *App) viewsOf(w *window) (out []platform.View) {
+	if len(w.panes) == 0 {
 		return
 	}
-	for i, r := range places(a.Store.Get().TabLayout, len(a.panes)) {
-		out = append(out, platform.View{Tab: a.panes[i], Rect: r})
+	for i, r := range places(a.Store.Get().TabLayout, len(w.panes)) {
+		out = append(out, platform.View{Tab: w.panes[i], Rect: r})
 	}
 	return
 }

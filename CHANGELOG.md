@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.8.0 – 2027-01-01
+
+Assistant
+- Forms show the expected cost before you press the button.
+- A monthly spending limit for everything, next to the one per task.
+- The assistant makes pictures, speech and video itself when asked, after showing the cost.
+- Send a result or an answer to another AI.
+- Ask two or three AIs the same question and compare the answers side by side.
+- A microphone button for dictation, and recording in transcription forms.
+- Select text on a page to explain, translate or rewrite it, or to ask about it.
+- AIs that run on this Mac, through Ollama or LM Studio. Nothing leaves the Mac.
+- Chats can be kept, encrypted. Off by default.
+
+Browser
+- More than one window.
+- Groups of tabs. The assistant’s tabs get their own.
+- Bookmark folders, and dragging to reorder.
+- Import bookmarks from Safari, Chrome, Opera, Firefox and others on this Mac, and export them.
+- A list of downloads with progress, cancel and Show in Finder.
+- A backup of bookmarks and settings, encrypted with a password, for another Mac.
+- A short tour, once.
+
 ## 0.7.0 – 2027-01-01
 
 - AI models that do other things than chat: images, video, speech, transcription, decisions, embeddings and rerank. Each has a form with the fields that model takes, and its result appears in the assistant panel, where you can play, save or edit it.

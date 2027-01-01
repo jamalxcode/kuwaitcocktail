@@ -38,6 +38,8 @@ type Item struct {
 	Created time.Time `json:"created"`
 	Last    time.Time `json:"last"`
 	Remind  time.Time `json:"remind,omitzero"`
+	Folder  string    `json:"folder,omitempty"`
+	Order   int       `json:"order,omitempty"` // place chosen by the user; 0 sorts by visits
 }
 
 type data struct {
@@ -410,12 +412,112 @@ func (b *Book) Status(raw string) (k Kind, remind time.Time, never bool) {
 	return k, remind, b.never(site)
 }
 
-// List returns everything saved, most visited first, and the excluded sites.
+// Arrange puts pages in a folder ("" for none) in this order. The rest of the folder
+// follows. Filing an automatic bookmark or one for later keeps it for good.
+func (b *Book) Arrange(urls []string, folder string) {
+	folder = folderName(folder)
+	b.change(func() bool {
+		n := 0
+		place := func(it *Item) { n++; it.Order = n }
+		moved := map[int]bool{}
+		for _, u := range urls {
+			if i := b.index(u); i >= 0 && !moved[i] {
+				it := &b.d.Items[i]
+				if moved[i] = true; folder != "" && it.Folder != folder {
+					it.Kind = Forever
+				}
+				it.Folder = folder
+				place(it)
+			}
+		}
+		if n == 0 {
+			return false
+		}
+		rest := []*Item{}
+		for i := range b.d.Items {
+			if it := &b.d.Items[i]; !moved[i] && it.Folder == folder && it.Order > 0 {
+				rest = append(rest, it)
+			}
+		}
+		sort.SliceStable(rest, func(i, j int) bool { return rest[i].Order < rest[j].Order })
+		for _, it := range rest {
+			place(it)
+		}
+		return true
+	})
+}
+
+// Folder is where a page is filed.
+func (b *Book) Folder(raw string) string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if i := b.index(raw); i >= 0 {
+		return b.d.Items[i].Folder
+	}
+	return ""
+}
+
+// RenameFolder gives a folder another name; "" dissolves it and keeps what is inside.
+func (b *Book) RenameFolder(old, name string) {
+	name = folderName(name)
+	b.change(func() bool {
+		any := false
+		for i := range b.d.Items {
+			if it := &b.d.Items[i]; old != "" && it.Folder == old {
+				it.Folder, any = name, true
+			}
+		}
+		return any
+	})
+}
+
+// Rename changes the title of a saved page.
+func (b *Book) Rename(raw, title string) {
+	b.change(func() bool {
+		i := b.index(raw)
+		if title = strings.TrimSpace(title); i < 0 || title == "" {
+			return false
+		}
+		b.d.Items[i].Title = title
+		return true
+	})
+}
+
+// Merge adds what another book has and this one lacks, and reports how many pages.
+func (b *Book) Merge(raw string) (added int, err error) {
+	o, err := Load(raw)
+	if err != nil {
+		return 0, err
+	}
+	b.change(func() bool {
+		have := b.have()
+		for _, it := range o.d.Items {
+			if k := Key(it.URL); web(it.URL) && !have[k] {
+				have[k] = true
+				b.d.Items = append(b.d.Items, it)
+				added++
+			}
+		}
+		for _, s := range o.d.Never {
+			if !b.never(s) {
+				b.d.Never = append(b.d.Never, s)
+			}
+		}
+		return true
+	})
+	return
+}
+
+// List returns everything saved, in the user's order and then most visited first, and
+// the excluded sites.
 func (b *Book) List() ([]Item, []string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	out := append([]Item{}, b.d.Items...)
 	sort.SliceStable(out, func(i, j int) bool {
+		if x, y := out[i].Order, out[j].Order; x != y {
+			return x != 0 && (y == 0 || x < y)
+		}
 		if out[i].Visits != out[j].Visits {
 			return out[i].Visits > out[j].Visits
 		}

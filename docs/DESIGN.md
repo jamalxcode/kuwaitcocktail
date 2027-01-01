@@ -82,6 +82,21 @@ Once a day the browser reads the changelog in this repository and lights up a bu
 ### Forms for specialized models come from the catalogue
 OpenRouter lists which fields, sizes, voices and lengths each image, video or speech model takes. The form is built from that list, and the filled form is checked against it again before anything is sent, so new models work without a new version. Requests are never repeated automatically, because making something twice costs twice. Most of these models cannot promise zero retention, so the permission is asked for each request instead of in Settings. **Cost:** a limit OpenRouter does not list shows up only as an error from the model.
 
+### Estimates admit what they do not know
+The cost of a form is worked out from published prices only. If a price depends on something not chosen yet, a range is shown; if it is not published, the form says so rather than guess. The monthly limit uses OpenRouter's own figure for the key plus what was spent since, and when that cannot be checked nothing is sent. **Cost:** some models show no figure.
+
+### AIs on this Mac use the same path
+They speak the same language as OpenRouter, so they use the same code with another address, no key, and no consent question because nothing leaves the Mac. Only loopback addresses are accepted, so a mistyped one cannot send pages to another computer. The ledger still lists each request.
+
+### Kept chats hold words, not pages
+A saved chat has what was said and nothing the assistant read. Consent is not saved either.
+
+### Backups have a password, unlike everything else
+Other files are locked to this Mac's Secure Enclave, which a move to another Mac must get around. The backup key comes from the password through PBKDF2 with a million rounds. **Cost:** a weak password can be guessed by anyone who gets the file, so ten characters is the minimum, and secrets such as the API key are left out.
+
+### Each window has its own interface
+Windows share tabs, bookmarks, settings and one assistant in Go; each shows its own subset of the tabs. Moving a tab moves its live page. **Cost:** terminals live in the interface of their window and cannot move.
+
 ## Testing
 
 - **Unit tests** cover policy, consent, routing, bookmarks, cookie rules and settings, and run with Go's race detector.
@@ -90,6 +105,5 @@ OpenRouter lists which fields, sizes, voices and lengths each image, video or sp
 
 ## Open questions
 
-- Should bookmarks have an encrypted export with a password? It would allow moving to a new Mac, but creates a file that can be attacked anywhere.
 - Should kept sign-ins require Touch ID? Safer on a shared Mac, but it interrupts long tasks.
 - On Windows, should secrets use the TPM, with the same rule of no plaintext fallback?

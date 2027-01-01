@@ -30,6 +30,8 @@ type savedTab struct {
 	URL   string `json:"url"`
 	Title string `json:"title"`
 	On    bool   `json:"on,omitempty"`
+	Group string `json:"group,omitempty"`
+	Win   int    `json:"win,omitempty"`
 }
 
 const staysName, tabsName = "signins", "tabs"
@@ -55,14 +57,25 @@ func (a *App) openKeeper() {
 	var tabs []savedTab
 	load(tabsName, &tabs)
 	var open []*tab
+	wins := map[int]*window{} // the first takes the window that opens anyway
 	for _, s := range tabs {
 		if u, err := url.Parse(s.URL); err != nil || (u.Scheme != "http" && u.Scheme != "https") {
 			continue
 		}
 		a.nextTab++
-		open = append(open, &tab{ID: a.nextTab, URL: s.URL, Title: s.Title}) // loads when first shown
-		if s.On || a.active == 1 {
-			a.active = a.nextTab
+		w := wins[s.Win]
+		if w == nil {
+			if w = a.window; len(wins) > 0 {
+				w = a.addWindow()
+				w.waiting = true
+			} else {
+				w.active = 0
+			}
+			wins[s.Win] = w
+		}
+		open = append(open, &tab{ID: a.nextTab, URL: s.URL, Title: s.Title, Group: s.Group, Win: w.id}) // loads when first shown
+		if s.On || w.active == 0 {
+			w.active = a.nextTab
 		}
 	}
 	if len(open) > 0 {
@@ -78,7 +91,7 @@ func (a *App) persist(name string, value func() string) {
 		defer a.saveMu.Unlock()
 		v := value()
 		if a.shut[name] && v != "" {
-			a.toUI("notice", "Your kept sign-ins could not be opened, so this one lasts until you quit. Erase everything to start over.")
+			a.toUI("notice", "Something saved earlier could not be opened, so this is only kept until you quit. Erase everything to start over.")
 			return
 		}
 		if err := a.Secrets.Set(name, v); err != nil {
@@ -108,7 +121,7 @@ func (a *App) keepTabs() {
 		var l []savedTab
 		for _, t := range a.tabs {
 			if !t.Once && privacy.Site(t.URL) != "" && len(l) < 100 {
-				l = append(l, savedTab{t.URL, t.Title, t.ID == a.active})
+				l = append(l, savedTab{t.URL, t.Title, t.ID == a.winOf(t).active, t.Group, t.Win})
 			}
 		}
 		if len(l) > 0 {

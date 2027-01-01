@@ -4,6 +4,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -291,6 +292,7 @@ func main() {
 	dir, _ := os.MkdirTemp("", "kc-e2e")
 	defer os.RemoveAll(dir)
 	st, _ := settings.Open(dir)
+	st.Update(func(s *settings.Settings) { s.Toured = true })
 	host, err := platform.New()
 	if err != nil {
 		fmt.Println(err)
@@ -805,12 +807,21 @@ func main() {
 			os.Setenv("SHELL", "/bin/sh")
 		}
 
+		say := func(turns ...turn) { // what the AI does next
+			mu.Lock()
+			step = len(script)
+			script = append(script, turns...)
+			mu.Unlock()
+		}
+		lastSent := func() string { mu.Lock(); defer mu.Unlock(); return bodies[len(bodies)-1] }
+		newChecks(&rig{app, host, st, ui, peek, say, lastSent, done, front, shop.URL, out})
+
 		// Every field takes typing and pasting: no handler may cancel ordinary keys.
 		host.EvalUI(`(() => { kc.key({ set: false, error: '' }); clearChat(); show('settings'); kc.agent({ type: 'ask', id: 9999, kind: 'question', text: 'q' }); $('#empty').hidden = false; drawEmpty();
 			const all = [...document.querySelectorAll('input:not([type=checkbox]):not([type=date]), textarea')], bad = all.filter(i => ['a', 'v'].some(k => !i.dispatchEvent(new KeyboardEvent('keydown', { key: k, metaKey: k === 'v', bubbles: true, cancelable: true }))));
 			save({ search: 'keys=' + document.querySelectorAll('input[type=password]').length + ',fields=' + (all.length >= 8) + ',blocked=' + bad.map(i => i.ariaLabel) }); closePanels(); })()`)
 		time.Sleep(300 * time.Millisecond)
-		check(st.Get().Search == "keys=2,fields=true,blocked=", "every field accepts typing and pasting", st.Get().Search)
+		check(st.Get().Search == "keys=5,fields=true,blocked=", "every field accepts typing and pasting", st.Get().Search)
 		host.EvalUI("$('#log').replaceChildren($('#empty'))")
 		time.Sleep(200 * time.Millisecond)
 		shot(host, 0, out+"/key.jpg")
@@ -857,6 +868,7 @@ func main() {
 		files, _ := filepath.Glob(dir + "/*")
 		for _, f := range files {
 			b, _ := os.ReadFile(f)
+			b = bytes.ReplaceAll(b, []byte("http://127.0.0.1:11434"), nil) // where AIs on this Mac answer
 			check(!strings.Contains(string(b), "127.0.0.1") && !strings.Contains(string(b), "sk-test"), "no browsing trace in "+filepath.Base(f))
 		}
 	}()

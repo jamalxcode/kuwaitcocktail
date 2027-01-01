@@ -31,11 +31,13 @@ func TestPanesKeepTheirPlace(t *testing.T) {
 	a, _ := bookApp(t, box{})
 	a.tabs = nil
 	for i := 1; i <= 6; i++ {
-		a.tabs = append(a.tabs, &tab{ID: i})
+		a.tabs = append(a.tabs, &tab{Win: 1, ID: i})
 	}
 	a.active, a.nextTab, a.panes = 2, 6, nil
 	is := func(what string, want ...int) {
 		t.Helper()
+		a.mu.Lock()
+		defer a.mu.Unlock()
 		a.show()
 		if !slices.Equal(a.panes, want) {
 			t.Fatal(what, a.panes, want)
@@ -48,13 +50,15 @@ func TestPanesKeepTheirPlace(t *testing.T) {
 	is("another tab takes the place in use", 1, 6, 3, 4)
 	a.active = 3
 	is("a tab on screen changes nothing", 1, 6, 3, 4)
+	a.mu.Lock()
 	a.closeTab(3)
+	a.mu.Unlock()
 	is("a closed one is replaced in place", 1, 6, 2, 4)
 }
 
 func TestHome(t *testing.T) {
 	a, _ := bookApp(t, box{})
-	a.tabs = []*tab{{ID: 1, URL: "https://a.example/", container: 1}, {ID: 2}}
+	a.tabs = []*tab{{Win: 1, ID: 1, URL: "https://a.example/", container: 1}, {Win: 1, ID: 2}}
 	a.active, a.nextTab = 1, 2
 	a.HandleUI(`{"cmd":"home"}`)
 	if len(a.tabs) != 2 || a.tabs[0].ID != a.active || a.tabs[0].URL != "" || len(a.closed) != 1 {

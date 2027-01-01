@@ -68,6 +68,13 @@ type Settings struct {
 	CookieMinutes int               `json:"cookieMinutes"` // grace after leaving a site
 	SidebarWidth  int               `json:"sidebarWidth"`
 	TaskLimit     float64           `json:"taskLimit"`   // ask after this many dollars per task; 0 never asks
+	MonthLimit    float64           `json:"monthLimit"`  // ask once this much was spent in a month; 0 never asks
+	SaveChats     bool              `json:"saveChats"`   // keep chats, encrypted
+	LocalAI       bool              `json:"localAI"`     // offer AIs that run on this Mac
+	LocalURL      string            `json:"localURL"`    // where they answer
+	Voice         string            `json:"voice"`       // transcription model for dictation; "" chooses one
+	Language      string            `json:"language"`    // to translate into
+	Toured        bool              `json:"toured"`      // has seen the tour
 	BookmarkBar   string            `json:"bookmarkBar"` // a side in Sides
 	ToolsBar      string            `json:"toolsBar"`
 	TabBar        string            `json:"tabBar"`     // top or bottom
@@ -86,7 +93,7 @@ func Defaults() Settings {
 		Approval: ApproveSensitive, AskShare: true, HidePersonal: true, ZDR: true, DenyTraining: true,
 		Search: "duckduckgo", BlockTrackers: true, CookieMinutes: 5, SidebarWidth: 400, AutoBookmarks: true, TaskLimit: 1, AutoUpdate: true,
 		BookmarkBar: "top", ToolsBar: "left", TabBar: "bottom", TabLayout: "one",
-		Favorites: []Favorite{}, AIs: []AI{},
+		Favorites: []Favorite{}, AIs: []AI{}, Language: "English", LocalURL: "http://127.0.0.1:11434",
 	}
 	for _, sl := range Slots {
 		s.Slots[sl.ID] = sl.Default
@@ -142,6 +149,15 @@ func (s *Settings) fix() {
 	}
 	if s.TaskLimit < 0 {
 		s.TaskLimit = d.TaskLimit
+	}
+	if s.MonthLimit < 0 {
+		s.MonthLimit = 0
+	}
+	if s.Language == "" {
+		s.Language = d.Language
+	}
+	if s.LocalURL == "" {
+		s.LocalURL = d.LocalURL
 	}
 	if !slices.Contains(Sides, s.BookmarkBar) {
 		s.BookmarkBar = d.BookmarkBar

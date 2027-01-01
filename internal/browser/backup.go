@@ -1,0 +1,193 @@
+package browser
+
+import (
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/pbkdf2"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/jamalxcode/kuwaitcocktail/internal/bookmarks"
+	"github.com/jamalxcode/kuwaitcocktail/internal/settings"
+)
+
+// A backup is for moving to another Mac. What this Mac keeps is locked to its Secure
+// Enclave, so a backup is encrypted with a password instead. It holds bookmarks,
+// settings and saved computers, never the API key, sign-ins, tabs or chats.
+
+type backupFile struct {
+	App    string `json:"app"`
+	V      int    `json:"v"`
+	KDF    string `json:"kdf"`
+	Rounds int    `json:"rounds"`
+	Salt   []byte `json:"salt"`
+	Nonce  []byte `json:"nonce"`
+	Data   []byte `json:"data"`
+}
+
+type backupData struct {
+	Made      time.Time       `json:"made"`
+	Settings  json.RawMessage `json:"settings"`
+	Bookmarks string          `json:"bookmarks"`
+	Computers []computer      `json:"computers"`
+}
+
+const (
+	backupApp    = "Kuwait Cocktail backup"
+	backupRounds = 1_000_000
+	minPassword  = 10
+)
+
+func sealer(password string, salt []byte, rounds int) (cipher.AEAD, error) {
+	k, err := pbkdf2.Key(sha256.New, password, salt, rounds, 32)
+	if err != nil {
+		return nil, err
+	}
+	b, err := aes.NewCipher(k)
+	if err != nil {
+		return nil, err
+	}
+	return cipher.NewGCM(b)
+}
+
+func (a *App) backup(password string) ([]byte, error) {
+	if len([]rune(password)) < minPassword {
+		return nil, fmt.Errorf("Use a password of at least %d characters", minPassword)
+	}
+	s := a.Store.Get()
+	s.LastCheck, s.Latest = 0, ""
+	d := backupData{Made: time.Now(), Bookmarks: a.Book.Save()}
+	d.Settings, _ = json.Marshal(s)
+	a.mu.Lock()
+	d.Computers = append(d.Computers, a.computers...)
+	a.mu.Unlock()
+	plain, err := json.Marshal(d)
+	if err != nil {
+		return nil, err
+	}
+	f := backupFile{App: backupApp, V: 1, KDF: "pbkdf2-sha256", Rounds: backupRounds, Salt: make([]byte, 16), Nonce: make([]byte, 12)}
+	rand.Read(f.Salt)
+	rand.Read(f.Nonce)
+	g, err := sealer(password, f.Salt, f.Rounds)
+	if err != nil {
+		return nil, err
+	}
+	f.Data = g.Seal(nil, f.Nonce, plain, []byte(backupApp))
+	return json.Marshal(f)
+}
+
+// restore adds the bookmarks and computers of a backup to those here, and replaces the
+// settings.
+func (a *App) restore(password string, file []byte) (added int, err error) {
+	var f backupFile
+	if json.Unmarshal(file, &f) != nil || f.App != backupApp {
+		return 0, errors.New("This is not a Kuwait Cocktail backup")
+	}
+	if f.V != 1 || f.KDF != "pbkdf2-sha256" || f.Rounds < 1 || f.Rounds > 20_000_000 || len(f.Nonce) != 12 {
+		return 0, errors.New("This backup was made by a newer version. Update the browser first")
+	}
+	g, err := sealer(password, f.Salt, f.Rounds)
+	if err != nil {
+		return 0, err
+	}
+	plain, err := g.Open(nil, f.Nonce, f.Data, []byte(backupApp))
+	if err != nil {
+		return 0, errors.New("The password is wrong, or the file is damaged")
+	}
+	var d backupData
+	if err := json.Unmarshal(plain, &d); err != nil {
+		return 0, err
+	}
+	if added, err = a.Book.Merge(d.Bookmarks); err != nil {
+		return 0, err
+	}
+	now := a.Store.Get()
+	err = a.Store.Update(func(s *settings.Settings) {
+		json.Unmarshal(d.Settings, s)
+		s.LastCheck, s.Latest, s.Toured = now.LastCheck, now.Latest, true
+	})
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, c := range d.Computers {
+		have := false
+		for _, o := range a.computers {
+			have = have || o.Addr == c.Addr
+		}
+		if _, _, bad := sshArgs(c.Addr); !have && bad == nil {
+			a.computers = append(a.computers, c)
+		}
+	}
+	a.saveComputers()
+	return added, err
+}
+
+// backupCommand handles backups, which take a second to encrypt. It must not hold mu.
+func (a *App) backupCommand(cmd, password string, value json.RawMessage) bool {
+	switch cmd {
+	case "backup":
+		go func() {
+			b, err := a.backup(password)
+			if err != nil {
+				a.toUI("notice", err.Error())
+				return
+			}
+			a.Host.Save("Kuwait Cocktail "+time.Now().Format("2006-01-02")+".kcbackup", b)
+		}()
+	case "restore":
+		go func() {
+			n, err := a.restore(password, []byte(text(value)))
+			if err != nil {
+				a.toUI("notice", err.Error())
+				return
+			}
+			a.sendSettings()
+			a.sendBook()
+			a.mu.Lock()
+			a.show()
+			a.mu.Unlock()
+			a.toUI("notice", fmt.Sprintf("Restored your settings and %d new bookmarks", n))
+		}()
+	case "importList":
+		home, _ := os.UserHomeDir()
+		a.toUI("browsers", append([]bookmarks.Browser{}, bookmarks.Browsers(home)...))
+	case "import": // from a browser, or the file in value
+		go func() {
+			var l []bookmarks.Link
+			var err error
+			from := "the file"
+			if password != "" {
+				home, _ := os.UserHomeDir()
+				for _, b := range bookmarks.Browsers(home) {
+					if b.ID == password {
+						from = b.Name
+						l, err = b.Read()
+					}
+				}
+			} else {
+				_, data, _ := strings.Cut(text(value), ",")
+				var raw []byte
+				if raw, err = base64.StdEncoding.DecodeString(data); err == nil {
+					l, err = bookmarks.Parse(raw)
+				}
+			}
+			if err != nil {
+				a.toUI("imported", err.Error())
+				return
+			}
+			n := a.Book.Import(l)
+			a.toUI("imported", fmt.Sprintf("Added %d of the %d bookmarks in %s. The rest were here already or are not websites.", n, len(l), from))
+		}()
+	case "export":
+		a.Host.Save("Kuwait Cocktail bookmarks.html", a.Book.Export())
+	default:
+		return false
+	}
+	return true
+}

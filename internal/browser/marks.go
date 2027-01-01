@@ -115,7 +115,7 @@ func (a *App) mark(t *tab) map[string]any {
 	if t.Once {
 		k = "once"
 	}
-	m := map[string]any{"stay": a.stays[privacy.Site(t.URL)] != nil, "kind": k, "never": never, "site": privacy.Site(t.URL), "tabs": len(a.on(privacy.Site(t.URL)))}
+	m := map[string]any{"folder": a.Book.Folder(t.URL), "stay": a.stays[privacy.Site(t.URL)] != nil, "kind": k, "never": never, "site": privacy.Site(t.URL), "tabs": len(a.on(privacy.Site(t.URL)))}
 	if !remind.IsZero() {
 		m["remind"] = remind
 	}
@@ -193,7 +193,7 @@ func (a *App) keep(t *tab, k bookmarks.Kind) {
 // bookCommand handles the bookmark menu, home page and reminders. Call with mu
 // held. text is a page address, or empty for the page in the tab.
 func (a *App) bookCommand(t *tab, cmd, text string, value json.RawMessage) {
-	if text == "" && privacy.Site(t.URL) == "" {
+	if text == "" && privacy.Site(t.URL) == "" && cmd != "arrangeMarks" && cmd != "folder" {
 		return
 	}
 	switch cmd {
@@ -264,6 +264,27 @@ func (a *App) bookCommand(t *tab, cmd, text string, value json.RawMessage) {
 			a.due = ""
 		}
 		go a.remind()
+	case "arrangeMarks": // text: the folder
+		var urls []string
+		json.Unmarshal(value, &urls)
+		a.Book.Arrange(urls, text)
+	case "folder": // the page in the tab, or a saved one in value
+		var u string
+		if json.Unmarshal(value, &u); u == "" {
+			u = t.URL
+			if k, _, _ := a.Book.Status(u); k != bookmarks.Forever {
+				a.keep(t, bookmarks.Forever)
+			}
+		}
+		a.Book.Arrange([]string{u}, text)
+	case "folderName":
+		var name string
+		json.Unmarshal(value, &name)
+		a.Book.RenameFolder(text, name)
+	case "renameMark":
+		var name string
+		json.Unmarshal(value, &name)
+		a.Book.Rename(text, name)
 	case "openDue":
 		a.due = ""
 		if privacy.Site(text) != "" {

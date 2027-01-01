@@ -28,6 +28,10 @@ type Client struct {
 	HasKey func() bool
 	Key    func() (string, error) // decrypts; called once per request, never cached
 	Ledger *privacy.Ledger
+	Limit  func() float64 // dollars a month; 0 is none
+	Local  func() string  // address of the AI program on this Mac; "" when off
+
+	costs
 
 	once sync.Once
 	http *http.Client
@@ -52,6 +56,7 @@ type Model struct {
 	ZDR     bool    `json:"zdr"`
 	About   string  `json:"about"` // OpenRouter's description
 	Good    string  `json:"good"`  // what for
+	Local   bool    `json:"local"` // runs on this Mac
 }
 
 type ToolCall struct {
@@ -155,7 +160,17 @@ func apiError(code int, body []byte) *APIError {
 func (c *Client) Chat(ctx context.Context, r Request, onText func(string)) (Result, error) {
 	r.Stream = true
 	r.Usage = map[string]any{"include": true}
-	if !c.HasKey() {
+	base, here, purpose := c.API, local(r.Model), r.purpose
+	model := r.Model
+	if here {
+		var err error
+		if base, err = c.localURL(); err != nil {
+			return Result{}, err
+		}
+		base += "/v1"
+		r.Model, r.Provider, r.Usage, r.Cache = strings.TrimPrefix(r.Model, "local/"), nil, nil, nil
+		purpose += ", on this Mac"
+	} else if !c.HasKey() {
 		return Result{}, errNoKey
 	}
 	body, err := json.Marshal(r)
@@ -176,16 +191,18 @@ func (c *Client) Chat(ctx context.Context, r Request, onText func(string)) (Resu
 
 	total := 0.0
 	for try := 0; ; try++ {
-		key, err := c.Key()
-		if err != nil {
+		e := privacy.Entry{Host: c.host(), Purpose: purpose, Model: model, Sites: list, Bytes: len(body), Body: string(body)}
+		key := ""
+		if here {
+			e.Host, e.Bytes = strings.TrimSuffix(strings.TrimPrefix(base, "http://"), "/v1")+" (this Mac)", 0 // none of it left
+		} else if key, err = c.Key(); err != nil {
 			return Result{}, err
-		}
-		if key == "" {
+		} else if key == "" {
 			return Result{}, errNoKey
 		}
-		id := c.Ledger.Begin(privacy.Entry{Host: c.host(), Purpose: r.purpose, Model: r.Model, Sites: list, Bytes: len(body), Body: string(body)})
+		id := c.Ledger.Begin(e)
 		emitted := false
-		res, tok, cost, err := c.stream(ctx, key, body, func(s string) {
+		res, tok, cost, err := c.stream(ctx, base, key, body, func(s string) {
 			emitted = true
 			if onText != nil {
 				onText(s)
@@ -199,6 +216,7 @@ func (c *Client) Chat(ctx context.Context, r Request, onText func(string)) (Resu
 		}
 		c.Ledger.Finish(id, status, tok, cost)
 		total += cost
+		c.paid(model, cost)
 		res.Cost = total
 		var ae *APIError
 		retry := errors.As(err, &ae) && (ae.Code == 429 || ae.Code >= 500)
@@ -213,18 +231,24 @@ func (c *Client) Chat(ctx context.Context, r Request, onText func(string)) (Resu
 	}
 }
 
-func (c *Client) stream(ctx context.Context, key string, body []byte, onText func(string)) (res Result, tokens int, cost float64, err error) {
+func (c *Client) stream(ctx context.Context, base, key string, body []byte, onText func(string)) (res Result, tokens int, cost float64, err error) {
 	// Abort if the stream goes silent (OpenRouter sends keep-alive comments).
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
-	idle := time.AfterFunc(120*time.Second, func() { cancel(&APIError{504, "the model stopped responding"}) })
+	quiet := 120 * time.Second
+	if key == "" {
+		quiet = 10 * time.Minute // a model on this Mac is first read from disk
+	}
+	idle := time.AfterFunc(quiet, func() { cancel(&APIError{504, "the model stopped responding"}) })
 	defer idle.Stop()
 
-	req, err := http.NewRequestWithContext(ctx, "POST", c.API+"/chat/completions", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, "POST", base+"/chat/completions", bytes.NewReader(body))
 	if err != nil {
 		return
 	}
-	req.Header.Set("Authorization", "Bearer "+key)
+	if key != "" {
+		req.Header.Set("Authorization", "Bearer "+key)
+	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", "KuwaitCocktail")
 	resp, err := c.client().Do(req)
@@ -248,7 +272,7 @@ func (c *Client) stream(ctx context.Context, key string, body []byte, onText fun
 	sc.Buffer(make([]byte, 64<<10), 16<<20)
 	done := false
 	for sc.Scan() {
-		idle.Reset(120 * time.Second)
+		idle.Reset(quiet)
 		data, ok := strings.CutPrefix(sc.Text(), "data:")
 		if !ok {
 			continue
@@ -431,6 +455,12 @@ func (c *Client) Balance(ctx context.Context) (m Money, err error) {
 		return
 	}
 	m.Month, m.Left = k.Data.Month, k.Data.Left
+	c.costMu.Lock()
+	if !sameMonth(c.asked, time.Now()) {
+		c.extra = 0
+	}
+	c.base, c.at, c.asked = m.Month, c.session, time.Now()
+	c.costMu.Unlock()
 	if c.get(ctx, "/credits", "Check money left", key, &t) == nil && t.Data.Total != nil { // some keys may not ask
 		if left := *t.Data.Total - t.Data.Used; m.Left == nil || left < *m.Left {
 			m.Left = &left
@@ -516,7 +546,7 @@ func (c *Client) Models(ctx context.Context) ([]Model, error) {
 		}
 		text, good := about(m.About)
 		out = append(out, Model{m.ID, m.Name, m.Context, price(m.Pricing.Prompt), price(m.Pricing.Completion),
-			has(m.Arch.In, "image"), has(m.Params, "tools"), z[m.ID], text, good})
+			has(m.Arch.In, "image"), has(m.Params, "tools"), z[m.ID], text, good, false})
 	}
 	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
 	c.models = out

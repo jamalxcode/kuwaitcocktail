@@ -1,3 +1,4 @@
+#import <AVFoundation/AVFoundation.h>
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/QuartzCore.h>
 #import <WebKit/WebKit.h>
@@ -20,51 +21,68 @@ static void reply(int token, NSString *v, NSString *err) {
 static void onMain(dispatch_block_t b) { dispatch_async(dispatch_get_main_queue(), b); }
 
 @class Tab;
-static NSWindow *win;
-static WKWebView *ui;
-static NSView *stage; // holds page views, above the UI
-static NSMutableDictionary<NSNumber *, NSValue *> *places; // the tabs on screen, in fractions of the stage
-static double paneGap;
-static int front; // the tab in use
 static NSMutableDictionary<NSNumber *, Tab *> *tabs;
 static NSMutableDictionary<NSNumber *, WKWebsiteDataStore *> *stores;
-static BOOL popover; // the UI shows through part of the page and takes its clicks
-static NSString *pageJS, *rulesJSON;
+static NSString *pageJS, *rulesJSON, *uiHTML;
 static WKContentRuleList *ruleList;
 static WKContentWorld *world;
-static NSEdgeInsets insets;
 static int nextPopup = 1000000;
 static NSEvent *lastDown;
-static NSMutableSet *activeDownloads;
+
+// One browser window: the trusted UI, and above it the stage that holds its pages.
+@interface Win : NSObject <NSWindowDelegate, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate>
+@property int ident;
+@property(strong) NSWindow *win;
+@property(strong) WKWebView *ui;
+@property(strong) NSView *stage;
+@property(strong) NSMutableDictionary<NSNumber *, NSValue *> *places; // the tabs on screen, in fractions of the stage
+@property double gap;
+@property int front;    // the tab in use
+@property BOOL popover; // the UI shows through part of the page and takes its clicks
+@property NSEdgeInsets insets;
+@property BOOL loaded;
+@end
+static NSMutableDictionary<NSNumber *, Win *> *wins;
+static Win *winOf(NSWindow *w) { return [w.delegate isKindOfClass:Win.class] ? (Win *)w.delegate : nil; }
+static Win *keyWin(void) { // the window in use
+  Win *w = winOf(NSApp.keyWindow) ?: winOf(NSApp.mainWindow);
+  if (w) return w;
+  for (NSWindow *o in NSApp.orderedWindows)
+    if ((w = winOf(o))) return w;
+  return wins.allValues.firstObject;
+}
 
 // ---- views ----------------------------------------------------------------
 
 @interface Root : NSView
+@property(weak) Win *w;
 @end
 @implementation Root
 - (BOOL)isFlipped { return YES; }
 - (void)layout {
   [super layout];
   NSSize s = self.bounds.size;
-  ui.frame = self.bounds;
-  stage.frame = NSMakeRect(insets.left, insets.top, MAX(0, s.width - insets.left - insets.right),
+  NSEdgeInsets insets = self.w.insets;
+  self.w.ui.frame = self.bounds;
+  self.w.stage.frame = NSMakeRect(insets.left, insets.top, MAX(0, s.width - insets.left - insets.right),
                            MAX(0, s.height - insets.top - insets.bottom));
 }
 @end
 
-static void placeTabs(void);
+static void placeTabs(Win *w);
 @interface Stage : NSView
+@property(weak) Win *w;
 @end
 @implementation Stage
 - (BOOL)isFlipped { return YES; }
 - (NSView *)hitTest:(NSPoint)p { // only swallow events when a page is showing
-  if (popover) return nil;
+  if (self.w.popover) return nil;
   NSView *v = [super hitTest:p];
   return v == self ? nil : v;
 }
 - (void)layout {
   [super layout];
-  placeTabs();
+  placeTabs(self.w);
 }
 @end
 
@@ -110,13 +128,73 @@ static void placeTabs(void);
 @property(strong) NSView *pane; // holds the page and the shadow over its edge
 @property(strong) NSMutableDictionary<NSNumber *, WKFrameInfo *> *frames;
 @property int nextFrame;
-@property int pending;
 @property(strong) NSURL *shown; // address of the document on screen
 @property(strong) NSAlert *alert;
 @property(strong) NSTextField *field;
 @property(copy) void (^finish)(BOOL ok, NSString *text);
-@property(strong) NSMapTable<WKDownload *, NSURL *> *dl;
 @end
+
+// Page adds the AI to the menu that opens on selected text.
+@interface Page : WKWebView
+@property int ident;
+@end
+@implementation Page
+- (void)askAI:(NSMenuItem *)i { emit("select", self.ident, i.representedObject); }
+- (void)willOpenMenu:(NSMenu *)m withEvent:(NSEvent *)e {
+  [super willOpenMenu:m withEvent:e];
+  NSUInteger at = [m.itemArray indexOfObjectPassingTest:^BOOL(NSMenuItem *i, NSUInteger n, BOOL *stop) { return [i.identifier isEqual:@"WKMenuItemIdentifierCopy"]; }];
+  if (at == NSNotFound || !m.itemArray[at].enabled) return; // nothing is selected
+  NSMenuItem *top = [[NSMenuItem alloc] initWithTitle:@"Ask AI" action:nil keyEquivalent:@""];
+  top.submenu = [NSMenu new];
+  for (NSArray *x in @[ @[ @"Explain", @"explain" ], @[ @"Translate", @"translate" ], @[ @"Rewrite", @"rewrite" ], @[ @"Ask About This…", @"ask" ] ]) {
+    NSMenuItem *i = [top.submenu addItemWithTitle:x[0] action:@selector(askAI:) keyEquivalent:@""];
+    i.target = self;
+    i.representedObject = x[1];
+  }
+  [m insertItem:top atIndex:0];
+  [m insertItem:NSMenuItem.separatorItem atIndex:1];
+}
+@end
+
+// Load is one download, listed until the browser quits.
+@interface Load : NSObject
+@property int ident;
+@property(strong) WKDownload *d; // nil once it ended
+@property(strong) NSURL *to;
+@property(copy) NSString *from;
+@end
+@implementation Load
+- (void)tell:(NSString *)state error:(NSString *)e {
+  NSProgress *p = self.d.progress;
+  emitJ("download", 0, @{@"id" : @(self.ident), @"name" : self.to.lastPathComponent ?: @"", @"from" : self.from ?: @"", @"state" : state,
+                         @"got" : @(p.completedUnitCount), @"size" : @(MAX(0, p.totalUnitCount)), @"error" : e ?: @""});
+}
+@end
+static NSMutableDictionary<NSNumber *, Load *> *loads;
+static NSTimer *loadTimer;
+static Load *newLoad(NSURL *to, NSString *from) {
+  Load *l = [Load new];
+  l.ident = (int)loads.count + 1;
+  l.to = to;
+  l.from = from;
+  return loads[@(l.ident)] = l;
+}
+static BOOL loading(void) {
+  for (Load *l in loads.allValues)
+    if (l.d) return YES;
+  return NO;
+}
+static void watchLoads(void) {
+  if (loadTimer) return;
+  loadTimer = [NSTimer scheduledTimerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *t) {
+    for (Load *l in loads.allValues)
+      if (l.d) [l tell:@"going" error:nil];
+    if (!loading()) {
+      [t invalidate];
+      loadTimer = nil;
+    }
+  }];
+}
 
 static NSArray *watched(void) {
   return @[ @"URL", @"title", @"loading", @"estimatedProgress", @"canGoBack", @"canGoForward", @"hasOnlySecureContent" ];
@@ -139,7 +217,6 @@ static NSArray *watched(void) {
   _ident = i;
   _container = c;
   _frames = [NSMutableDictionary new];
-  _dl = [NSMapTable strongToStrongObjectsMapTable];
 
   // Popups inherit their opener's controller, so always start from a fresh one.
   WKUserContentController *ucc = [WKUserContentController new];
@@ -158,7 +235,10 @@ static NSArray *watched(void) {
   if (block && ruleList) [ucc addContentRuleList:ruleList];
   cfg.userContentController = ucc;
 
-  _wv = [[WKWebView alloc] initWithFrame:stage.bounds configuration:cfg];
+  NSView *stage = keyWin().stage; // moved to the right window when it is shown
+  Page *page = [[Page alloc] initWithFrame:stage.bounds configuration:cfg];
+  page.ident = i;
+  _wv = page;
   _wv.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
   _wv.navigationDelegate = self;
   _wv.UIDelegate = self;
@@ -179,6 +259,8 @@ static NSArray *watched(void) {
   for (NSString *k in watched()) [_wv addObserver:self forKeyPath:k options:0 context:NULL];
   return self;
 }
+
+- (NSWindow *)win { return _wv.window ?: keyWin().win; }
 
 - (void)shutdown {
   for (NSString *k in watched()) [_wv removeObserver:self forKeyPath:k];
@@ -252,7 +334,7 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
                                                   [u.absoluteString substringToIndex:MIN(300, u.absoluteString.length)]];
   [al addButtonWithTitle:@"Cancel"];
   [al addButtonWithTitle:@"Open"];
-  [al beginSheetModalForWindow:win
+  [al beginSheetModalForWindow:self.win
              completionHandler:^(NSModalResponse r) {
                if (r == NSAlertSecondButtonReturn) [NSWorkspace.sharedWorkspace openURL:u];
              }];
@@ -302,7 +384,7 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
   al.accessoryView = box;
   [al addButtonWithTitle:@"Sign In"];
   [al addButtonWithTitle:@"Cancel"];
-  [al beginSheetModalForWindow:win
+  [al beginSheetModalForWindow:self.win
              completionHandler:^(NSModalResponse r) {
                if (r != NSAlertFirstButtonReturn) return done(NSURLSessionAuthChallengeCancelAuthenticationChallenge, nil);
                emit("signin", self.ident, @"");
@@ -347,7 +429,7 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
   self.finish = done;
   emitJ("dialog", _ident, @{@"kind" : kind, @"message" : msg ?: @""});
   __weak Tab *me = self;
-  [al beginSheetModalForWindow:win
+  [al beginSheetModalForWindow:self.win
              completionHandler:^(NSModalResponse r) {
                if (me.alert == al) [me endDialog:r == NSAlertFirstButtonReturn text:me.field.stringValue];
              }];
@@ -378,7 +460,7 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
   o.allowsMultipleSelection = p.allowsMultipleSelection;
   o.canChooseDirectories = p.allowsDirectories;
   o.message = [NSString stringWithFormat:@"Choose what to share with %@", f.securityOrigin.host];
-  [o beginSheetModalForWindow:win completionHandler:^(NSModalResponse r) { done(r == NSModalResponseOK ? o.URLs : nil); }];
+  [o beginSheetModalForWindow:self.win completionHandler:^(NSModalResponse r) { done(r == NSModalResponseOK ? o.URLs : nil); }];
 }
 - (void)webView:(WKWebView *)w
     requestMediaCapturePermissionForOrigin:(WKSecurityOrigin *)o
@@ -394,14 +476,17 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
 - (void)webView:(WKWebView *)w navigationResponse:(WKNavigationResponse *)r didBecomeDownload:(WKDownload *)d { [self track:d]; }
 - (void)track:(WKDownload *)d {
   d.delegate = self;
-  [activeDownloads addObject:d];
-  [activeDownloads addObject:self]; // outlive the tab until done
-  self.pending++;
+  Load *l = newLoad(nil, @"");
+  l.d = d;
+  objc_setAssociatedObject(d, "load", l, OBJC_ASSOCIATION_RETAIN);
+  objc_setAssociatedObject(l, "tab", self, OBJC_ASSOCIATION_RETAIN); // outlive the tab until done
 }
-- (void)untrack:(WKDownload *)d {
-  if (![activeDownloads containsObject:d]) return;
-  [activeDownloads removeObject:d];
-  if (--self.pending == 0) [activeDownloads removeObject:self];
+static void endLoad(WKDownload *d, NSString *state, NSString *error) {
+  Load *l = objc_getAssociatedObject(d, "load");
+  if (!l.d) return;
+  if (l.to) [l tell:state error:error];
+  l.d = nil;
+  objc_setAssociatedObject(l, "tab", nil, OBJC_ASSOCIATION_RETAIN);
 }
 - (void)download:(WKDownload *)d
     decideDestinationUsingResponse:(NSURLResponse *)r
@@ -411,44 +496,38 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
   p.nameFieldStringValue = name ?: @"download";
   p.directoryURL = [NSFileManager.defaultManager URLsForDirectory:NSDownloadsDirectory inDomains:NSUserDomainMask].firstObject;
   p.message = [NSString stringWithFormat:@"Download from %@", r.URL.host ?: @"this page"];
-  [p beginSheetModalForWindow:win
+  [p beginSheetModalForWindow:self.win
             completionHandler:^(NSModalResponse m) {
               if (m != NSModalResponseOK) {
-                [self untrack:d];
-                return done(nil);
+                done(nil);
+                return endLoad(d, @"stopped", nil);
               }
               [NSFileManager.defaultManager removeItemAtURL:p.URL error:nil]; // the panel already confirmed replacing
-              [self.dl setObject:p.URL forKey:d];
+              Load *l = objc_getAssociatedObject(d, "load");
+              l.to = p.URL;
+              l.from = r.URL.host ?: @"";
               done(p.URL);
+              [l tell:@"going" error:nil];
+              watchLoads();
             }];
 }
-- (void)downloadDidFinish:(WKDownload *)d {
-  emitJ("download", _ident, @{@"name" : [self.dl objectForKey:d].lastPathComponent ?: @"", @"ok" : @YES});
-  [self untrack:d];
-}
-- (void)download:(WKDownload *)d didFailWithError:(NSError *)e resumeData:(NSData *)x {
-  NSString *n = [self.dl objectForKey:d].lastPathComponent;
-  if (n) emitJ("download", _ident, @{@"name" : n, @"ok" : @NO, @"error" : e.localizedDescription ?: @""});
-  [self untrack:d];
-}
+- (void)downloadDidFinish:(WKDownload *)d { endLoad(d, @"done", nil); }
+- (void)download:(WKDownload *)d didFailWithError:(NSError *)e resumeData:(NSData *)x { endLoad(d, @"failed", e.localizedDescription); }
 @end
 
 // ---- trusted UI -----------------------------------------------------------
 
-@interface UIBridge : NSObject <WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate, NSApplicationDelegate, NSWindowDelegate>
-@property BOOL loaded;
-@end
-@implementation UIBridge
+@implementation Win
 - (void)userContentController:(WKUserContentController *)c didReceiveScriptMessage:(WKScriptMessage *)m {
   NSString *s = [m.body isKindOfClass:NSString.class] ? m.body : @"";
   if ([s isEqual:@"drag"]) {
-    if (lastDown && (NSEvent.pressedMouseButtons & 1)) [win performWindowDragWithEvent:lastDown];
+    if (lastDown && (NSEvent.pressedMouseButtons & 1)) [self.win performWindowDragWithEvent:lastDown];
   } else if ([s isEqual:@"zoom"]) {
-    [win performZoom:nil];
+    [self.win performZoom:nil];
   } else if ([s isEqual:@"focus"]) {
-    [win makeFirstResponder:ui];
+    [self.win makeFirstResponder:self.ui];
   } else {
-    emit("ui", 0, s);
+    emit("ui", self.ident, s);
   }
 }
 - (void)webView:(WKWebView *)w decidePolicyForNavigationAction:(WKNavigationAction *)a decisionHandler:(void (^)(WKNavigationActionPolicy))done {
@@ -459,14 +538,35 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
 - (void)webView:(WKWebView *)w runOpenPanelWithParameters:(WKOpenPanelParameters *)p initiatedByFrame:(WKFrameInfo *)f completionHandler:(void (^)(NSArray<NSURL *> *))done {
   NSOpenPanel *o = [NSOpenPanel openPanel];
   o.allowsMultipleSelection = p.allowsMultipleSelection;
-  o.message = @"Choose what to send to the AI model";
-  [o beginSheetModalForWindow:win completionHandler:^(NSModalResponse r) { done(r == NSModalResponseOK ? o.URLs : nil); }];
+  [o beginSheetModalForWindow:self.win completionHandler:^(NSModalResponse r) { done(r == NSModalResponseOK ? o.URLs : nil); }];
 }
-- (void)menu:(NSMenuItem *)i { emit("menu", 0, i.representedObject); }
+- (void)windowDidBecomeKey:(NSNotification *)n { emit("winfront", self.ident, @""); }
+- (void)windowWillClose:(NSNotification *)n {
+  [self.ui.configuration.userContentController removeAllScriptMessageHandlers];
+  self.ui.navigationDelegate = nil;
+  self.ui.UIDelegate = nil;
+  emit("winclose", self.ident, @"");
+  [wins removeObjectForKey:@(self.ident)];
+}
+@end
+
+@interface UIBridge : NSObject <NSApplicationDelegate>
+@end
+@implementation UIBridge
+- (void)menu:(NSMenuItem *)i { emit("menu", keyWin().ident, i.representedObject); }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)a { return YES; }
+- (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)a {
+  if (!loading()) return NSTerminateNow;
+  NSAlert *al = [NSAlert new];
+  al.messageText = @"A download is still running";
+  al.informativeText = @"Quitting stops it.";
+  [al addButtonWithTitle:@"Keep Downloading"];
+  [al addButtonWithTitle:@"Quit"];
+  return [al runModal] == NSAlertSecondButtonReturn ? NSTerminateNow : NSTerminateCancel;
+}
 - (BOOL)applicationSupportsSecureRestorableState:(NSApplication *)a { return YES; }
 - (void)application:(NSApplication *)a openURLs:(NSArray<NSURL *> *)urls {
-  for (NSURL *u in urls) emit("menu", 0, [@"open:" stringByAppendingString:u.absoluteString]);
+  for (NSURL *u in urls) emit("menu", keyWin().ident, [@"open:" stringByAppendingString:u.absoluteString]);
 }
 @end
 static UIBridge *bridge;
@@ -499,12 +599,15 @@ static void buildMenu(void) {
       C | NSEventModifierFlagOption;
   [m addItemWithTitle:@"Quit Kuwait Cocktail" action:@selector(terminate:) keyEquivalent:@"q"];
   m = sub(bar, @"File");
+  item(m, @"New Window", @"window", @"n", C);
   item(m, @"New Tab", @"new", @"t", C);
   item(m, @"New Terminal", @"terminal", @"t", C | NSEventModifierFlagOption);
   item(m, @"Remote Computers…", @"remote", @"r", C | NSEventModifierFlagOption);
   item(m, @"Open Location…", @"location", @"l", C);
   item(m, @"Reopen Closed Tab", @"reopen", @"t", C | Sh);
   item(m, @"Close Tab", @"close", @"w", C);
+  [m addItemWithTitle:@"Close Window" action:@selector(performClose:) keyEquivalent:@"W"];
+  item(m, @"Downloads", @"downloads", @"l", C | NSEventModifierFlagOption);
   item(m, @"Print…", @"print", @"p", C);
   m = sub(bar, @"Edit");
   [m addItemWithTitle:@"Undo" action:NSSelectorFromString(@"undo:") keyEquivalent:@"z"];
@@ -515,6 +618,12 @@ static void buildMenu(void) {
   [m addItemWithTitle:@"Paste" action:@selector(paste:) keyEquivalent:@"v"];
   [m addItemWithTitle:@"Paste and Match Style" action:@selector(pasteAsPlainText:) keyEquivalent:@"V"];
   [m addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
+  [m addItem:NSMenuItem.separatorItem];
+  NSMenu *sel = sub(m, @"Ask AI About Selection");
+  item(sel, @"Explain", @"sel:explain", @"e", C | Ct);
+  item(sel, @"Translate", @"sel:translate", @"t", C | Ct);
+  item(sel, @"Rewrite", @"sel:rewrite", @"r", C | Ct);
+  item(sel, @"Ask About This…", @"sel:ask", @"a", C | Ct);
   [m addItem:NSMenuItem.separatorItem];
   item(m, @"Find…", @"find", @"f", C);
   item(m, @"Find Next", @"findnext", @"g", C);
@@ -574,69 +683,87 @@ void kcTabsMenuText(int token) {
   });
 }
 
+static void openWindow(int ident) {
+  Win *w = [Win new];
+  w.ident = ident;
+  w.places = [NSMutableDictionary new];
+  NSWindow *win = w.win = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1360, 860)
+                                                      styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable |
+                                                                NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView
+                                                        backing:NSBackingStoreBuffered
+                                                          defer:NO];
+  win.releasedWhenClosed = NO;
+  win.title = @"Kuwait Cocktail";
+  win.titleVisibility = NSWindowTitleHidden;
+  win.titlebarAppearsTransparent = YES;
+  win.minSize = NSMakeSize(760, 480);
+  win.tabbingMode = NSWindowTabbingModeDisallowed;
+  win.restorable = NO; // leave no trace of what was open
+  win.backgroundColor = NSColor.windowBackgroundColor;
+  NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier:@"kc"]; // centres the traffic lights in the tab strip
+  tb.showsBaselineSeparator = NO;
+  win.toolbar = tb;
+  win.toolbarStyle = NSWindowToolbarStyleUnifiedCompact;
+  Win *from = keyWin();
+  if (from) {
+    NSRect f = NSOffsetRect(from.win.frame, 28, -28);
+    [win setFrame:[win constrainFrameRect:f toScreen:from.win.screen] display:NO];
+  } else {
+    [win center];
+    [win setFrameAutosaveName:@"main"];
+  }
+
+  Root *root = [Root new];
+  root.w = w;
+  WKWebViewConfiguration *cfg = [WKWebViewConfiguration new];
+  cfg.websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore;
+  [cfg.userContentController addScriptMessageHandler:w name:@"kc"];
+  w.ui = [[WKWebView alloc] initWithFrame:NSZeroRect configuration:cfg];
+  w.ui.navigationDelegate = w;
+  w.ui.UIDelegate = w;
+  [w.ui setValue:@NO forKey:@"drawsBackground"];
+  Stage *stage = [Stage new];
+  stage.w = w;
+  stage.wantsLayer = YES;
+  w.stage = stage;
+  root.subviews = @[ w.ui, stage ];
+  stage.hidden = YES;
+  win.contentView = root;
+  win.delegate = w;
+  wins[@(ident)] = w;
+  [w.ui loadHTMLString:uiHTML baseURL:nil];
+  [win makeKeyAndOrderFront:nil];
+}
+
 void kcRun(const char *html, const char *js, const char *rules, const char *rulesID) {
   @autoreleasepool {
     pageJS = S(js);
     rulesJSON = S(rules);
-    NSString *uiHTML = S(html);
+    uiHTML = S(html);
     [NSApplication sharedApplication];
     NSApp.activationPolicy = NSApplicationActivationPolicyRegular;
     tabs = [NSMutableDictionary new];
     stores = [NSMutableDictionary new];
-    activeDownloads = [NSMutableSet new];
+    loads = [NSMutableDictionary new];
+    wins = [NSMutableDictionary new];
     world = [WKContentWorld worldWithName:@"kc"];
     bridge = [UIBridge new];
     NSApp.delegate = bridge;
     buildMenu();
 
-    win = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1360, 860)
-                                      styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable |
-                                                NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView
-                                        backing:NSBackingStoreBuffered
-                                          defer:NO];
-    win.releasedWhenClosed = NO;
-    win.title = @"Kuwait Cocktail";
-    win.titleVisibility = NSWindowTitleHidden;
-    win.titlebarAppearsTransparent = YES;
-    win.minSize = NSMakeSize(760, 480);
-    win.tabbingMode = NSWindowTabbingModeDisallowed;
-    win.restorable = NO; // leave no trace of what was open
-    win.backgroundColor = NSColor.windowBackgroundColor;
-    NSToolbar *tb = [[NSToolbar alloc] initWithIdentifier:@"kc"]; // centres the traffic lights in the tab strip
-    tb.showsBaselineSeparator = NO;
-    win.toolbar = tb;
-    win.toolbarStyle = NSWindowToolbarStyleUnifiedCompact;
-    [win center];
-    [win setFrameAutosaveName:@"main"];
-
-    Root *root = [Root new];
-    WKWebViewConfiguration *cfg = [WKWebViewConfiguration new];
-    cfg.websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore;
-    [cfg.userContentController addScriptMessageHandler:bridge name:@"kc"];
-    ui = [[WKWebView alloc] initWithFrame:NSZeroRect configuration:cfg];
-    ui.navigationDelegate = bridge;
-    ui.UIDelegate = bridge;
-    [ui setValue:@NO forKey:@"drawsBackground"];
-    stage = [Stage new];
-    stage.wantsLayer = YES;
-    places = [NSMutableDictionary new];
-    root.subviews = @[ ui, stage ];
-    stage.hidden = YES;
-    win.contentView = root;
-
     [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown
                                           handler:^NSEvent *(NSEvent *e) {
                                             if (e.type == NSEventTypeLeftMouseDown) lastDown = e;
-                                            if (e.window == win && !stage.hidden && places.count > 1) {
-                                              NSView *v = [stage hitTest:[stage.superview convertPoint:e.locationInWindow fromView:nil]];
-                                              for (NSNumber *k in places)
-                                                if (k.intValue != front && v && [v isDescendantOf:tabs[k].pane]) emit("front", k.intValue, @"");
+                                            Win *w = winOf(e.window);
+                                            if (w && !w.stage.hidden && w.places.count > 1) {
+                                              NSView *v = [w.stage hitTest:[w.stage.superview convertPoint:e.locationInWindow fromView:nil]];
+                                              for (NSNumber *k in w.places)
+                                                if (k.intValue != w.front && v && [v isDescendantOf:tabs[k].pane]) emit("front", k.intValue, @"");
                                             }
                                             return e;
                                           }];
     void (^start)(void) = ^{
-      [ui loadHTMLString:uiHTML baseURL:nil];
-      [win makeKeyAndOrderFront:nil];
+      openWindow(1);
       [NSApp activateIgnoringOtherApps:YES];
     };
     // Compile the blocker before any page can load.
@@ -667,24 +794,94 @@ void kcSave(const char *name, const void *data, long n) {
     NSSavePanel *p = [NSSavePanel savePanel];
     p.nameFieldStringValue = s;
     p.directoryURL = [NSFileManager.defaultManager URLsForDirectory:NSDownloadsDirectory inDomains:NSUserDomainMask].firstObject;
-    [p beginSheetModalForWindow:win
+    [p beginSheetModalForWindow:keyWin().win
               completionHandler:^(NSModalResponse m) {
                 if (m != NSModalResponseOK) return;
                 NSError *e = nil;
                 BOOL ok = [d writeToURL:p.URL options:NSDataWritingAtomic error:&e];
-                emitJ("download", 0, @{@"name" : p.URL.lastPathComponent, @"ok" : @(ok), @"error" : e.localizedDescription ?: @""});
+                [newLoad(p.URL, @"") tell:ok ? @"saved" : @"failed" error:e.localizedDescription];
               }];
   });
 }
 void kcQuit(void) { onMain(^{ [NSApp terminate:nil]; }); }
-void kcEvalUI(const char *js) {
+void kcEvalUI(int win, const char *js) {
   NSString *s = S(js);
-  onMain(^{ [ui evaluateJavaScript:s completionHandler:nil]; });
-}
-void kcInsets(double t, double r, double b, double l) {
   onMain(^{
-    insets = NSEdgeInsetsMake(t, l, b, r);
-    win.contentView.needsLayout = YES;
+    if (win) [wins[@(win)].ui evaluateJavaScript:s completionHandler:nil];
+    else for (Win *w in wins.allValues) [w.ui evaluateJavaScript:s completionHandler:nil];
+  });
+}
+void kcOpenWindow(int win) { onMain(^{ openWindow(win); }); }
+void kcCloseWindow(int win) { onMain(^{ [wins[@(win)].win close]; }); }
+void kcInsets(int win, double t, double r, double b, double l) {
+  onMain(^{
+    wins[@(win)].insets = NSEdgeInsetsMake(t, l, b, r);
+    wins[@(win)].win.contentView.needsLayout = YES;
+  });
+}
+// kcLoad stops a download or shows its file in the Finder.
+void kcLoad(int ident, const char *what) {
+  NSString *c = S(what);
+  onMain(^{
+    Load *l = loads[@(ident)];
+    if ([c isEqual:@"show"] && l.to) return [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[ l.to ]];
+    WKDownload *d = l.d;
+    if (![c isEqual:@"stop"] || !d) return;
+    endLoad(d, @"stopped", nil);
+    [d cancel:^(NSData *x) { [NSFileManager.defaultManager removeItemAtURL:l.to error:nil]; }]; // only the unfinished part
+  });
+}
+
+// ---- microphone: recorded in memory as 16 kHz mono sound, never on disk
+
+static AVAudioEngine *mic;
+static NSMutableData *heard;
+void kcRecord(int token) {
+  onMain(^{
+    if (mic) return reply(token, nil, @"The microphone is already in use here.");
+    [AVCaptureDevice requestAccessForMediaType:AVMediaTypeAudio completionHandler:^(BOOL ok) {
+      onMain(^{
+        if (!ok) return reply(token, nil, @"The microphone is not allowed. Turn it on in System Settings, Privacy & Security, Microphone.");
+        if (mic) return reply(token, nil, @"The microphone is already in use here.");
+        AVAudioEngine *e = [AVAudioEngine new];
+        AVAudioFormat *in = [e.inputNode outputFormatForBus:0], *to = [[AVAudioFormat alloc] initWithCommonFormat:AVAudioPCMFormatInt16 sampleRate:16000 channels:1 interleaved:YES];
+        AVAudioConverter *cv = in.sampleRate > 0 && in.channelCount > 0 ? [[AVAudioConverter alloc] initFromFormat:in toFormat:to] : nil;
+        if (!cv) return reply(token, nil, @"No microphone was found.");
+        NSMutableData *all = [NSMutableData new];
+        [e.inputNode installTapOnBus:0 bufferSize:4096 format:in block:^(AVAudioPCMBuffer *b, AVAudioTime *t) {
+          AVAudioPCMBuffer *out = [[AVAudioPCMBuffer alloc] initWithPCMFormat:to frameCapacity:(AVAudioFrameCount)(b.frameLength * 16000 / in.sampleRate) + 32];
+          __block BOOL given = NO;
+          [cv convertToBuffer:out error:nil withInputFromBlock:^AVAudioBuffer *(AVAudioPacketCount n, AVAudioConverterInputStatus *st) {
+            *st = given ? AVAudioConverterInputStatus_NoDataNow : AVAudioConverterInputStatus_HaveData;
+            if (given) return nil;
+            given = YES;
+            return b;
+          }];
+          @synchronized(all) {
+            if (all.length < 24 << 20) [all appendBytes:out.int16ChannelData[0] length:out.frameLength * 2];
+          }
+        }];
+        NSError *err = nil;
+        if (![e startAndReturnError:&err]) {
+          [e.inputNode removeTapOnBus:0];
+          return reply(token, nil, err.localizedDescription);
+        }
+        mic = e;
+        heard = all;
+        reply(token, @"", nil);
+      });
+    }];
+  });
+}
+void kcRecordStop(int token) {
+  onMain(^{
+    if (!mic) return reply(token, nil, @"Nothing is being recorded.");
+    [mic.inputNode removeTapOnBus:0];
+    [mic stop];
+    mic = nil;
+    NSMutableData *d = heard;
+    heard = nil;
+    @synchronized(d) { reply(token, [d base64EncodedStringWithOptions:0], nil); }
   });
 }
 
@@ -713,31 +910,37 @@ void kcCloseTab(int tab) {
     [tabs removeObjectForKey:@(tab)];
   });
 }
-static void placeTabs(void) {
-  NSSize s = stage.bounds.size;
+static void placeTabs(Win *w) {
+  NSSize s = w.stage.bounds.size;
   for (NSNumber *k in tabs) {
-    NSValue *v = places[k];
+    NSView *p = tabs[k].pane;
+    if (p.superview != w.stage) continue;
+    NSValue *v = w.places[k];
     NSRect r = v ? v.rectValue : NSMakeRect(0, 0, 1, 1);
     // Whole points, so that neighbours and text stay sharp.
-    CGFloat x = round(r.origin.x * (s.width + paneGap)), y = round(r.origin.y * (s.height + paneGap));
-    NSRect f = NSMakeRect(x, y, MAX(0, round(NSMaxX(r) * (s.width + paneGap)) - paneGap - x), MAX(0, round(NSMaxY(r) * (s.height + paneGap)) - paneGap - y));
-    NSView *p = tabs[k].pane;
+    CGFloat x = round(r.origin.x * (s.width + w.gap)), y = round(r.origin.y * (s.height + w.gap));
+    NSRect f = NSMakeRect(x, y, MAX(0, round(NSMaxX(r) * (s.width + w.gap)) - w.gap - x), MAX(0, round(NSMaxY(r) * (s.height + w.gap)) - w.gap - y));
     if (!NSEqualRects(p.frame, f)) p.frame = f;
   }
 }
-void kcShow(const double *v, int n, int f, double gap) {
+void kcShow(int win, const double *v, int n, int f, double gap) {
   NSMutableDictionary *at = [NSMutableDictionary new];
   for (int i = 0; i < n; i++, v += 5) at[@((int)v[0])] = [NSValue valueWithRect:NSMakeRect(v[1], v[2], v[3], v[4])];
   onMain(^{
-    places = at;
-    paneGap = gap;
-    front = f;
-    stage.hidden = at.count == 0;
-    for (NSNumber *k in tabs) tabs[k].pane.hidden = at[k] == nil;
-    placeTabs();
-    NSView *to = at[@(f)] ? tabs[@(f)].wv : nil, *now = [win.firstResponder isKindOfClass:NSView.class] ? (NSView *)win.firstResponder : nil;
-    if (!to) to = ui;
-    if (!now || ![now isDescendantOf:to]) [win makeFirstResponder:to]; // a click has already done so
+    Win *w = wins[@(win)];
+    if (!w) return;
+    w.places = at;
+    w.gap = gap;
+    w.front = f;
+    w.stage.hidden = at.count == 0;
+    for (NSNumber *k in at)
+      if (tabs[k] && tabs[k].pane.superview != w.stage) [w.stage addSubview:tabs[k].pane]; // came from another window
+    for (NSNumber *k in tabs)
+      if (tabs[k].pane.superview == w.stage) tabs[k].pane.hidden = at[k] == nil;
+    placeTabs(w);
+    NSView *to = at[@(f)] ? tabs[@(f)].wv : nil, *now = [w.win.firstResponder isKindOfClass:NSView.class] ? (NSView *)w.win.firstResponder : nil;
+    if (!to) to = w.ui;
+    if (!now || ![now isDescendantOf:to]) [w.win makeFirstResponder:to]; // a click has already done so
   });
 }
 void kcDropContainer(int c) {
@@ -833,11 +1036,11 @@ void kcCommand(int tab, const char *name) {
     else if ([n isEqual:@"zoomin"]) w.pageZoom = MIN(5, w.pageZoom * 1.15);
     else if ([n isEqual:@"zoomout"]) w.pageZoom = MAX(0.3, w.pageZoom / 1.15);
     else if ([n isEqual:@"zoomreset"]) w.pageZoom = 1;
-    else if ([n isEqual:@"focus"]) [win makeFirstResponder:w];
+    else if ([n isEqual:@"focus"]) [w.window makeFirstResponder:w];
     else if ([n isEqual:@"print"] && w) {
       NSPrintOperation *op = [w printOperationWithPrintInfo:NSPrintInfo.sharedPrintInfo];
       op.view.frame = w.bounds;
-      [op runOperationModalForWindow:win delegate:nil didRunSelector:NULL contextInfo:NULL];
+      [op runOperationModalForWindow:w.window delegate:nil didRunSelector:NULL contextInfo:NULL];
     }
   });
 }
@@ -884,10 +1087,12 @@ void kcScript(int tab, const char *body, int token) {
 void kcFrames(int tab, int token) {
   onMain(^{ reply(token, J([tabs[@(tab)].frames.allKeys sortedArrayUsingSelector:@selector(compare:)] ?: @[]), nil); });
 }
-void kcPopover(double x, double y, double w, double h) {
+void kcPopover(int win, double x, double y, double w, double h) {
   onMain(^{
-    popover = w > 0;
-    if (!popover) {
+    Win *o = wins[@(win)];
+    NSView *stage = o.stage;
+    o.popover = w > 0;
+    if (!o.popover) {
       stage.layer.mask = nil;
       return;
     }
@@ -952,11 +1157,11 @@ char *kcTermStyle(void) {
 }
 void kcShot(int tab, int token) {
   onMain(^{
-    WKWebView *w = tab ? tabs[@(tab)].wv : ui;
+    WKWebView *w = tab > 0 ? tabs[@(tab)].wv : tab ? wins[@(-tab)].ui : keyWin().ui; // below zero: that window’s own interface
     if (!w) return reply(token, nil, @"that tab is closed or blank");
     WKSnapshotConfiguration *c = [WKSnapshotConfiguration new];
     // One image pixel per CSS pixel, so the model's coordinates are page coordinates.
-    c.snapshotWidth = @(w.bounds.size.width / w.pageZoom / (win.backingScaleFactor ?: 1));
+    c.snapshotWidth = @(w.bounds.size.width / w.pageZoom / (w.window.backingScaleFactor ?: 1));
     [w takeSnapshotWithConfiguration:c
                    completionHandler:^(NSImage *img, NSError *e) {
                      CGImageRef cg = [img CGImageForProposedRect:NULL context:nil hints:nil];
@@ -974,7 +1179,7 @@ void kcMouse(int tab, double x, double y, int clicks) {
     NSPoint p = [w convertPoint:NSMakePoint(x * w.pageZoom, y * w.pageZoom) toView:nil];
     NSEvent * (^ev)(NSEventType, int) = ^(NSEventType t, int n) {
       return [NSEvent mouseEventWithType:t location:p modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
-                            windowNumber:win.windowNumber context:nil eventNumber:0 clickCount:n pressure:t == NSEventTypeLeftMouseDown];
+                            windowNumber:w.window.windowNumber context:nil eventNumber:0 clickCount:n pressure:t == NSEventTypeLeftMouseDown];
     };
     [w mouseMoved:ev(NSEventTypeMouseMoved, 0)];
     for (int i = 1; i <= clicks; i++) {
@@ -986,6 +1191,7 @@ void kcMouse(int tab, double x, double y, int clicks) {
 // kcPress clicks at a point of the window the way the user would, for tests.
 void kcPress(double x, double y) {
   onMain(^{
+    NSWindow *win = keyWin().win;
     NSPoint p = NSMakePoint(x, win.contentView.bounds.size.height - y);
     for (int i = 0; i < 2; i++)
       [NSApp postEvent:[NSEvent mouseEventWithType:i ? NSEventTypeLeftMouseUp : NSEventTypeLeftMouseDown location:p modifierFlags:0
@@ -998,10 +1204,10 @@ void kcKey(int tab, const char *chars, int code, int mods) {
   onMain(^{
     WKWebView *w = tabs[@(tab)].wv;
     if (!w || tabs[@(tab)].pane.hidden) return;
-    if (win.firstResponder != w) [win makeFirstResponder:w];
+    if (w.window.firstResponder != w) [w.window makeFirstResponder:w];
     for (int i = 0; i < 2; i++) {
       NSEvent *e = [NSEvent keyEventWithType:i ? NSEventTypeKeyUp : NSEventTypeKeyDown location:NSZeroPoint modifierFlags:mods
-                                   timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:win.windowNumber context:nil
+                                   timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:w.window.windowNumber context:nil
                                   characters:c charactersIgnoringModifiers:c isARepeat:NO keyCode:code];
       i ? [w keyUp:e] : [w keyDown:e];
     }

@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jamalxcode/kuwaitcocktail/internal/agent"
@@ -37,7 +38,9 @@ type tab struct {
 	Term   string `json:"term"` // the computer, if this is a terminal
 	Remote bool   `json:"remote"`
 
-	Once bool `json:"once"` // forget everything when this tab closes
+	Once  bool   `json:"once"` // forget everything when this tab closes
+	Group string `json:"group"`
+	Win   int    `json:"-"` // the window it is in
 
 	container   int // 0 until the first page is opened
 	dialog, msg string
@@ -55,47 +58,56 @@ type App struct {
 	Client  *agent.Client
 
 	mu        sync.Mutex
-	tabs      []*tab
-	behind    []*tab // pages the AI reads out of sight; never shown, saved or counted
-	active    int
+	*window   // the one in use
+	wins      map[int]*window
+	nextWin   int
+	inUse     atomic.Int32 // its number, readable without mu
+	tabs      []*tab       // of all windows, in order
+	behind    []*tab       // pages the AI reads out of sight; never shown, saved or counted
 	nextTab   int
 	nextBox   int
 	closed    []string // addresses, for Reopen; memory only
-	panes     []int    // tabs on screen, by place
-	front     int      // the one in use when they were last arranged
-	overlay   bool     // settings or ledger cover the page
 	janitor   privacy.Janitor
 	dirty     bool
 	noBlock   bool // the content blocker failed to start
 	OnUIReady func()
-	popover   bool // the bookmark menu is open over the page
 	marks
 	keeper
 	terminals
 	scores
 	madeMu   sync.Mutex
 	made     made
-	fetching bool      // an update is being downloaded or installed
-	ready    *download // and can be installed
-	tried    time.Time // last automatic update check; used by the ticker only
+	talk     talk
+	loads    map[int]json.RawMessage // downloads of this session
+	aiWin    int                     // the window the assistant's task began in
+	aiGroup  string                  // where the tabs it opens go
+	fetching bool                    // an update is being downloaded or installed
+	ready    *download               // and can be installed
+	tried    time.Time               // last automatic update check; used by the ticker only
 }
 
 func New(h platform.Host, st *settings.Store, sec platform.Secrets, api string) *App {
 	a := &App{Host: h, Store: st, Secrets: sec, Ledger: &privacy.Ledger{}}
 	a.Client = &agent.Client{API: api, HasKey: func() bool { return sec.Has(keyName) }, Key: func() (string, error) { return sec.Get(keyName) }, Ledger: a.Ledger}
-	a.Agent = &agent.Agent{Browser: control{a}, Client: a.Client, Settings: st.Get, Done: a.taskDone, Emit: func(e agent.Event) {
-		a.toUI("agent", e)
-		if e.Type == "state" && !e.Busy {
-			go a.balance()
-		}
-	}}
+	a.Agent = &agent.Agent{Browser: control{a}, Client: a.Client, Settings: st.Get, Done: a.taskDone, Emit: a.hear}
 	a.Ledger.OnChange = func() { a.toUI("ledger", a.Ledger.List()) }
-	a.tabs = []*tab{{ID: 1}}
+	a.wins, a.loads = map[int]*window{}, map[int]json.RawMessage{}
+	a.addWindow()
+	a.use(1)
+	a.tabs = []*tab{{ID: 1, Win: 1}}
 	a.active, a.nextTab = 1, 1
+	a.Client.Limit = func() float64 { return st.Get().MonthLimit }
+	a.Client.Local = func() string {
+		if s := st.Get(); s.LocalAI {
+			return s.LocalURL
+		}
+		return ""
+	}
 	a.openBook()
 	a.openKeeper()
 	a.openComputers()
 	a.openResults()
+	a.openChats()
 	return a
 }
 
@@ -115,8 +127,14 @@ func (a *App) Run() {
 
 func (a *App) toUI(fn string, v any) {
 	b, err := json.Marshal(v)
-	if err == nil {
-		a.Host.EvalUI("kc." + fn + "(" + string(b) + ")")
+	if err != nil {
+		return
+	}
+	js := "kc." + fn + "(" + string(b) + ")"
+	if slices.Contains(here, fn) {
+		a.Host.EvalIn(int(a.inUse.Load()), js)
+	} else {
+		a.Host.EvalUI(js)
 	}
 }
 
@@ -130,47 +148,40 @@ func (a *App) push() {
 		a.mu.Lock()
 		a.dirty = false
 		a.keepTabs()
-		tabs := make([]tab, len(a.tabs))
-		for i, t := range a.tabs {
-			tabs[i] = *t
+		type state struct {
+			win  int
+			data map[string]any
 		}
-		act := a.active
-		names, at := make([]string, len(tabs)), 0
-		for i, t := range tabs {
-			if names[i] = t.Title; names[i] == "" {
-				names[i] = "New Tab"
+		var all []state
+		for _, w := range a.wins {
+			l := a.tabsOf(w)
+			tabs := make([]tab, len(l))
+			for i, t := range l {
+				tabs[i] = *t
+			}
+			all = append(all, state{w.id, map[string]any{"tabs": tabs, "active": w.active, "mark": a.mark(a.get(w.active)), "panes": a.viewsOf(w), "windows": len(a.wins)}})
+		}
+		var names []string
+		at := 0
+		for i, t := range a.mine() {
+			name := t.Title
+			if name == "" {
+				name = "New Tab"
 				if s := privacy.Site(t.URL); s != "" {
-					names[i] = s
+					name = s
 				}
 			}
-			if t.ID == act {
+			names = append(names, name)
+			if t.ID == a.active {
 				at = i
 			}
 		}
-		mark, views := a.mark(a.get(act)), a.views()
 		a.mu.Unlock()
 		a.Host.SetTabs(names, at)
-		a.toUI("tabs", map[string]any{"tabs": tabs, "active": act, "mark": mark, "panes": views})
+		for _, x := range all {
+			a.toWin(x.win, "tabs", x.data)
+		}
 	})
-}
-
-// show puts the right thing on screen. Call with mu held.
-func (a *App) show() {
-	a.arrange()
-	for _, id := range a.panes {
-		if t := a.get(id); t != nil && t.container == 0 && t.URL != "" && t.Err == "" { // reopened from last time
-			a.navigate(t, t.URL)
-			return
-		}
-	}
-	var on []platform.View
-	for _, v := range a.views() {
-		if t := a.get(v.Tab); t != nil && t.container != 0 && t.Err == "" && !a.overlay {
-			on = append(on, v)
-		}
-	}
-	a.Host.Show(on, a.active)
-	a.push()
 }
 
 func (a *App) get(id int) *tab {
@@ -233,7 +244,7 @@ func (a *App) openIn(url string, front bool, after int, once bool) *tab {
 	t := &tab{ID: a.nextTab, Once: once}
 	a.insert(t, after)
 	if front {
-		a.active = t.ID
+		a.winOf(t).active = t.ID
 	}
 	a.navigate(t, url)
 	a.show()
@@ -241,8 +252,13 @@ func (a *App) openIn(url string, front bool, after int, once bool) *tab {
 }
 
 func (a *App) insert(t *tab, after int) {
+	t.Win = a.window.id
 	for i, o := range a.tabs {
 		if o.ID == after {
+			t.Win = o.Win
+			if t.Group == "" && i+1 < len(a.tabs) && a.tabs[i+1].Win == o.Win && a.tabs[i+1].Group == o.Group {
+				t.Group = o.Group // opened inside a group
+			}
 			a.tabs = append(a.tabs[:i+1], append([]*tab{t}, a.tabs[i+1:]...)...)
 			return
 		}
@@ -266,6 +282,8 @@ func (a *App) closeTab(id int) {
 			continue
 		}
 		a.closeTerm(id)
+		w := a.wins[t.Win]
+		at := slices.Index(a.tabsOf(a.winOf(t)), t)
 		a.tabs = append(a.tabs[:i:i], a.tabs[i+1:]...)
 		if t.container != 0 {
 			a.Host.CloseTab(id)
@@ -282,13 +300,19 @@ func (a *App) closeTab(id int) {
 				a.clean(t.container, t.sites)
 			}
 		}
-		if len(a.tabs) == 0 {
+		if w == nil { // its window is gone
+			return
+		}
+		if len(a.tabsOf(w)) == 0 {
+			if len(a.wins) > 1 {
+				a.winClosed(w.id)
+				a.Host.CloseWindow(w.id)
+				return
+			}
 			a.nextTab++
-			a.tabs = []*tab{{ID: a.nextTab}}
+			a.tabs = append(a.tabs, &tab{ID: a.nextTab, Win: w.id})
 		}
-		if a.active == id {
-			a.active = a.tabs[min(i, len(a.tabs)-1)].ID
-		}
+		a.refill(w, id, at)
 		a.show()
 		return
 	}
@@ -340,6 +364,7 @@ func (a *App) Sweep(now time.Time) {
 func (a *App) Erase() {
 	a.dropMade()
 	a.Agent.Reset()
+	a.dropChats()
 	a.mu.Lock()
 	for _, t := range append(a.tabs[:len(a.tabs):len(a.tabs)], a.behind...) {
 		a.closeTerm(t.ID)
@@ -352,8 +377,16 @@ func (a *App) Erase() {
 	}
 	a.nextTab++
 	a.behind = nil
-	a.tabs, a.closed, a.janitor = []*tab{{ID: a.nextTab}}, nil, privacy.Janitor{}
+	for id := range a.wins {
+		if id != a.window.id {
+			delete(a.wins, id)
+			a.Host.CloseWindow(id)
+		}
+	}
+	a.tabs, a.closed, a.janitor = []*tab{{ID: a.nextTab, Win: a.window.id}}, nil, privacy.Janitor{}
+	clear(a.loads)
 	a.active, a.overlay = a.nextTab, false
+	a.aiWin, a.aiGroup = 0, ""
 	clear(a.stays)
 	clear(a.public)
 	clear(a.last)
@@ -373,10 +406,27 @@ func (a *App) Erase() {
 func (a *App) onEvent(e platform.Event) {
 	switch e.Kind {
 	case platform.EvUI:
-		a.HandleUI(e.Data)
+		a.handle(e.Tab, e.Data)
 		return
 	case platform.EvMenu:
+		a.mu.Lock()
+		a.use(e.Tab)
+		a.mu.Unlock()
 		a.menu(e.Data)
+		return
+	case platform.EvWinFront:
+		a.mu.Lock()
+		a.use(e.Tab)
+		a.push()
+		a.mu.Unlock()
+		return
+	case platform.EvWinClose:
+		a.mu.Lock()
+		a.winClosed(e.Tab)
+		a.mu.Unlock()
+		return
+	case platform.EvSelect:
+		go a.aboutSelection(e.Tab, e.Data)
 		return
 	case platform.EvNoBlock:
 		a.mu.Lock()
@@ -384,7 +434,7 @@ func (a *App) onEvent(e platform.Event) {
 		a.mu.Unlock()
 		return
 	case platform.EvDownload:
-		a.toUI("download", json.RawMessage(e.Data))
+		a.loading(e.Data)
 		return
 	}
 	a.mu.Lock()
@@ -403,7 +453,7 @@ func (a *App) onEvent(e platform.Event) {
 			return
 		}
 		a.insert(t, p.Opener)
-		a.active = e.Tab
+		a.winOf(t).active = e.Tab
 		a.show()
 		return
 	}
@@ -458,8 +508,8 @@ func (a *App) onEvent(e platform.Event) {
 		}
 		a.show()
 	case platform.EvFront:
-		if slices.Contains(a.panes, t.ID) && !a.overlay {
-			a.active = t.ID
+		if w := a.winOf(t); slices.Contains(w.panes, t.ID) && !w.overlay {
+			w.active = t.ID
 			a.show()
 		}
 	case platform.EvCrash:
@@ -475,6 +525,13 @@ func (a *App) onEvent(e platform.Event) {
 }
 
 func (a *App) menu(cmd string) {
+	if what, ok := strings.CutPrefix(cmd, "sel:"); ok {
+		a.mu.Lock()
+		id := a.active
+		a.mu.Unlock()
+		go a.aboutSelection(id, what)
+		return
+	}
 	if u, ok := strings.CutPrefix(cmd, "open:"); ok {
 		if l := strings.ToLower(u); strings.HasPrefix(l, "http://") || strings.HasPrefix(l, "https://") {
 			a.mu.Lock()
@@ -485,20 +542,22 @@ func (a *App) menu(cmd string) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	idx := 0
-	for i, t := range a.tabs {
+	idx, l := 0, a.mine()
+	for i, t := range l {
 		if t.ID == a.active {
 			idx = i
 		}
 	}
-	pick := func(i int) { a.active = a.tabs[i].ID; a.overlay = false; a.toUI("closePanels", nil); a.show() }
-	n := len(a.tabs)
+	pick := func(i int) { a.active = l[i].ID; a.overlay = false; a.toUI("closePanels", nil); a.show() }
+	n := len(l)
 	switch cmd {
 	case "new":
 		a.overlay = false
 		a.toUI("closePanels", nil)
 		a.open("", true, 0)
 		a.toUI("menu", "location")
+	case "window":
+		a.newWindow(nil)
 	case "close":
 		if !a.holdsTerm(a.active) {
 			a.closeTab(a.active)
@@ -583,7 +642,12 @@ func (a *App) sendSettings() {
 }
 
 // HandleUI runs a command from the trusted UI.
-func (a *App) HandleUI(raw string) {
+func (a *App) HandleUI(raw string) { a.handle(0, raw) }
+
+// passive messages come from windows by themselves; any other means the user is there.
+var passive = []string{"layout", "popover", "ready", "termAck", "termSize", "termText", "estimate"}
+
+func (a *App) handle(win int, raw string) {
 	var c struct {
 		Cmd   string          `json:"cmd"`
 		Tab   int             `json:"tab"`
@@ -595,20 +659,24 @@ func (a *App) HandleUI(raw string) {
 	if json.Unmarshal([]byte(raw), &c) != nil {
 		return
 	}
-	if a.termCommand(c.Cmd, c.Tab, c.ID, c.Text, c.Value) || a.makeCommand(c.Cmd, c.ID, c.Text, c.Value) {
+	a.mu.Lock()
+	if a.wins[win] == nil {
+		win = a.window.id
+	} else if !slices.Contains(passive, c.Cmd) {
+		a.use(win)
+	}
+	w := a.wins[win]
+	a.mu.Unlock()
+	if a.chatCommand(c.Cmd, c.ID, c.Text, c.On, c.Value) || a.backupCommand(c.Cmd, c.Text, c.Value) || a.termCommand(c.Cmd, c.Tab, c.ID, c.Text, c.Value) || a.makeCommand(win, c.Cmd, c.ID, c.Text, c.Value) {
 		return
 	}
 	switch c.Cmd {
 	// These talk to the agent or the network and must not hold the tab lock.
-	case "send":
-		a.Agent.Send(c.Text)
-		return
 	case "stop":
 		a.Agent.Stop()
 		return
 	case "reset":
-		a.dropMade()
-		a.Agent.Reset()
+		a.newChat()
 		return
 	case "answer":
 		a.Agent.Answer(c.ID, c.Text)
@@ -619,6 +687,7 @@ func (a *App) HandleUI(raw string) {
 	case "ready":
 		a.sendSettings()
 		a.sendUpdate()
+		a.replay(win)
 		go a.sendKeyState("")
 		if a.OnUIReady != nil {
 			a.OnUIReady()
@@ -629,11 +698,23 @@ func (a *App) HandleUI(raw string) {
 			defer cancel()
 			m, err := a.Client.Models(ctx)
 			msg := ""
+			if s := a.Store.Get(); s.LocalAI {
+				l, lerr := a.Client.LocalModels(ctx, s.LocalURL)
+				m = append(l, m...)
+				if len(l) > 0 { // enough to choose from
+					err = nil
+				} else if lerr != nil && len(m) > 0 {
+					a.toWin(win, "notice", "AIs on this Mac: "+lerr.Error())
+				}
+			}
 			if err != nil {
 				msg = err.Error()
 			}
 			a.toUI("models", map[string]any{"models": m, "error": msg})
 		}()
+		return
+	case "localFind":
+		go a.findLocal(c.Text)
 		return
 	case "key":
 		go a.setKey(strings.TrimSpace(c.Text))
@@ -690,9 +771,22 @@ func (a *App) HandleUI(raw string) {
 	if t == nil {
 		t = a.get(a.active)
 	}
+	if t == nil || a.groupCommand(t, c.Cmd, c.Text, text(c.Value)) {
+		return
+	}
 	switch c.Cmd {
 	case "ready":
+		w.shown = ""
 		a.show()
+		for _, o := range a.wins { // the other windows of last time
+			if o.waiting {
+				o.waiting = false
+				a.Host.OpenWindow(o.id)
+			}
+		}
+		for _, d := range a.loads {
+			a.toWin(win, "download", d)
+		}
 		go a.sendBook()
 		go a.remind()
 		a.toUI("computers", map[string]any{"list": a.computers})
@@ -700,13 +794,23 @@ func (a *App) HandleUI(raw string) {
 	case "layout":
 		var i platform.Insets
 		if json.Unmarshal(c.Value, &i) == nil {
-			a.Host.SetInsets(i)
+			a.Host.SetInsets(win, i)
 		}
 	case "popover": // an area of the page where the UI shows through
 		var r platform.Rect
 		json.Unmarshal(c.Value, &r)
-		a.popover = r.W > 0
-		a.Host.SetPopover(r)
+		w.popover = r.W > 0
+		a.Host.SetPopover(win, r)
+	case "window":
+		a.newWindow(nil)
+	case "loadDo":
+		a.Host.Download(c.ID, c.Text)
+	case "loadsClear":
+		for id, d := range a.loads {
+			if !strings.Contains(string(d), `"state":"going"`) {
+				delete(a.loads, id)
+			}
+		}
 	case "overlay":
 		a.overlay = c.On
 		a.show()
@@ -735,13 +839,7 @@ func (a *App) HandleUI(raw string) {
 	case "move":
 		var to int
 		json.Unmarshal(c.Value, &to)
-		for i, o := range a.tabs {
-			if o.ID == c.Tab && to >= 0 && to < len(a.tabs) {
-				a.tabs = append(a.tabs[:i:i], a.tabs[i+1:]...)
-				a.tabs = append(a.tabs[:to:to], append([]*tab{o}, a.tabs[to:]...)...)
-				break
-			}
-		}
+		a.move(t, to)
 		a.sortPanes()
 		a.show()
 	case "arrange":
@@ -764,6 +862,47 @@ func (a *App) HandleUI(raw string) {
 	default:
 		a.bookCommand(t, c.Cmd, c.Text, c.Value)
 	}
+}
+
+func text(v json.RawMessage) (s string) { json.Unmarshal(v, &s); return }
+
+// findLocal looks for an AI program on this Mac, at the address given or the usual ones.
+func (a *App) findLocal(addr string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	places := agent.LocalPlaces
+	if strings.TrimSpace(addr) != "" {
+		places = []string{addr}
+	}
+	var first error
+	for _, p := range places {
+		l, err := a.Client.LocalModels(ctx, p)
+		if err == nil {
+			p, _ = agent.LocalAddress(p)
+			a.Store.Update(func(s *settings.Settings) { s.LocalAI, s.LocalURL = true, p })
+			a.sendSettings()
+			a.toUI("local", map[string]any{"found": len(l)})
+			return
+		}
+		if first == nil {
+			first = err
+		}
+	}
+	msg := first.Error()
+	if len(places) > 1 {
+		msg = "No AI program answered. Install Ollama or LM Studio, get a model in it, and leave it running"
+	}
+	a.toUI("local", map[string]any{"error": msg})
+}
+
+// loading keeps the download list for windows opened later. Memory only.
+func (a *App) loading(data string) {
+	var d struct{ ID int }
+	json.Unmarshal([]byte(data), &d)
+	a.mu.Lock()
+	a.loads[d.ID] = json.RawMessage(data)
+	a.mu.Unlock()
+	a.toUI("download", json.RawMessage(data))
 }
 
 func (a *App) sendKeyState(errText string) {
@@ -861,7 +1000,21 @@ func (c control) Open(url string, hidden bool) int {
 		}
 		return t.ID
 	}
-	t := c.a.open(url, true, c.a.active)
+	var t *tab
+	c.a.in(c.a.wins[c.a.aiWin], func() {
+		after := c.a.active
+		for _, o := range c.a.mine() { // next to what it opened before
+			if c.a.aiGroup != "" && o.Group == c.a.aiGroup {
+				after = o.ID
+			}
+		}
+		t = c.a.open(url, true, after)
+	})
+	if c.a.aiGroup != "" {
+		t.Group = c.a.aiGroup
+		c.a.gather()
+		c.a.push()
+	}
 	alone := true // in a new cookie jar, so signed out everywhere
 	for _, o := range c.a.tabs {
 		alone = alone && (o == t || o.container != t.container)
@@ -880,9 +1033,9 @@ func (c control) Activate(id int) error {
 	}
 	if i := slices.Index(c.a.behind, t); i >= 0 { // bring it out
 		c.a.behind = slices.Delete(c.a.behind, i, i+1)
-		c.a.insert(t, c.a.active)
+		c.a.in(c.a.wins[c.a.aiWin], func() { c.a.insert(t, c.a.active) })
 	}
-	c.a.active = id
+	c.a.winOf(t).active = id
 	c.a.show()
 	return nil
 }
@@ -921,7 +1074,7 @@ func (c control) Visible(id int) bool {
 	c.a.mu.Lock()
 	defer c.a.mu.Unlock()
 	t := c.a.get(id)
-	return t != nil && c.a.active == id && !c.a.overlay && !c.a.popover && t.Err == "" && t.container != 0
+	return t != nil && c.a.winOf(t).active == id && !c.a.winOf(t).overlay && !c.a.winOf(t).popover && t.Err == "" && t.container != 0
 }
 func (c control) Dialog(id int) (string, string) {
 	c.a.mu.Lock()

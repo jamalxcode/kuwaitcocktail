@@ -42,7 +42,9 @@ Ask a question and the answer comes in the chat, with links when they help. It s
 
 **Money.** Under the chat: the cost of this task, what the key spent this month, and what is left. The last two are asked of OpenRouter when a task ends or a key is saved. If your key may not see the account's balance, only its own limit is shown.
 
-**Spending limit.** When one task has cost $1 (change it in Settings), the AI pauses and asks whether to keep going. The cost is what OpenRouter reports after each step, so a task can pass the limit by one step. Claude models also get prompt caching, which makes repeated context cheaper.
+**Before you press the button.** Each form shows the expected cost, worked out from the prices OpenRouter publishes and what you filled in. Where there is no published price, it says so, and tells what your last one cost.
+
+**Spending limits.** A monthly limit (off by default, in Settings) covers chat, forms and everything else. It counts what the key spent this calendar month, in this browser or anywhere else, and going over it needs your OK. When one task has cost $1 (change it in Settings), the AI pauses and asks whether to keep going. The cost is what OpenRouter reports after each step, so a task can pass the limit by one step. Claude models also get prompt caching, which makes repeated context cheaper.
 
 **AI bar.** The top of the panel shows your pinned AIs, then the eight used last, chat and specialized ones alike. Click one to switch; its star pins it. The list is in your settings; *Erase everything* removes all but the pinned ones.
 
@@ -58,7 +60,21 @@ Ask a question and the answer comes in the chat, with links when they help. It s
 | Embeddings | Texts | How close they are in meaning, and the numbers as a file |
 | Rerank | A question and texts | The texts in order of relevance |
 
-Files can be chosen, dropped or pasted, up to 25 MB each. Most video models take a starting video or sound only from a public https address. Results stay in memory until you clear the chat; *Save* keeps one. These models do not stop at the spending limit: each press of the button is one request, its cost is shown with the result, and it is never repeated automatically.
+Files can be chosen, dropped or pasted, up to 25 MB each. Most video models take a starting video or sound only from a public https address. Results stay in memory until you clear the chat; *Save* keeps one. These models follow the monthly limit, not the one per task: each press of the button is one request, its cost is shown with the result, and it is never repeated automatically.
+
+You can also just ask for a picture, a recording or a short video in the chat. The assistant shows the description, the model and the cost, and makes it after you agree.
+
+**Passing results on.** *Send to…* under a result or an answer hands it to another AI: a transcript to the chat for a summary, a picture to a video model.
+
+**Comparing.** The two-page button under the message box asks two or three AIs the same question and shows the answers side by side. Only the question is sent. *Continue with this* carries on with the one you prefer.
+
+**Speaking.** The microphone button records until you press *Done*, and then sends the recording to the transcription model it names. *Cancel* sends nothing. The recording is never saved. A transcription form can record too.
+
+**Selected text.** Select text on a page, right-click and choose *Ask AI*: explain (⌃⌘E), translate (⌃⌘T), rewrite (⌃⌘R) or your own question (⌃⌘A). The site needs your consent as always.
+
+**AIs on this Mac.** With [Ollama](https://ollama.com) or LM Studio running, press *Find* in Settings. Its models then appear under *This Mac* in the model list. They need no key and cost nothing, and what you ask them never leaves the Mac. Only addresses on this Mac are accepted. Small models may not manage to operate websites.
+
+**Keeping chats** is off by default. When on, chats are stored encrypted without page content, pictures or recordings, and the speech-bubbles button in the panel opens them again. Consent is not kept, so a reopened chat asks again before site content is sent.
 
 **Staying in charge.**
 
@@ -101,11 +117,23 @@ Typing in the address bar suggests matching bookmarks and open tabs. Nothing is 
 
 The rest is automatic. A website you visit twice, at least 30 minutes apart, is bookmarked; one you then ignore for 90 days is removed. Most visited come first, and the same page is never saved twice, whatever its tracking parameters. Pages the AI opens, your search engine and stops under 4 seconds do not count as visits.
 
+**Folders and order.** Drag a bookmark to another place, or onto a folder. Right-click one to rename, file or remove it; the bookmark menu can file the page too.
+
+**Import and export** are in Settings. Import reads Safari, Chrome, Opera, Opera GX, Firefox, Edge, Brave, Vivaldi, Arc and Chromium on this Mac, or an exported bookmarks file. It reads only bookmarks, only when you press the button, and skips those you have. macOS protects Safari's: if it refuses, use *File → Export* in Safari and import that file. Export writes the standard HTML file, which is not encrypted.
+
+## Moving to another Mac
+
+*Settings → Save a backup* writes your bookmarks, settings and saved computers to a file encrypted with a password you choose. It never holds the API key, sign-ins, tabs or chats. Restoring adds the bookmarks and replaces the settings. A forgotten password cannot be recovered.
+
 ## Bars and tabs
 
 - **Bookmark bar**, under the address bar. ⌘-click opens a bookmark in a new tab.
 - **Several tabs at once.** The buttons at the end of the tab bar show one tab, a grid of four, four side by side, four stacked, or the first tab large with three above it. With fewer tabs they fill the space. Click in a page to use it: the address bar, the tools and the AI follow. Choosing a tab that is not on screen puts it in place of the one in use.
 - **Tools bar**, on the left: find, zoom, print, summarize with AI, terminal, remote computers, reopen closed tab, privacy ledger, erase, tools bar on the left or right, tabs at the bottom or top, updates.
+
+- **Groups.** Right-click a tab to put it in a group or to group all tabs by website. Click a group's label to fold it, right-click it to rename, ungroup or close it. Tabs the assistant opens for a task get a group of their own.
+- **Windows.** ⌘N opens another window. Right-click a tab to move it to its own. The assistant, bookmarks and settings are shared by all of them.
+- **Downloads** (⌥⌘L) lists this session's downloads, with progress, *Cancel* and *Show in Finder*. Each one first asks where to save it.
 
 Drag either bar by its dotted handle to the top, left, right or bottom. Settings also sets the side, or hides them.
 
@@ -124,7 +152,7 @@ Each site has its own colour and letter, used on its tab and bookmarks. Real sit
 - **Updates.** Once a day the browser asks GitHub for this project's changelog and lights up the update button in the tools bar if there is a newer version. Pressing it downloads that version from GitHub, checks the developer's signature, and installs it when you press *Restart now*. Nothing is downloaded or installed until you press. Each request is listed in the ledger and sends nothing about you beyond your IP address. *Settings → Look for updates every day* turns the daily check off; the button still works.
 - **OpenRouter routing** asks for zero-data-retention providers that do not train on requests. Both are on by default. No video model and few image models offer zero retention; their forms say so and need your permission for each request.
 - **Bookmarks** are encrypted on disk the same way as the API key. To notice a second visit, the file also lists the names of sites visited once and when, for up to 90 days; no page addresses or titles. *Settings → Bookmark websites I visit twice* turns this off and deletes the list; *Erase everything* deletes the list too. On a Mac without a Secure Enclave, bookmarks last only until you quit.
-- **No browsing history, telemetry, crash reports, search suggestions or favicon lookups.** On disk: your settings (`~/Library/Application Support/Kuwait Cocktail/settings.json`), encrypted bookmarks (`bookmarks.sealed`), sign-ins and tabs if you chose to keep them (`signins.sealed`, `tabs.sealed`), saved computers and model results (`computers.sealed`, `results.sealed`), downloads you accept, window size, WebKit's compiled block list, and the encrypted API key.
+- **No browsing history, telemetry, crash reports, search suggestions or favicon lookups.** On disk: your settings (`~/Library/Application Support/Kuwait Cocktail/settings.json`), encrypted bookmarks (`bookmarks.sealed`), sign-ins, tabs and chats if you chose to keep them (`signins.sealed`, `tabs.sealed`, `chats.sealed`), saved computers and model results (`computers.sealed`, `results.sealed`), downloads you accept, window size, WebKit's compiled block list, and the encrypted API key.
 - **Fraudulent-site warnings are off**, because they send partial hashed addresses to a safe-browsing service. Turn them on in Settings if you prefer that protection.
 
 ### How the API key is stored
@@ -141,7 +169,7 @@ Websites you visit still see your IP address and make their own requests. The sh
 
 ## Shortcuts
 
-⌘T new tab · ⌥⌘T terminal · ⌥⌘R remote computers · ⌘L address · ⇧⌘H home page · ⌘E AI sidebar · ⌘. stop AI · ⌘D bookmark · ⌘F find · ⇧⌘T reopen tab · ⇧⌘L ledger · ⇧⌘B bookmark bar · ⇧⌘K tools bar · ⇧⌘⌫ erase everything
+⌘T new tab · ⌘N new window · ⌥⌘L downloads · ⌥⌘T terminal · ⌥⌘R remote computers · ⌘L address · ⇧⌘H home page · ⌘E AI sidebar · ⌘. stop AI · ⌘D bookmark · ⌘F find · ⇧⌘T reopen tab · ⇧⌘L ledger · ⇧⌘B bookmark bar · ⇧⌘K tools bar · ⇧⌘⌫ erase everything
 
 ## Code
 
@@ -152,7 +180,7 @@ Websites you visit still see your IP address and make their own requests. The sh
 | `internal/page/page.js` | Reads and operates pages from an isolated JavaScript world |
 | `internal/agent` | Model loop, tools, router, approval policy, OpenRouter client |
 | `internal/browser` | Tabs, cookie jars, commands from the UI |
-| `internal/bookmarks` | Bookmark rules: visits, clean-up, reminders |
+| `internal/bookmarks` | Bookmark rules: visits, clean-up, reminders, folders, import and export |
 | `internal/privacy` | Ledger and cookie expiry |
 | `internal/ui` | The interface, one self-contained HTML file |
 
@@ -180,9 +208,9 @@ All icons in the browser are 3D scenes rendered on a Mac with `swift assets/icon
 
 ## Known limits
 
-- The assistant cannot use the image, video and other specialized models by itself; you fill in their forms. There is no microphone button for transcription.
+- Cost estimates use published prices. Video models priced by token show no figure until you have used them once.
 - Staying signed in covers cookies. A site that keeps its sign-in in local storage, or on another company's domain, will still ask again.
-- One window; no extensions, no password autofill, no passkeys (Apple restricts those to approved browsers).
+- No extensions, no password autofill, no passkeys (Apple restricts those to approved browsers).
 - Uploading a file always opens the file picker for you; the AI cannot choose files.
 - *Forget completely* cannot remove a site from the back button of another open tab. The current chat and ledger may still mention it until you quit or erase.
-- Chats are not saved between launches.
+- A terminal stays in the window it was opened in.

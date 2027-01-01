@@ -300,6 +300,41 @@ func make(_ name: String) -> (SCNNode, V) {
         n.addChildNode(node(solid(bez(oval(0, 0.1, 1.5, 1.2).union(t)), 0.7, 0.24), gloss(0xff7a1a)))
         for x in [-0.62, 0, 0.62] as [CGFloat] { n.addChildNode(node(SCNSphere(radius: 0.2), gloss(0xffffff), V(x, 0.12, 0.38))) }
         return (n, V(0.05, -0.3, 0))
+    case "mic":
+        let g = mat(0xc9d2d8, metal: 1, rough: 0.3)
+        n.addChildNode(node(caps(0.56, 1.9), g, V(0, 0.55, 0)))
+        for i in 0..<6 { n.addChildNode(node(ring(0.57, 0.035), mat(0x5b6a72, metal: 1, rough: 0.35), V(0, 1.05 - CGFloat(i) * 0.17, 0))) }
+        n.addChildNode(node(ring(0.58, 0.09), gloss(0xe5392f), V(0, 0.08, 0)))
+        let p = CGMutablePath(); p.addArc(center: CGPoint(x: 0, y: 0.3), radius: 0.98, startAngle: .pi, endAngle: 0, clockwise: false)
+        n.addChildNode(node(solid(bez(p.copy(strokingWithWidth: 0.2, lineCap: .round, lineJoin: .round, miterLimit: 2).normalized()), 0.24, 0.07), chrome()))
+        n.addChildNode(node(cyl(0.11, 0.55), chrome(), V(0, -0.95, 0))); n.addChildNode(node(cyl(0.68, 0.16), gloss(0x2f3d44), V(0, -1.28, 0)))
+        return (n, V(0.16, -0.3, 0))
+    case "folder":
+        n.addChildNode(node(solid(poly([(-1.4, -1), (1.4, -1), (1.4, 0.85), (0.05, 0.85), (-0.2, 1.15), (-1.15, 1.15), (-1.4, 0.9)]), 0.2, 0.07), gloss(0x1f6fc4), V(0, 0, -0.25)))
+        n.addChildNode(node(box(2.5, 1.6, 0.06, 0.02), mat(0xffffff, rough: 0.6), V(0, -0.02, -0.05)))
+        n.addChildNode(node(box(2.86, 1.72, 0.22, 0.1), gloss(0x49a6ff), V(0, -0.2, 0.22), V(0.13, 0, 0)))
+        return (n, V(0.16, -0.36, 0))
+    case "load":
+        n.addChildNode(node(solid(poly([(-1.35, 0.1), (-0.85, 0.1), (-0.85, -0.55), (0.85, -0.55), (0.85, 0.1), (1.35, 0.1), (1.35, -1.25), (-1.35, -1.25)]), 1.1, 0.1), gloss(0x2f6fd0)))
+        n.addChildNode(node(solid(bez(line([(0, 1.35), (0, 0.05)], 0.46).union(line([(-0.62, 0.55), (0, -0.05), (0.62, 0.55)], 0.46))), 0.46, 0.13), gloss(0xff7a1a), V(0, 0.05, 0.1)))
+        return (n, V(0.2, -0.34, 0))
+    case "window":
+        func win(_ c: Int) -> SCNNode { let w = SCNNode(); w.addChildNode(node(box(2, 1.5, 0.14, 0.07), mat(0xffffff, rough: 0.35, coat: 1))); w.addChildNode(node(box(2, 0.42, 0.18, 0.08), gloss(c), V(0, 0.55, 0.01)))
+            for (i, k) in [0xff5f57, 0xfebc2e, 0x28c840].enumerated() { w.addChildNode(node(SCNSphere(radius: 0.085), gloss(k), V(-0.8 + CGFloat(i) * 0.24, 0.55, 0.11))) }; return w }
+        let a = win(0x6d8b99), b = win(0x1c8f83); a.position = V(-0.38, 0.4, -0.35); b.position = V(0.38, -0.35, 0.3); n.addChildNode(a); n.addChildNode(b)
+        return (n, V(0.14, -0.34, 0))
+    case "compare":
+        for (x, c, z) in [(-0.78, 0x2f6fd0, -0.1), (0.78, 0xff7a1a, 0.1)] as [(CGFloat, Int, CGFloat)] {
+            n.addChildNode(node(box(1.32, 2.3, 0.3, 0.16), gloss(c), V(x, 0, z)))
+            for (i, w) in ([0.85, 0.85, 0.5] as [CGFloat]).enumerated() { n.addChildNode(node(box(w, 0.19, 0.08, 0.04), gloss(0xffffff), V(x - (0.85 - w) / 2, 0.55 - CGFloat(i) * 0.48, z + 0.17))) }
+        }
+        return (n, V(0.08, -0.26, 0))
+    case "chats":
+        for (i, c) in [0x1c8f83, 0xffbe1a, 0xff7a1a].enumerated() {
+            let k = CGFloat(i), t = CGMutablePath(); t.addLines(between: [CGPoint(x: -0.85, y: -0.25), CGPoint(x: -0.95, y: -1), CGPoint(x: -0.1, y: -0.55)]); t.closeSubpath()
+            n.addChildNode(node(solid(bez(oval(0, 0.1, 1.15, 0.82).union(t)), 0.34, 0.14), gloss(c), V(0.45 - k * 0.42, 0.6 - k * 0.52, -0.5 + k * 0.5)))
+        }
+        return (n, V(0.06, -0.3, 0))
     default: fatalError(name)
     }
 }
@@ -315,8 +350,8 @@ let studio = NSImage(size: NSSize(width: 1024, height: 512), flipped: false) { r
 }
 
 let out = CommandLine.arguments[1], big = 512
-let bar = ["find", "out", "in", "print", "spark", "term", "remote", "undo", "list", "trash", "update", "tabs-low", "tabs-top", "side-left", "side-right", "view-one", "view-grid", "view-cols", "view-rows", "view-main"]
-let small = ["back", "fwd", "down", "up", "x", "plus", "ok", "stop", "re", "shield", "shield-bad", "star", "star-on", "clock", "ghost", "key", "bell", "no", "gear", "new", "chat", "house"]
+let bar = ["find", "out", "in", "print", "spark", "term", "remote", "undo", "list", "trash", "update", "tabs-low", "tabs-top", "side-left", "side-right", "view-one", "view-grid", "view-cols", "view-rows", "view-main", "load", "window"]
+let small = ["back", "fwd", "down", "up", "x", "plus", "ok", "stop", "re", "shield", "shield-bad", "star", "star-on", "clock", "ghost", "key", "bell", "no", "gear", "new", "chat", "house", "mic", "folder", "compare", "chats"]
 let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
 for name in bar + small {
     let size = bar.contains(name) ? 128 : 88, edge = size / 22

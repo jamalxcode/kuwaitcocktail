@@ -128,15 +128,15 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 #sug button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 7px 10px; border-radius: 9px; } #sug button.on, #sug button:hover { background: var(--hover); }
 #sug span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #sug .fav { overflow: visible; } #sug small { color: var(--dim); margin-left: auto; white-space: nowrap; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
 /* bookmark menu: floats over the page, which is cut out beneath it */
-#bm { --green: light-dark(#2f9e44, #69db7c); --blue: light-dark(#2f6fd0, #74a9ff); --violet: light-dark(#7c55c4, #b197fc); --red: light-dark(#cf3f38, #ff8f8a);
+.menu { --green: light-dark(#2f9e44, #69db7c); --blue: light-dark(#2f6fd0, #74a9ff); --violet: light-dark(#7c55c4, #b197fc); --red: light-dark(#cf3f38, #ff8f8a);
   position: absolute; z-index: 6; width: 366px; background: var(--raise); border-radius: 14px; padding: 8px; overflow: auto; box-shadow: inset 0 0 0 1px var(--line); }
-#bm button { display: flex; align-items: center; gap: 13px; width: 100%; text-align: left; padding: 8px; border-radius: 12px; }
-#bm button:hover, #bm button.on { background: var(--hover); } #bm button > span { flex: 1; min-width: 0; }
-#bm b { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; } #bm small { display: block; font-size: 13px; color: var(--dim); }
-#bm i { width: 42px; height: 42px; border-radius: 11px; display: grid; place-items: center; flex: none; color: var(--c); background: color-mix(in srgb, var(--c) 10%, transparent); } #bm i svg { width: 30px; height: 30px; }
-#bm hr { border: 0; border-top: 1px solid var(--line); margin: 7px 8px; } #bm .s { padding: 7px 8px; gap: 10px; border-radius: 8px; } #bm .s svg { width: 22px; height: 22px; margin: 0 10px; }
-#bm .days { display: flex; gap: 6px; padding: 2px 8px 8px 60px; flex-wrap: wrap; } #bm .days button { width: auto; padding: 5px 10px; border-radius: 8px; background: var(--hover); } #bm .days button:hover { background: var(--line); }
-#bm .days input { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 7px; } #bm p { margin: 4px 8px 8px; color: var(--dim); }
+.menu button { display: flex; align-items: center; gap: 13px; width: 100%; text-align: left; padding: 8px; border-radius: 12px; }
+.menu button:hover, .menu button.on { background: var(--hover); } .menu button > span { flex: 1; min-width: 0; }
+.menu b { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; } .menu small { display: block; font-size: 13px; color: var(--dim); }
+.menu i { width: 42px; height: 42px; border-radius: 11px; display: grid; place-items: center; flex: none; color: var(--c); background: color-mix(in srgb, var(--c) 10%, transparent); } .menu i svg { width: 30px; height: 30px; }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 7px 8px; } .menu .s { padding: 7px 8px; gap: 10px; border-radius: 8px; } .menu .s svg { width: 22px; height: 22px; margin: 0 10px; }
+.menu .days { display: flex; gap: 6px; padding: 2px 8px 8px 60px; flex-wrap: wrap; } .menu .days button { width: auto; padding: 5px 10px; border-radius: 8px; background: var(--hover); } .menu .days button:hover { background: var(--line); }
+.menu .days input { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 7px; } .menu p { margin: 4px 8px 8px; color: var(--dim); }
 #star.auto svg { opacity: .6; }
 .fav:not(.load *) { background-image: linear-gradient(#ffffff59, #ffffff0d 48%, #0000001f) !important; box-shadow: inset 0 1px 0 #ffffff80, inset 0 -1px 1px #0004, 0 1px 1.5px #0004; text-shadow: 0 1px 1px #0006; }
 .fav { width: 16px; height: 16px; border-radius: 4px; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #fff; flex: none; }
@@ -241,6 +241,37 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 .made .out { white-space: pre-wrap; overflow-wrap: anywhere; } .made .acts { display: flex; flex-wrap: wrap; gap: 7px; } .made .acts .btn { padding: 4px 11px; font-size: 12.5px; }
 .bar { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: 12.5px; overflow-wrap: anywhere; } .bar i { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--accent) var(--w), var(--hover) 0); }
 #toast { position: absolute; top: 8px; left: 50%; translate: -50%; background: light-dark(#0c3a45, #eaf3f1); color: light-dark(#fff, #0b1e24); padding: 7px 14px; border-radius: 9px; z-index: 9; max-width: 60vw; }
+
+/* groups of tabs */
+.grp { display: flex; align-items: center; gap: 5px; height: 26px; align-self: center; max-width: 170px; flex: none; padding: 0 9px; border-radius: 8px; color: #fff; font-size: 12px; font-weight: 650; background: linear-gradient(#ffffff4d, #fff0 55%, #0002), var(--c); box-shadow: inset 0 1px 0 #ffffff80, 0 1px 2px #0005; text-shadow: 0 1px 1px #0006; }
+.grp span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .grp small { font-weight: 500; opacity: .9; } .grp svg { width: 15px; height: 15px; }
+.tab.ing { border-bottom: 3px solid var(--g); }
+/* small menus over the page */
+#pop button { padding: 7px 10px; gap: 10px; border-radius: 8px; } #pop svg { width: 20px; height: 20px; } #pop .fav { overflow: visible; flex: none; } #pop button > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu input:not([type=date]) { width: calc(100% - 16px); margin: 4px 8px 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; user-select: text; -webkit-user-select: text; }
+.drop { outline: 2px solid var(--accent) !important; outline-offset: 1px; border-radius: 9px; } body.moving, body.moving * { cursor: grabbing !important; }
+#favs h2 { display: flex; justify-content: center; align-items: center; gap: 6px; } #favs h2 svg { width: 18px; height: 18px; }
+/* downloads */
+.ld { padding: 11px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; gap: 3px 14px; align-items: center; } .ld b { text-align: left; overflow-wrap: anywhere; font-weight: 600; } .ld small { color: var(--dim); grid-column: 1; } .ld .btn { grid-column: 2; grid-row: 1 / span 2; }
+.ld progress { grid-column: 1 / -1; width: 100%; height: 7px; accent-color: var(--accent); }
+#loadb { position: relative; } #loadb i { position: absolute; right: 1px; bottom: 1px; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: light-dark(#fff, #1c0d02); font: 700 10px/16px -apple-system; }
+/* what goes with the next message */
+#comp .with { align-items: center; gap: 8px; background: var(--hover); border-radius: 9px; padding: 6px 8px; margin: 3px 3px 4px; font-size: 12.5px; } .with > span { flex: 1; min-width: 0; } .with small { display: block; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .with img { width: 34px; height: 34px; object-fit: cover; border-radius: 6px; }
+#comp .with.wrap { flex-wrap: wrap; gap: 6px; } #cmp .pick { width: auto; max-width: 150px; padding: 3px 8px; } #comp .with .btn { padding: 4px 10px; }
+.rec { width: 11px; height: 11px; border-radius: 50%; background: var(--hot); animation: lamp 1.1s ease-in-out infinite alternate; flex: none; } @keyframes lamp { to { opacity: .3; } }
+#appr { min-width: 0; flex: 0 1 auto; text-overflow: ellipsis; } #mic.on { background: #e0244f33; }
+/* answers side by side */
+.cmp { display: flex; gap: 9px; overflow-x: auto; flex: none; padding-bottom: 4px; } .cmp > div { flex: 1 0 168px; min-width: 0; background: var(--raise); border-radius: 11px; box-shadow: inset 0 0 0 1px var(--line); padding: 10px 11px; display: flex; flex-direction: column; gap: 8px; } .cmp small { color: var(--dim); } .cmp .ai { font-size: 12.5px; flex: 1; } .cmp .btn { align-self: flex-start; padding: 4px 11px; font-size: 12.5px; }
+.cmp > div.won { box-shadow: inset 0 0 0 2px var(--accent); }
+.after { display: flex; gap: 7px; } .after select, .made .acts select { background: var(--hover); border: 0; border-radius: 8px; padding: 3px 7px; font-size: 12px; color: var(--dim); } .after button { font-size: 12px; color: var(--dim); padding: 3px 9px; background: var(--hover); }
+.me small { display: block; opacity: .75; font-size: 11.5px; }
+#past { position: absolute; inset: 0; z-index: 5; background: var(--panel); display: flex; flex-direction: column; padding: 12px; gap: 8px; } #past header { display: flex; align-items: center; gap: 8px; } #past h2 { flex: 1; margin: 0; font-size: 16px; } #past > div:last-child { overflow: auto; flex: 1; }
+.pc { display: flex; align-items: center; border-top: 1px solid var(--line); } .pc button:first-child { flex: 1; min-width: 0; text-align: left; padding: 9px 6px; } .pc button:first-child:hover { background: var(--hover); } .pc span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pc small { color: var(--dim); }
+/* tour */
+#tour { max-width: 560px; min-height: 100%; display: flex; flex-direction: column; justify-content: center; text-align: center; align-items: center; gap: 10px; } #tour svg { width: 92px; height: 92px; } #tour h1 { flex: none; } #tour p { font-size: 15px; margin: 0; text-wrap: pretty; } #tour .acts { display: flex; gap: 9px; margin-top: 16px; } #tour .dots { color: var(--dim); font-size: 12px; margin-top: 6px; }
+.point { outline: 3px solid var(--accent) !important; outline-offset: 2px; border-radius: 10px; animation: lit 1.5s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .point, .rec { animation: none; } }
+.row input:not([type]), .row input[type=text] { background: var(--raise); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; width: 210px; user-select: text; -webkit-user-select: text; } .stack { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
 </style>
 </head>
 <body>
@@ -299,7 +330,8 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 <nav class="dock" id="marks" aria-label="Bookmark bar" hidden></nav>
 <nav class="dock" id="tools" aria-label="Tools bar" hidden></nav>
 <div id="sug" role="listbox" aria-label="Suggestions" hidden></div>
-<div id="bm" role="menu" aria-label="Bookmark" hidden></div>
+<div id="bm" class="menu" role="menu" aria-label="Bookmark" hidden></div>
+<div id="pop" class="menu" role="menu" hidden></div>
 <div id="glow" hidden></div>
 <main id="page">
   <div id="home"><img src="{{ICON}}" alt=""><form id="hform"><input placeholder="Search, enter an address, or ask the AI" aria-label="Search or ask" autocomplete="off" dir="auto"><button type="button" class="btn" id="hask">Ask AI</button></form><div id="favs"></div>
@@ -308,6 +340,8 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
   <div id="settings" class="doc" hidden></div>
   <div id="ledger" class="doc" hidden></div>
   <div id="remote" class="doc" hidden></div>
+  <div id="loads" class="doc" hidden></div>
+  <div id="tour" class="doc" hidden></div>
 </main>
 <div id="terms" hidden></div>
 <div id="panes"></div>
@@ -315,15 +349,16 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 <div id="rim"></div>
 <div id="grip"></div>
 <aside id="side" aria-label="AI sidebar">
-  <header><button class="ib" id="again" title="Start over: choose the kind of AI again" aria-label="Start over"><svg><use href="#i-house"/></svg></button><button id="model" title="Choose the AI model"><span></span><small></small><svg><use href="#i-down"/></svg></button><button class="ib" id="newchat" title="New chat" aria-label="New chat"><svg><use href="#i-new"/></svg></button></header>
+  <header><button class="ib" id="again" title="Start over: choose the kind of AI again" aria-label="Start over"><svg><use href="#i-house"/></svg></button><button id="model" title="Choose the AI model"><span></span><small></small><svg><use href="#i-down"/></svg></button><button class="ib" id="chatsb" title="Earlier chats" aria-label="Earlier chats"><svg><use href="#i-chats"/></svg></button><button class="ib" id="newchat" title="New chat" aria-label="New chat"><svg><use href="#i-new"/></svg></button></header>
   <nav id="ais" aria-label="Your AIs"></nav>
   <div id="log" aria-live="polite"><div id="empty"></div></div>
-  <form id="comp"><textarea rows="1" placeholder="Ask, or tell it what to do" aria-label="Message the AI" dir="auto"></textarea><div>
-    <button type="button" class="ib" id="other" title="Use an AI for images, video, speech and more" aria-label="Other kinds of AI"><svg><use href="#i-spark"/></svg></button><select id="appr" aria-label="When to ask for approval"><option value="sensitive">Asks before big actions</option><option value="all">Asks before every action</option><option value="none">Full control, never asks</option></select>
+  <form id="comp"><div class="with" id="quote" hidden></div><div class="with" id="micbar" hidden></div><div class="with wrap" id="cmp" hidden></div><textarea rows="1" placeholder="Ask, or tell it what to do" aria-label="Message the AI" dir="auto"></textarea><div>
+    <button type="button" class="ib" id="other" title="Use an AI for images, video, speech and more" aria-label="Other kinds of AI"><svg><use href="#i-spark"/></svg></button><button type="button" class="ib" id="mic" title="Speak instead of typing" aria-label="Dictate"><svg><use href="#i-mic"/></svg></button><button type="button" class="ib" id="cmpb" title="Ask two or three AIs at once and compare" aria-label="Compare AIs"><svg><use href="#i-compare"/></svg></button><select id="appr" aria-label="When to ask for approval"><option value="sensitive">Asks before big actions</option><option value="all">Asks before every action</option><option value="none">Full control, never asks</option></select>
     <button id="sendb" aria-label="Send"><svg><use href="#i-up"/></svg></button></div></form>
   <form id="form" hidden></form>
   <button id="sent" title="Open the privacy ledger"></button>
   <div id="picker" hidden><div id="ktabs" role="tablist" aria-label="Kind of AI"></div><div style="display:flex;gap:6px"><input type="search" placeholder="Find a model" aria-label="Find a model"><button class="btn" data-x>Done</button></div><div id="mlist"></div><div id="mtip" role="tooltip" hidden></div></div>
+  <div id="past" hidden></div>
 </aside>
 <div id="toast" role="status" hidden></div>
 
@@ -363,7 +398,7 @@ const fav = u => el('span.fav', { style: `background-color:${hue(u)}` }, (host(u
 const kb = n => n < 1000 ? n + ' B' : n < 1e6 ? Math.round(n / 1000) + ' KB' : (n / 1e6).toFixed(1) + ' MB';
 const usd = n => n ? '$' + (n < .01 ? n.toFixed(4) : n.toFixed(2)) : '';
 
-let tabs = [], panes = [], active = 0, S = null, slots = [], key = { set: true }, models = null, modelErr = '', ledger = [], panel = '', busy = false, aiTab = 0, choice = null, sideOpen = true, width = 400, pickFor = '', mark = null, book = { items: [], never: [] }, armed = false, dating = false;
+let tabs = [], panes = [], active = 0, S = null, slots = [], key = { set: true }, models = null, modelErr = '', ledger = [], panel = '', busy = false, aiTab = 0, choice = null, sideOpen = true, width = 400, pickFor = '', mark = null, book = { items: [], never: [] }, armed = false, dating = false, filing = false;
 const cur = () => tabs.find(t => t.id === active) || { url: '', title: '' };
 
 // ---- layout: the web view sits exactly over #page
@@ -419,15 +454,64 @@ $('#views').append(...[['one', 'One tab'], ['grid', 'Grid of four tabs'], ['cols
 const SIDES = [['top', 'Under the address bar'], ['left', 'Left side'], ['right', 'Right side'], ['bottom', 'Bottom'], ['off', 'Hidden']];
 const BARS = [{ id: '#marks', key: 'bookmarkBar', home: 'top' }, { id: '#tools', key: 'toolsBar', home: 'left' }];
 const TOOLS = [['find', 'Find on page (⌘F)', 1, () => kc.menu('find')], ['out', 'Zoom out (⌘−)', 1, () => post('nav', { text: 'zoomout' })], ['in', 'Zoom in (⌘+)', 1, () => post('nav', { text: 'zoomin' })], ['print', 'Print (⌘P)', 1, () => post('nav', { text: 'print' })],
-  ['spark', 'Summarize with AI', 1, () => { toggleSide(true); send('Summarize this page'); }], null, ['term', 'New terminal (⌥⌘T)', 0, () => post('term')], ['remote', 'Remote computers (⌥⌘R)', 0, () => show('remote')], ['undo', 'Reopen closed tab (⇧⌘T)', 0, () => post('reopen')], ['list', 'Privacy ledger (⇧⌘L)', 0, () => show('ledger')], ['trash', 'Erase everything', 0, () => erase()]];
+  ['spark', 'Summarize with AI', 1, () => { toggleSide(true); send('Summarize this page'); }], null, ['term', 'New terminal (⌥⌘T)', 0, () => post('term')], ['remote', 'Remote computers (⌥⌘R)', 0, () => show('remote')], ['window', 'New window (⌘N)', 0, () => post('window')], ['load', 'Downloads (⌥⌘L)', 0, () => show('loads')], ['undo', 'Reopen closed tab (⇧⌘T)', 0, () => post('reopen')], ['list', 'Privacy ledger (⇧⌘L)', 0, () => show('ledger')], ['trash', 'Erase everything', 0, () => erase()]];
 const handle = () => el('div.h', { title: 'Drag to another side' }, icon('grip'));
 // Find also works on the browser's own pages; the other page tools only on websites.
 function drawTools() { const off = !cur().url || !!panel; $('#tools').querySelectorAll('[data-page]').forEach((b, i) => b.disabled = i ? off : off && !panel); }
+const inBar = () => book.items.filter(b => b.kind !== 'later'), foldersOf = l => [...new Set(l.map(b => b.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+const goTo = (b, e) => { closeMenu(); closePanels(); post(e.metaKey ? 'open' : 'go', { text: b.url }); };
 function drawMarks() {
-  const l = book.items.filter(b => b.kind !== 'later').slice(0, 40);
-  $('#marks').replaceChildren(handle(), ...(l.length ? l.map(b => el('button.b', { title: b.title + '\n' + b.url, 'aria-label': b.title, onclick: e => { closePanels(); post(e.metaKey ? 'open' : 'go', { text: b.url }); }, onauxclick: e => e.button === 1 && post('open', { text: b.url }) }, fav(b.url), el('span', { dir: 'auto' }, b.title)))
+  const l = inBar(), one = b => { const e = el('button.b', { title: b.title + '\n' + b.url, 'aria-label': b.title, 'data-mark': b.url, onclick: e => goTo(b, e), onauxclick: e => e.button === 1 && post('open', { text: b.url }) }, fav(b.url), el('span', { dir: 'auto' }, b.title)); return grab(e, b); };
+  const many = f => el('button.b', { title: 'Folder: ' + f, 'aria-label': f, 'data-folder': f, 'aria-haspopup': 'menu', onclick: e => openFolder(f, e.currentTarget), oncontextmenu: e => { e.preventDefault(); folderMenu(f, e); } }, icon('folder'), el('span', { dir: 'auto' }, f));
+  $('#marks').replaceChildren(handle(), ...(l.length ? [...foldersOf(l).map(many), ...l.filter(b => !b.folder).slice(0, 40).map(one)]
     : [el('p.note', {}, 'Your bookmarks appear here. Press ⌘D on a page to add it.')]));
 }
+function openFolder(f, e) {
+  if (wasPop === f) return; const l = inBar().filter(b => b.folder === f);
+  pop(e.getBoundingClientRect(), l.map(b => grab(el('button', { role: 'menuitem', title: b.url, 'data-mark': b.url, onclick: e => goTo(b, e) }, fav(b.url), el('span', { dir: 'auto' }, b.title)), b)), 270, f);
+}
+const item = (ic, t, f) => el('button', { role: 'menuitem', onclick: () => { closeMenu(); f(); } }, icon(ic), el('span', { dir: 'auto' }, t));
+// A text box inside a menu.
+function asks(label, was, done) { const i = el('input', { placeholder: label, ariaLabel: label, value: was, dir: 'auto', autocomplete: 'off' }); i.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') closeMenu(); if (e.key === 'Enter') { const v = i.value.trim(); if (v) { closeMenu(); done(v); } } }; setTimeout(() => { i.focus(); i.select(); }, 90); return i; }
+const spotOf = e => new DOMRect(e.clientX, e.clientY, 0, 0);
+function folderMenu(f, e) { const at = spotOf(e); pop(at, [item('new', 'Rename folder', () => pop(at, [asks('Folder name', f, v => post('folderName', { text: f, value: v }))])), item('folder', 'Dissolve folder, keep bookmarks', () => post('folderName', { text: f, value: '' }))]); }
+function markMenu(b, e) {
+  const at = spotOf(e), put = f => post('folder', { text: f, value: b.url });
+  pop(at, [item('plus', 'Open in new tab', () => post('open', { text: b.url })), item('new', 'Rename', () => pop(at, [asks('Title', b.title, v => post('renameMark', { text: b.url, value: v }))])),
+    ...foldersOf(inBar()).filter(f => f !== b.folder).map(f => item('folder', 'Move to ' + f, () => put(f))), item('folder', 'Move to a new folder', () => pop(at, [asks('Folder name', '', put)])),
+    b.folder && item('undo', 'Take out of ' + b.folder, () => put('')), item('trash', 'Remove', () => post('unsave', { text: b.url }))]);
+}
+// Drag a bookmark next to another one, or onto a folder.
+function grab(e, b) {
+  e.oncontextmenu = ev => { ev.preventDefault(); markMenu(b, ev); };
+  e.addEventListener('pointerdown', d => {
+    if (d.button) return; let on = false, to = null;
+    const move = m => {
+      if (!on && Math.hypot(m.clientX - d.clientX, m.clientY - d.clientY) < 7) return; on = true; document.body.classList.add('moving');
+      const t = document.elementFromPoint(m.clientX, m.clientY)?.closest('[data-mark],[data-folder]'); if (t !== to) { to?.classList.remove('drop'); to = t; if (to && to.dataset.mark !== b.url) to.classList.add('drop'); }
+    };
+    const end = u => {
+      removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); document.body.classList.remove('moving'); to?.classList.remove('drop');
+      if (!on) return; addEventListener('click', c => { c.stopPropagation(); c.preventDefault(); }, { capture: true, once: true }); setTimeout(() => dispatchEvent(new Event('click')), 0);
+      if (!to || to.dataset.mark === b.url || u.type !== 'pointerup') return;
+      const near = inBar().find(x => x.url === to.dataset.mark), f = near ? near.folder || '' : to.dataset.folder, l = inBar().filter(x => (x.folder || '') === f), from = l.findIndex(x => x.url === b.url), at = near ? l.indexOf(near) : l.length, rest = l.filter(x => x.url !== b.url).map(x => x.url);
+      rest.splice(near ? at : rest.length, 0, b.url); closeMenu(); post('arrangeMarks', { text: f, value: rest });
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+  });
+  return e;
+}
+// ---- small menus: float over the page, which is cut out beneath them
+let popFor = '', wasPop = '';
+function pop(at, kids, w = 260, id = '') {
+  closeMenu(); const m = $('#pop'), p = $('#rim').getBoundingClientRect(); m.replaceChildren(...kids.filter(Boolean)); m.hidden = false; popFor = id;
+  Object.assign(m.style, { width: w + 'px', maxHeight: p.height - 11 + 'px' });
+  const h = m.offsetHeight, x = Math.max(6, Math.min(at.left - p.left, p.width - w - 6)), y = Math.max(5, Math.min(at.bottom - p.top + 4, p.height - h - 5));
+  Object.assign(m.style, { left: p.left + x + 'px', top: p.top + y + 'px' }); raw('focus'); post('popover', { value: { X: x, Y: y, W: w, H: h } });
+  setTimeout(() => m.querySelector('input,button')?.focus(), 60);
+}
+function closePop() { if ($('#pop').hidden) return; $('#pop').hidden = true; popFor = ''; post('popover', { value: {} }); }
+addEventListener('pointerdown', () => wasPop = popFor, true);
 // Dragging a bar by its handle or an empty spot docks it to the side the pointer nears.
 for (const b of BARS) $(b.id).onpointerdown = e => {
   if (e.button || e.target.closest('button')) return;
@@ -442,30 +526,45 @@ for (const b of BARS) $(b.id).onpointerdown = e => {
   bar.onpointerup = bar.onpointercancel = () => { bar.onpointermove = bar.onpointerup = bar.onpointercancel = null; bar.classList.remove('drag'); if (S[b.key] !== from) save({ [b.key]: S[b.key] }); };
 };
 for (const b of BARS) $(b.id).onwheel = e => { if (!$(b.id).classList.contains('v') && !e.deltaX) $(b.id).scrollLeft += e.deltaY; };
-$('#tools').append(handle(), ...TOOLS.map(t => t ? el('button.ib', { title: t[1], 'aria-label': t[1].replace(/ \(.*/, ''), onclick: t[3], ...(t[2] ? { 'data-page': 1 } : {}) }, icon(t[0])) : el('div.sep')), el('button.ib', { id: 'flip', onclick: () => save({ toolsBar: S.toolsBar === 'left' ? 'right' : 'left' }) }, icon('side-left')), el('button.ib', { id: 'where', onclick: () => save({ tabBar: S.tabBar === 'top' ? 'bottom' : 'top' }) }, icon('tabs-low')));
+$('#tools').append(handle(), ...TOOLS.map(t => t ? el('button.ib', { ...(t[0] === 'load' ? { id: 'loadb' } : {}), title: t[1], 'aria-label': t[1].replace(/ \(.*/, ''), onclick: t[3], ...(t[2] ? { 'data-page': 1 } : {}) }, icon(t[0])) : el('div.sep')), el('button.ib', { id: 'flip', onclick: () => save({ toolsBar: S.toolsBar === 'left' ? 'right' : 'left' }) }, icon('side-left')), el('button.ib', { id: 'where', onclick: () => save({ tabBar: S.tabBar === 'top' ? 'bottom' : 'top' }) }, icon('tabs-low')));
 
 // ---- tabs & toolbar
 // Tabs with the same title on different sites also show the site.
 const twin = t => t.title && tabs.some(x => x !== t && x.title === t.title && host(x.url) !== host(t.url));
+const folded = new Set(), tint = g => HUES[hash(g)];
+function tabMenu(t, e) {
+  const at = spotOf(e), put = g => post('group', { tab: t.id, text: g }), all = [...new Set(tabs.map(x => x.group).filter(Boolean))];
+  pop(at, [...all.filter(g => g !== t.group).map(g => item('folder', 'Add to ' + g, () => put(g))), item('folder', 'Put in a new group', () => pop(at, [asks('Group name', '', put)])), t.group && item('undo', 'Take out of ' + t.group, () => put('')),
+    item('view-cols', 'Group tabs by website', () => post('groupSites', { tab: t.id })), item('window', 'Move to a new window', () => post('detach', { tab: t.id })), item('x', 'Close tab', () => post('close', { tab: t.id }))]);
+}
+function groupMenu(g, e) {
+  const at = spotOf(e);
+  pop(at, [item('new', 'Rename group', () => pop(at, [asks('Group name', g, v => post('groupName', { text: g, value: v }))])), item('undo', 'Ungroup', () => post('groupName', { text: g, value: '' })), item('x', 'Close these tabs', () => post('groupClose', { text: g }))]);
+}
+function head(g) {
+  const n = tabs.filter(t => t.group === g).length, shut = folded.has(g), ai = g.startsWith('✦ ');
+  return el('button.grp', { style: `--c: ${tint(g)}`, title: `${g}\n${n} tabs. Click to ${shut ? 'open' : 'fold'}, right-click for more`, 'aria-expanded': !shut, 'data-group': g, onclick: () => { shut ? folded.delete(g) : folded.add(g); drawTabs(); }, oncontextmenu: e => { e.preventDefault(); groupMenu(g, e); } }, ai ? icon('spark') : null, el('span', { dir: 'auto' }, ai ? g.slice(2) : g), shut ? el('small', {}, n) : null);
+}
 function drawTabs() {
-  spread();
-  $('#tabs').replaceChildren(...tabs.map((t, i) => {
-    const e = el('div.tab' + (t.id === active ? '.on' : panes.length > 1 && panes.some(p => p.tab === t.id) ? '.seen' : '') + (t.loading ? '.load' : '') + (busy && t.id === aiTab ? '.ai' : ''), { title: [t.title || 'New tab', t.url].filter(Boolean).join('\n'), style: `--c: ${hue(t.url)}`, role: 'tab', 'aria-selected': t.id === active, draggable: false },
+  spread(); const seen = new Set();
+  $('#tabs').replaceChildren(...tabs.flatMap((t, i) => {
+    const h = t.group && !seen.has(t.group) ? head(t.group) : null; seen.add(t.group); if (t.group && folded.has(t.group) && t.id !== active) return h ? [h] : [];
+    const e = el('div.tab' + (t.id === active ? '.on' : panes.length > 1 && panes.some(p => p.tab === t.id) ? '.seen' : '') + (t.loading ? '.load' : '') + (busy && t.id === aiTab ? '.ai' : '') + (t.group ? '.ing' : ''), { 'data-id': t.id, title: [t.title || 'New tab', t.url].filter(Boolean).join('\n'), style: `--c: ${hue(t.url)}; --g: ${t.group ? tint(t.group) : ''}`, role: 'tab', 'aria-selected': t.id === active, draggable: false },
       t.term ? icon(t.remote ? 'remote' : 'term') : fav(t.url), busy && t.id === aiTab ? icon('spark') : t.once ? icon('ghost') : null, el('span.ttl', { dir: 'auto' }, t.title || host(t.url) || 'New tab', twin(t) ? el('small', {}, ' ' + host(t.url)) : null),
       el('button.x', { 'aria-label': 'Close tab', onclick: ev => { ev.stopPropagation(); post('close', { tab: t.id }); } }, icon('x')));
-    e.onauxclick = ev => ev.button === 1 && post('close', { tab: t.id });
+    e.onauxclick = ev => ev.button === 1 && post('close', { tab: t.id }); e.oncontextmenu = ev => { ev.preventDefault(); tabMenu(t, ev); };
     e.onpointerdown = ev => {
       if (ev.button || ev.target.closest('.x')) return;
       if (t.id !== active) { closePanels(); post('activate', { tab: t.id }); }
       const move = m => {
-        const all = [...$('#tabs').children], at = all.findIndex(c => { const r = c.getBoundingClientRect(); return m.clientX < r.right; });
-        const to = at < 0 ? all.length - 1 : at, now = tabs.findIndex(x => x.id === t.id);
+        const all = [...$('#tabs').querySelectorAll('.tab')], at = all.find(c => m.clientX < c.getBoundingClientRect().right) || all.at(-1);
+        const to = tabs.findIndex(x => x.id === +at.dataset.id), now = tabs.findIndex(x => x.id === t.id);
         if (Math.abs(m.clientX - ev.clientX) > 12 && to !== now && now >= 0) { tabs.splice(to, 0, tabs.splice(now, 1)[0]); drawTabs(); post('move', { tab: t.id, value: to }); }
       };
       addEventListener('pointermove', move);
       addEventListener('pointerup', () => removeEventListener('pointermove', move), { once: true });
     };
-    return e;
+    return h ? [h, e] : [e];
   }));
 }
 function drawBar() {
@@ -478,7 +577,7 @@ function drawBar() {
   const open = t.url && !t.secure && !t.loading && t.url.startsWith('http:');
   $('#shield').querySelector('use').setAttribute('href', open ? '#i-shield-bad' : '#i-shield'); $('#shield').title = open ? 'Not encrypted' : 'Site privacy';
   Object.assign($('#prog').style, { width: (t.loading ? Math.max(8, t.progress * 100) : 100) + '%', opacity: t.loading ? 1 : 0 });
-  $('#home').hidden = !!panel || !!t.url || !!t.term; $('#remote').hidden = panel !== 'remote'; $('#fail').hidden = !!panel || !t.err;
+  $('#home').hidden = !!panel || !!t.url || !!t.term; for (const n of ['remote', 'loads', 'tour']) $('#' + n).hidden = panel !== n; $('#fail').hidden = !!panel || !t.err;
   $('#settings').hidden = panel !== 'settings'; $('#ledger').hidden = panel !== 'ledger';
   drawTools();
   if (t.err) $('#fail p').textContent = `${t.err} ${t.url}`;
@@ -563,8 +662,8 @@ $('#shield').onclick = () => { if ($('#site').hidden) post('site'); else { $('#s
 
 // ---- bookmarks
 const when = d => new Date(d).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
-function openMenu() { if ($('#star').disabled || !mark) return; armed = dating = false; $('#bm').hidden = false; raw('focus'); drawMenu(); setTimeout(() => $('#bm button')?.focus(), 60); }
-function closeMenu() { if ($('#bm').hidden) return; $('#bm').hidden = true; post('popover', { value: {} }); post('nav', { text: 'focus' }); }
+function openMenu() { if ($('#star').disabled || !mark) return; closePop(); armed = dating = filing = false; $('#bm').hidden = false; raw('focus'); drawMenu(); setTimeout(() => $('#bm button')?.focus(), 60); }
+function closeMenu() { closePop(); if ($('#bm').hidden) return; $('#bm').hidden = true; post('popover', { value: {} }); post('nav', { text: 'focus' }); }
 function drawMenu() {
   if (!mark) return closeMenu();
   const m = $('#bm'), at = [...m.querySelectorAll('button')].indexOf(document.activeElement), k = mark.kind;
@@ -583,6 +682,8 @@ function drawMenu() {
     dating && el('div.days', {}, el('button', { onclick: act('remind', { value: 1 }) }, 'Tomorrow'), el('button', { onclick: act('remind', { value: 7 }) }, 'Next week'), date, el('button', { onclick: () => date.value ? act('remind', { value: date.value })() : date.focus() }, 'Set date'),
       mark.remind ? el('button', { onclick: act('remind', { value: '' }) }, 'Cancel reminder') : null),
     mark.kind === 'forever' || mark.stay ? small('key', mark.stay ? 'Stop staying signed in' : 'Stay signed in here', act(mark.stay ? 'unstay' : 'stay', {}, mark.stay ? 'You’ll be signed out a few minutes after leaving' : 'Your sign-in here is now kept, encrypted on this Mac'), mark.stay ? null : 'Keeps this site’s cookies, encrypted') : null,
+    small('folder', mark.folder ? 'In folder ' + mark.folder : 'Put in a folder', () => { filing = !filing; drawMenu(); }),
+    filing && el('div.days', {}, ...foldersOf(inBar()).filter(f => f !== mark.folder).map(f => el('button', { onclick: act('folder', { text: f }, 'Moved to ' + f) }, f)), mark.folder ? el('button', { onclick: act('folder', { text: '' }) }, 'Take out') : null, asks('New folder', '', v => act('folder', { text: v }, 'Moved to ' + v)())),
     small('spark', 'Find similar websites', () => { closeMenu(); toggleSide(true); send(`Find 5 websites similar to ${mark.site}. For each, give a link and one line on how it differs. Check that they exist.`); }, 'Asks the AI'),
     small('no', mark.never ? 'Allow saving automatically' : 'Never save automatically', act(mark.never ? 'always' : 'never')),
   ].filter(Boolean);
@@ -594,24 +695,24 @@ function drawMenu() {
   if (at >= 0) m.querySelectorAll('button')[at]?.focus();
   post('popover', { value: { X: x, Y: 5, W: w, H: m.offsetHeight } });
 }
-$('#bm').onkeydown = e => {
-  const b = [...$('#bm').querySelectorAll('button')], i = b.indexOf(document.activeElement);
+$('#bm').onkeydown = $('#pop').onkeydown = e => {
+  const b = [...e.currentTarget.querySelectorAll('button')], i = b.indexOf(document.activeElement);
   if (e.key === 'Escape') closeMenu(); else if (e.key === 'ArrowDown') b[(i + 1) % b.length].focus(); else if (e.key === 'ArrowUp') b[(i + b.length - 1) % b.length].focus(); else return;
   e.preventDefault();
 };
-addEventListener('pointerdown', e => { if (!e.target.closest?.('#bm,#star')) closeMenu(); }, true);
+addEventListener('pointerdown', e => { if (!e.target.closest?.('#bm,#star,#pop')) closeMenu(); }, true);
 function drawFavs() {
-  const chip = b => el('div.chip', {}, el('button', { title: b.url + (b.kind === 'auto' ? `\nSaved automatically, ${b.visits} visits` : '') + (b.remind ? '\nComing back ' + when(b.remind) : ''), onclick: () => post('go', { text: b.url }) }, fav(b.url), el('span', {}, b.title)),
-    el('button.x', { 'aria-label': 'Remove ' + b.title, title: 'Remove', onclick: () => post('unsave', { text: b.url }) }, icon('x')));
+  const chip = b => grab(el('div.chip', { 'data-mark': b.url }, el('button', { title: b.url + (b.kind === 'auto' ? `\nSaved automatically, ${b.visits} visits` : '') + (b.remind ? '\nComing back ' + when(b.remind) : ''), onclick: () => post('go', { text: b.url }) }, fav(b.url), el('span', {}, b.title)),
+    el('button.x', { 'aria-label': 'Remove ' + b.title, title: 'Remove', onclick: () => post('unsave', { text: b.url }) }, icon('x'))), b);
   const sec = (t, l) => l.length ? [t && el('h2', {}, t), el('div', {}, ...l.map(chip))] : [];
-  $('#favs').replaceChildren(...[...sec('', book.items.filter(b => b.kind !== 'later').slice(0, 40)), ...sec('For later', book.items.filter(b => b.kind === 'later'))].filter(Boolean));
+  $('#favs').replaceChildren(...[...sec('', inBar().filter(b => !b.folder).slice(0, 40)), ...foldersOf(inBar()).flatMap(f => { const [h, d] = sec(f, inBar().filter(b => b.folder === f)); h.prepend(icon('folder')); h.dataset.folder = f; h.oncontextmenu = e => { e.preventDefault(); folderMenu(f, e); }; if (d.children.length > 12) { const n = d.children.length - 11; [...d.children].slice(11).forEach(c => c.remove()); d.append(el('div.chip', {}, el('button', { onclick: e => openFolder(f, e.currentTarget) }, `${n} more`))); } return [h, d]; }), ...sec('For later', book.items.filter(b => b.kind === 'later'))].filter(Boolean));
 }
 let due = null;
 { const [o, t, d] = $('#due').querySelectorAll('button');
   o.onclick = () => { closePanels(); post('openDue', { text: due.url }); }; t.onclick = () => post('remind', { text: due.url, value: 1 }); d.onclick = () => post('remind', { text: due.url, value: '' }); }
 
 // ---- panels
-function show(p) { closeMenu(); panel = panel === p ? '' : p; if (panel === 'settings') drawSettings(); if (panel === 'ledger') drawLedger(); if (panel === 'remote') { drawRemote(); if (Date.now() - nearAt > 30000) scan(); } if (!find.hidden) { find.hidden = true; unfind(); } $('#page').scrollTop = 0; post('overlay', { on: !!panel }); draw(); }
+function show(p) { closeMenu(); panel = panel === p ? '' : p; if (panel === 'settings') drawSettings(); if (panel === 'ledger') drawLedger(); if (panel === 'loads') drawLoads(); if (panel === 'tour') drawTour(0); else unpoint(); if (panel === 'remote') { drawRemote(); if (Date.now() - nearAt > 30000) scan(); } if (!find.hidden) { find.hidden = true; unfind(); } $('#page').scrollTop = 0; post('overlay', { on: !!panel }); draw(); }
 function closePanels() { if (panel) show(panel); }
 const save = v => post('settings', { value: v });
 const sw = (name, on) => el('input.sw', { type: 'checkbox', checked: on, onchange: e => save({ [name]: e.target.checked }) });
@@ -640,6 +741,13 @@ function drawSettings() {
     row('Router', 'Decides who does the work. Sees your words, never page content.', pickBtn('router', S.router)),
     ...slots.flatMap(s => [row(s.name, [s.about, scored(s.id, S.slots[s.id])].filter(Boolean).join('. '), pickBtn(s.id, S.slots[s.id])), ...tips.filter(t => t.slot === s.id).map(t => row('Suggestion: ' + shortName(t.model), 'It ' + t.why + '.', el('button.btn.pri', { onclick: () => useTip(t) }, 'Use it')))]),
     Object.keys(results).length ? row('Your results', 'How many tasks each model finished, their cost and time. Nothing about the tasks themselves. Encrypted on this Mac and never sent.', el('button.btn', { onclick: () => post('resultsClear') }, 'Forget')) : null,
+    el('h2', {}, 'AIs on this Mac'), el('p', {}, 'With Ollama or LM Studio running, its AIs appear in the model list under This Mac. What you ask them never leaves this Mac and costs nothing.'),
+    row('Use AIs on this Mac', S.localAI ? 'Answers at ' + S.localURL : '', sw('localAI', S.localAI)),
+    row('Find them', localMsg || 'Looks at the usual addresses on this Mac, or the one you write here.', localAt, el('button.btn', { onclick: () => { localMsg = 'Looking…'; post('localFind', { text: localAt.value }); drawSettings(); } }, 'Find')),
+    el('h2', {}, 'Chats and voice'),
+    row('Keep chats', 'Saves your chats encrypted on this Mac, without page content or anything an AI made. Off, a chat is gone when you quit. Chats kept earlier stay until you delete them.', sw('saveChats', S.saveChats)),
+    row('Translate selected text into', '', choose('language', ['English', 'Arabic', 'French', 'Spanish', 'German', 'Italian', 'Portuguese', 'Turkish', 'Urdu', 'Hindi', 'Persian', 'Russian', 'Chinese', 'Japanese', 'Korean'].map(x => [x, x]))),
+    row('Dictation', 'The AI that turns your voice into text. The recording goes to it through OpenRouter when you press Done, and is not saved.', specials.transcription ? choose('voice', [['', 'Automatic'], ...specials.transcription.filter(m => m.zdr || !S.zdr).map(m => [m.id, m.name])]) : el('button.btn', { onclick: () => post('specials', { text: 'transcription' }) }, S.voice ? shortName(S.voice) : 'Automatic')),
     el('h2', {}, 'Bars'),
     row('Tabs', 'The tools bar also has a button for this.', choose('tabBar', [['bottom', 'Bottom'], ['top', 'Top']])),
     row('Bookmark bar', 'Drag its handle to move it to another side.', choose('bookmarkBar', SIDES)),
@@ -652,6 +760,7 @@ function drawSettings() {
     row('Zero data retention only', 'Use only providers that keep nothing after answering. Some models are unavailable.', sw('zdr', S.zdr)),
     row('No training on your data', 'Skip providers that may store or train on requests.', sw('denyTraining', S.denyTraining)),
     row('Spending limit', 'The AI pauses and asks when one task has cost this much.', choose('taskLimit', [[.25, '$0.25 per task'], [.5, '$0.50 per task'], [1, '$1 per task'], [3, '$3 per task'], [10, '$10 per task'], [0, 'No limit']], true)),
+    row('Monthly limit', 'Chat, forms and everything else stop and ask once your key has spent this much in a calendar month, here or in other apps. Going over needs your OK.', choose('monthLimit', [[0, 'No limit'], [5, '$5 a month'], [10, '$10 a month'], [20, '$20 a month'], [50, '$50 a month'], [100, '$100 a month'], ...([0, 5, 10, 20, 50, 100].includes(S.monthLimit) ? [] : [[S.monthLimit, '$' + S.monthLimit + ' a month']])], true)),
     el('h2', {}, 'Browsing privacy'),
     row('Remove cookies after leaving a site', 'Cookies and site data are only ever kept in memory. The short wait lets sign-ins that pass through another site finish.', choose('cookieMinutes', [[1, 'After 1 minute'], [5, 'After 5 minutes'], [15, 'After 15 minutes'], [60, 'After 1 hour']], true)),
     ...(book.stay || []).map(s => row(s, 'You stay signed in here. Its cookies are encrypted on this Mac.', el('button.btn', { onclick: () => post('unstay', { text: s }) }, 'Stop'))),
@@ -660,14 +769,26 @@ function drawSettings() {
     row('Fraudulent site warnings', 'Checks addresses against a list, which sends partial, hashed addresses to a safe-browsing service. Off means nothing is sent. Applies to new tabs.', sw('fraudWarnings', S.fraudWarnings)),
     row('Bookmark websites I visit twice', 'To notice a second visit, the browser keeps an encrypted list of site names you visited once, for up to 90 days. Turning this off deletes that list.', sw('autoBookmarks', S.autoBookmarks)),
     ...book.never.map(s => row(s, 'Never saved automatically', el('button.btn', { onclick: () => post('always', { text: s }) }, 'Allow again'))),
+    row('Import bookmarks', imported || 'From another browser on this Mac, with its folders. Only its bookmarks are read, once, and nothing leaves this Mac. Ones you already have are skipped.', found ? el('div.stack', {}, ...found.map(b => el('button.btn', { onclick: () => { imported = 'Reading the bookmarks of ' + b.name; post('import', { text: b.id }); drawSettings(); } }, 'From ' + b.name)), el('button.btn', { onclick: () => imFile.click() }, 'From a file'), imFile) : el('button.btn.pri', { onclick: () => post('importList') }, 'Import')),
+    row('Export bookmarks', 'A standard file that Safari, Chrome, Firefox, Opera and others can import. It is not encrypted.', el('button.btn', { disabled: !book.items.length, onclick: () => post('export') }, 'Export')),
     row('Delete all bookmarks', `${book.items.length} saved, encrypted on this Mac.`, el('button.btn.danger', { onclick: wipe }, 'Delete')),
     row('Search engine', '', choose('search', [['duckduckgo', 'DuckDuckGo'], ['brave', 'Brave Search'], ['startpage', 'Startpage'], ['kagi', 'Kagi'], ['google', 'Google'], ['bing', 'Bing']])),
-    row('Erase everything', 'Closes all tabs and forgets cookies, the chat, the ledger, sites visited once and every kept sign-in. Bookmarks and settings stay.', el('button.btn.danger', { onclick: erase }, 'Erase now')),
+    row('Erase everything', 'Closes all tabs and forgets cookies, every chat, the ledger, sites visited once and every kept sign-in. Bookmarks and settings stay.', el('button.btn.danger', { onclick: erase }, 'Erase now')),
+    el('h2', {}, 'Move to another Mac'), el('p', {}, 'A backup holds your bookmarks, settings and saved computers, encrypted with a password you choose. It never holds your API key, sign-ins, tabs or chats. Without the password nobody can open it, not even you.'),
+    row('Save a backup', 'At least 10 characters.', el('div.stack', {}, bkPw, bkPw2), el('button.btn', { onclick: () => { if (bkPw.value !== bkPw2.value) return toast('The two passwords are not the same'); if (bkPw.value.length < 10) return toast('Use a password of at least 10 characters'); post('backup', { text: bkPw.value }); bkPw.value = bkPw2.value = ''; } }, 'Save backup')),
+    row('Restore a backup', 'Adds its bookmarks to yours and replaces your settings.', bkIn, el('button.btn', { onclick: () => bkIn.value ? bkFile.click() : toast('Write the password of the backup first') }, 'Choose file'), bkFile),
     el('h2', {}, 'About'),
+    row('Tour', 'Six short steps.', el('button.btn', { onclick: () => show('tour') }, 'Show')),
     row('Kuwait Cocktail ' + version, upd || 'Checking asks GitHub for the newest version number.', upd && newVer ? el('button.btn.pri', { onclick: getUpdate }, 'Update') : el('button.btn', { onclick: askUpdate }, 'Check for updates')),
     row('Look for updates every day', 'Once a day, asks GitHub for the newest version number, and lights up the update button if there is one. Listed in the ledger.', sw('autoUpdate', S.autoUpdate))].filter(Boolean));
   $('#page').scrollTop = at;
 }
+// Kept outside the page so that redrawing it does not lose what is being typed.
+const field1 = (label, type = 'password') => el('input', { type, placeholder: label, ariaLabel: label, autocomplete: 'off', spellcheck: false });
+const bkPw = field1('Password'), bkPw2 = field1('Same password again'), bkIn = field1('Password of the backup'), localAt = field1('127.0.0.1:11434', 'text'); let localMsg = '';
+const bkFile = el('input', { type: 'file', hidden: true, onchange: async () => { const f = bkFile.files[0]; bkFile.value = ''; if (!f) return; if (f.size > 64 << 20) return toast('This is not a backup'); toast('Opening the backup'); post('restore', { text: bkIn.value, value: await f.text() }); bkIn.value = ''; } });
+let found = null, imported = '';
+const imFile = el('input', { type: 'file', accept: '.html,.htm,.plist,.json', hidden: true, onchange: () => { const f = imFile.files[0]; imFile.value = ''; if (!f) return; if (f.size > 64 << 20) return toast('This is not a bookmarks file'); const r = new FileReader(); r.onload = () => post('import', { value: r.result }); r.readAsDataURL(f); } });
 const askUpdate = () => { toast('Asking GitHub'); post('update'); };
 const getUpdate = () => post('updateGet');
 $('#upd').onclick = () => newVer ? getUpdate() : askUpdate();
@@ -689,6 +810,32 @@ function drawLedger() {
       return d;
     }));
   if (!find.hidden) findHere(0);
+}
+
+// ---- downloads
+const loads = new Map();
+function drawLoads() {
+  const l = [...loads.values()].reverse(), say = d => d.state === 'going' ? kb(d.got) + (d.size > 0 ? ' of ' + kb(d.size) : '') : d.state === 'failed' ? 'Failed: ' + d.error : d.state === 'stopped' ? 'Stopped' : kb(d.size || d.got);
+  $('#loads').replaceChildren(el('header', {}, el('h1', {}, 'Downloads'), l.some(d => d.state !== 'going') ? el('button.btn', { style: 'margin-right:8px', onclick: () => { for (const d of l) if (d.state !== 'going') loads.delete(d.id); post('loadsClear'); drawLoads(); } }, 'Clear list') : null, el('button.btn', { onclick: () => show('loads') }, 'Done')),
+    el('p', {}, 'This list is forgotten when you quit. The files stay.'),
+    ...(l.length ? l.map(d => el('div.ld', {}, el('b', { dir: 'auto' }, d.name), el('small', {}, [d.from, say(d)].filter(Boolean).join(' · ')), d.state === 'going' ? el('button.btn', { onclick: () => post('loadDo', { id: d.id, text: 'stop' }) }, 'Cancel') : d.state === 'done' || d.state === 'saved' ? el('button.btn', { onclick: () => post('loadDo', { id: d.id, text: 'show' }) }, 'Show in Finder') : null,
+      d.state === 'going' ? el('progress', d.size > 0 ? { max: d.size, value: d.got } : {}) : null)) : [el('p', {}, 'Nothing downloaded yet.')]));
+}
+
+// ---- tour
+const TOUR = [
+  ['shield', 'Private from the start', 'Cookies stay in memory and go when you leave a site. Trackers are blocked. There is no history list, and nothing is sent anywhere without being listed in the privacy ledger.', '#shield'],
+  ['chat', 'An assistant that does things', 'Ask a question, or tell it what to do: “Compare these three laptops”, “Fill in this form with me”. It asks before it reads a site, and before anything big. It runs on your own OpenRouter key, or on an AI on this Mac.', '#aside'],
+  ['spark', 'Pictures, speech, video and more', 'Choose another kind of AI here and fill in its form. The expected cost is shown before you press the button. Or simply ask for a picture in the chat.', '#other'],
+  ['star-on', 'One button for bookmarks', 'Keep a page, save it for later, or visit it once and forget it. Drag bookmarks to reorder them, or onto a folder.', '#star'],
+  ['view-grid', 'Tabs your way', 'Show one tab or four. Right-click a tab to group it or move it to its own window. Tabs the assistant opens get a group of their own.', '#views'],
+  ['new', 'Ask about what you select', 'Select text on any page, right-click and choose Ask AI to explain, translate or rewrite it.', ''],
+];
+let tourAt = 0;
+const unpoint = () => document.querySelector('.point')?.classList.remove('point');
+function drawTour(i) {
+  tourAt = i; unpoint(); const [ic, t, p, at] = TOUR[i], end = () => { save({ toured: true }); show('tour'); if (!key.set) toggleSide(true); }; if (at) $(at)?.classList.add('point');
+  $('#tour').replaceChildren(icon(ic), el('h1', {}, t), el('p', {}, p), el('div.acts', {}, i ? el('button.btn', { onclick: () => drawTour(i - 1) }, 'Back') : el('button.btn', { onclick: end }, 'Skip'), i < TOUR.length - 1 ? el('button.btn.pri', { onclick: () => drawTour(i + 1) }, 'Next') : el('button.btn.pri', { onclick: end }, 'Start browsing')), el('div.dots', {}, `${i + 1} of ${TOUR.length}`));
 }
 
 // ---- model results
@@ -791,6 +938,7 @@ $('#ktabs').onkeydown = e => {
 };
 function pick(id) {
   if (pickKind) { const m = specials[pickKind].find(m => m.id === id); openForm(m); usedAI({ id, name: nameOf(m), kind: m.kind }); $('#picker').hidden = true; return; }
+  if (pickFor.startsWith('cmp')) { cmp[+pickFor.slice(3)] = id; $('#picker').hidden = true; drawCmp(); return; }
   if (!pickFor) { closeForm(); usedAI(chatAI(id)); }
   if (!pickFor) save({ model: id }); else if (pickFor === 'router') save({ router: id }); else save({ slots: { ...S.slots, [pickFor]: id } });
   $('#picker').hidden = true;
@@ -799,12 +947,12 @@ function drawModels() {
   tip(null);
   $('#ktabs').hidden = !!pickFor; $('#ktabs').replaceChildren(...KINDS.map(([k, t, about]) => el('button', { type: 'button', role: 'tab', title: about, tabIndex: k === pickKind ? 0 : -1, 'aria-selected': k === pickKind, onclick: () => setKind(k) }, t)));
   const list = pickKind ? specials[pickKind] : models, fault = pickKind ? specErr[pickKind] : modelErr;
-  const q = $('#picker input').value.toLowerCase().split(/\s+/).filter(Boolean), now = pickKind ? spec?.id : !pickFor ? S.model : pickFor === 'router' ? S.router : S.slots[pickFor], L = [];
+  const q = $('#picker input').value.toLowerCase().split(/\s+/).filter(Boolean), now = pickKind ? spec?.id : !pickFor ? S.model : pickFor === 'router' ? S.router : pickFor.startsWith('cmp') ? cmp[+pickFor.slice(3)] : S.slots[pickFor], L = [];
   if (pickKind && !q.length) L.push(el('p.what', {}, kindOf(pickKind)[2] + '. Choose a model to fill in its form.'));
   if (!pickFor && !pickKind && !q.length) L.push(el('button.m' + (now === 'auto' ? '.on' : ''), { onclick: () => pick('auto') }, 'Auto', el('small', {}, 'The router picks the best model for each task')));
   if (!list) L.push(el('p', { style: 'padding:8px;color:var(--dim)' }, fault || 'Loading models from OpenRouter'), fault && el('button.btn', { onclick: () => { loadModels(); drawModels(); } }, 'Try again'));
   else {
-    const fit = list.filter(m => (pickKind || m.tools || pickFor === 'router') && q.every(w => (m.name + ' ' + m.id + ' ' + (m.good ?? m.about)).toLowerCase().includes(w)));
+    const fit = list.filter(m => (pickKind || m.tools || pickFor === 'router' || pickFor.startsWith('cmp')) && q.every(w => (m.name + ' ' + m.id + ' ' + (m.good ?? m.about)).toLowerCase().includes(w)));
     for (const [who, l] of makers(fit, list)) L.push(el('div.mk', { role: 'group', 'aria-label': who }, el('b', {}, who, l.word && l.word !== who ? el('small', {}, ' ' + l.word) : null), ...l.map(({ m, s }) => {
       const no = S.zdr && !m.zdr;
       return el('button' + (m.id === now ? '.on' : '') + (no ? '.no' : ''), { 'data-id': m.id, 'aria-label': m.name, 'aria-disabled': no && !pickKind, onclick: () => no && !pickKind ? toast('Blocked by Zero data retention only, in Settings') : pick(m.id) }, s);
@@ -844,8 +992,8 @@ function tip(b) {
     if (!b.isConnected) return;
     const n = m.context, size = n >= 1e6 ? +(n / 1e6).toFixed(1) + 'M' : Math.round(n / 1e3) + 'K';
     t.replaceChildren(...[el('b', { dir: 'auto' }, m.name), m.good && el('p', {}, 'Good for ' + m.good + '.'), m.about && el('p.d', { dir: 'auto' }, m.about),
-      m.kind ? m.price && el('p', {}, m.price) : el('p', {}, [`$${+m.in.toFixed(2)} in, $${+m.out.toFixed(2)} out per million tokens`, m.vision ? 'sees images' : 'text only', n && `reads ${size} tokens`].filter(Boolean).join(' · ')),
-      el('p', {}, m.zdr ? 'Zero retention.' : S.zdr ? m.kind ? 'May retain data. The form asks before anything is sent.' : 'May retain data, so your settings block it.' : 'May retain data.')].filter(Boolean));
+      m.kind ? m.price && el('p', {}, m.price) : el('p', {}, m.local ? 'Free, and private: it runs on this Mac.' : [`$${+m.in.toFixed(2)} in, $${+m.out.toFixed(2)} out per million tokens`, m.vision ? 'sees images' : 'text only', n && `reads ${size} tokens`].filter(Boolean).join(' · ')),
+      el('p', {}, m.local ? '' : m.zdr ? 'Zero retention.' : S.zdr ? m.kind ? 'May retain data. The form asks before anything is sent.' : 'May retain data, so your settings block it.' : 'May retain data.')].filter(Boolean));
     t.hidden = false;
     const p = $('#picker').getBoundingClientRect(), r = b.getBoundingClientRect(), h = t.offsetHeight, below = r.bottom - p.top + 6;
     t.style.top = (below + h < p.height - 6 ? below : Math.max(6, r.top - p.top - h - 6)) + 'px';
@@ -896,7 +1044,7 @@ function drawAIs() {
 // ---- specialized models
 // The form comes from what OpenRouter says the model accepts. Results stay in the
 // chat, in memory, until it is cleared or the user saves them.
-let spec = null, makeId = 0;
+let spec = null, makeId = (1 + Math.floor(Math.random() * 1e6)) * 1000, estId = 0, handoff = null; // IDs never meet those of other windows
 const made = new Map(), blobs = new Set();
 const fold = v => { $('#form').classList.toggle('fold', v); log.scrollTop = log.scrollHeight; }; // leaves room for the result
 function closeForm() { spec = null; $('#form').hidden = true; $('#form').replaceChildren(); $('#comp').hidden = false; if (S) drawModel(); }
@@ -909,15 +1057,15 @@ function openForm(m, keep = spec?.kind === m.kind ? typed() : {}) {
     if (f.type === 'files') {
       const l = Array.isArray(was) ? was.filter(x => x.data.startsWith('data:' + f.accept.replace('*', ''))).slice(0, f.max) : [], row = el('div.files');
       const draw = () => row.replaceChildren(...l.map((x, i) => el('span', {}, x.data.startsWith('data:image') ? el('img', { src: x.data, alt: '' }) : null, x.name, el('button', { type: 'button', ariaLabel: 'Remove ' + x.name, onclick: () => { l.splice(i, 1); draw(); } }, icon('x')))),
-        l.length < f.max ? el('button.btn', { type: 'button', onclick: () => inp.click() }, l.length ? 'Add' : 'Choose file') : '');
+        l.length < f.max ? el('button.btn', { type: 'button', onclick: () => inp.click() }, l.length ? 'Add' : 'Choose file') : '', l.length < f.max && f.accept === 'audio/*' ? el('button.btn', { type: 'button', onclick: () => { recTo = box; post('mic', { text: recOn ? 'file' : 'start' }); } }, 'Record') : '');
       const take = files => { for (const x of files) {
         if (l.length >= f.max) { toast(`At most ${f.max} here`); break; }
         if (x.size > 25 << 20) { toast(x.name + ' is larger than 25 MB'); continue; }
         if (!x.type.startsWith(f.accept.replace('*', ''))) { toast(x.name + ' is not the right kind of file'); continue; }
-        const r = new FileReader(); r.onload = () => { if (l.length < f.max) { l.push({ name: x.name || 'Pasted picture', data: r.result }); draw(); } }; r.readAsDataURL(x);
+        const r = new FileReader(); r.onload = () => { if (l.length < f.max) { l.push({ name: x.name || 'Pasted picture', data: r.result }); draw(); cost(); } }; r.readAsDataURL(x);
       } };
       const inp = el('input', { type: 'file', accept: f.accept, multiple: f.max > 1, hidden: true, onchange: () => { take(inp.files); inp.value = ''; } });
-      draw(); get[f.name] = () => l; box = el('div.fl', { role: 'group', ariaLabel: f.label }, name, row, inp, note()); box.take = take; box.accept = f.accept.replace('*', '');
+      draw(); get[f.name] = () => l; box = el('div.fl', { role: 'group', ariaLabel: f.label }, name, row, inp, note()); box.put = x => { if (l.length >= f.max) l.pop(); l.push(x); draw(); cost(); }; box.take = take; box.accept = f.accept.replace('*', '');
       if (f.accept === 'image/*') pics ??= { add(x) { if (l.length >= f.max) l.pop(); l.push(x); draw(); } };
     } else if (f.type === 'toggle') {
       const i = el('input.sw', { type: 'checkbox', checked: was ?? f.start === 'true' }); get[f.name] = () => i.checked; box = el('label.tg', {}, name, i);
@@ -930,19 +1078,27 @@ function openForm(m, keep = spec?.kind === m.kind ? typed() : {}) {
     }
     box.when = f.when; box.small = ['choice', 'number', 'toggle'].includes(f.type) || f.type === 'files' && f.max === 1 && !f.need; return boxes[f.name] = box;
   };
+  let costT; function cost() { clearTimeout(costT); costT = setTimeout(() => { if (spec === m) post('estimate', { id: ++estId, text: m.id, value: { kind: m.kind, values: Object.fromEntries(Object.entries(values()).map(([n, v]) => [n, Array.isArray(v) ? v.map(x => ({ name: x.name })) : v])) } }); }, 350); }
   const sift = () => { const k = get.type?.(); for (const b of Object.values(boxes)) if (b.when) b.hidden = b.when !== k; };
   const group = l => { const out = []; for (const f of l) { const b = field(f); if (!b.small) out.push(b); else { const last = out.at(-1); if (last?.className === 'two') last.append(b); else out.push(el('div.two', {}, b)); } } return out; };
-  const more = m.fields.filter(f => f.more), risky = S.zdr && !m.zdr, ok = el('input', { type: 'checkbox', onchange: () => bad.hidden = true }), bad = el('div.bad', { role: 'alert', hidden: true });
+  const more = m.fields.filter(f => f.more), risky = S.zdr && !m.zdr, ok = el('input', { type: 'checkbox', onchange: () => bad.hidden = true }), bad = el('div.bad', { role: 'alert', hidden: true }), est = el('b', { id: 'est', role: 'status' }, 'Cost: working it out');
   F.replaceChildren(...[
     el('header', {}, el('div', {}, el('small', {}, kindOf(kind)[1]), el('b', { title: m.name }, m.name)), el('button.btn.show', { type: 'button', onclick: () => fold(false) }, 'Show form'), el('button.btn', { type: 'button', onclick: () => openPicker('', kind) }, 'Change'), el('button.ib', { type: 'button', title: 'Back to chat', ariaLabel: 'Back to chat', onclick: () => { closeForm(); ta.focus(); } }, icon('x'))),
     ...group(m.fields.filter(f => !f.more)),
     more.length ? el('details', {}, el('summary', {}, 'More options'), el('div', {}, ...group(more))) : null,
     risky ? el('div.warn', {}, 'This model’s providers may keep what you send. Your zero data retention setting normally blocks it.', el('label', {}, ok, 'Allow it for this request')) : null,
-    el('div.foot', {}, bad, el('button.btn.pri', {}, verb),
-    el('small', {}, `Sends what you fill in here to OpenRouter. ${m.price ? `Costs ${m.price}. ` : ''}`, el('a', { href: '#', onclick: e => { e.preventDefault(); post('open', { text: 'https://openrouter.ai/' + m.id }); } }, 'See price')))].filter(Boolean));
+    el('div.foot', {}, el('div.with', { id: 'recbar', hidden: true }), bad, est, el('button.btn.pri', {}, verb),
+    el('small', {}, `Sends what you fill in here to OpenRouter. ${m.price ? `Its price: ${m.price}. ` : ''}`, el('a', { href: '#', onclick: e => { e.preventDefault(); post('open', { text: 'https://openrouter.ai/' + m.id }); } }, 'See price')))].filter(Boolean));
   fold(false); sift();
   const values = () => Object.fromEntries(Object.entries(get).filter(([n]) => !boxes[n].hidden).map(([n, g]) => [n, g()]));
   typed = () => Object.fromEntries(Object.entries(get).map(([n, g]) => [n, g()])); F.addPicture = x => pics?.add(x);
+  F.oninput = F.onchange = cost; cost();
+  if (handoff?.kind === kind) {
+    const h = handoff; handoff = null; let done = !h.text && !h.file;
+    if (h.text) for (const n of ['prompt', 'input', 'text', 'texts', 'documents', 'query']) { const i = boxes[n]?.querySelector('textarea, input:not([type=checkbox]):not([type=file])'); if (i && !done) { i.value = h.text; done = true; } }
+    if (h.file) { const b = Object.values(boxes).find(b => b.put && h.file.data.startsWith('data:' + b.accept)); if (b) { b.put(h.file); done = true; } }
+    if (!done) toast('This model does not take that. Choose another one'); cost();
+  }
   const into = files => { for (const x of files) { const b = Object.values(boxes).find(b => b.take && x.type.startsWith(b.accept)); if (b) b.take([x]); else toast('This model does not take that kind of file'); } };
   F.onpaste = e => { if (e.clipboardData?.files.length) { e.preventDefault(); into(e.clipboardData.files); } };
   F.ondragover = e => { e.preventDefault(); F.classList.add('over'); }; F.ondragleave = () => F.classList.remove('over'); F.ondrop = e => { e.preventDefault(); F.classList.remove('over'); into(e.dataTransfer.files); };
@@ -955,18 +1111,18 @@ function openForm(m, keep = spec?.kind === m.kind ? typed() : {}) {
   };
   F.hidden = false; $('#comp').hidden = true; drawModel(); if (!sideOpen) toggleSide(true); setTimeout(() => F.querySelector('textarea, input:not([type=file]), select')?.focus(), 80);
 }
-function make(m, values, allow) {
+function make(m, values, allow, over) {
   const id = ++makeId, said = ['prompt', 'input', 'instructions', 'query'].map(n => values[n]).find(Boolean) || Object.values(values).find(v => Array.isArray(v) && v.length)?.map(x => x.name).join(', ') || kindOf(m.kind)[1];
   add(el('div.me', { dir: 'auto' }, said.length > 400 ? said.slice(0, 400) + '…' : said)); log.scrollTop = log.scrollHeight;
-  const note = el('span', {}, 'Working…'), t0 = Date.now(), x = { m, step: '' };
+  const note = el('span', {}, 'Working…'), t0 = Date.now(), x = { m, step: '', again: () => make(m, values, allow, true) };
   x.e = add(el('div.made', {}, el('small', {}, m.name), el('div.st.run', {}, el('i'), note), el('div.acts', {}, el('button.btn', { onclick: () => post('makeStop', { id }) }, 'Stop')), m.kind === 'video' ? el('small', {}, 'Takes a few minutes. You can go on using the chat. Stopping does not cancel the charge once OpenRouter has started.') : null));
   x.t = setInterval(() => note.textContent = `Working… ${Math.round((Date.now() - t0) / 1000)} s${x.step ? ', ' + x.step : ''}`, 1000);
-  usedAI({ id: m.id, name: nameOf(m), kind: m.kind }); made.set(id, x); log.scrollTop = log.scrollHeight; post('make', { id, text: m.id, value: { kind: m.kind, values, allow } });
+  usedAI({ id: m.id, name: nameOf(m), kind: m.kind }); made.set(id, x); log.scrollTop = log.scrollHeight; post('make', { id, text: m.id, value: { kind: m.kind, values, allow, over } });
 }
 function showMade(d) {
   const x = made.get(d.id); if (!x) return; clearInterval(x.t); const o = d.out, b = atEnd();
   const kids = [el('small', {}, x.m.name + (o.cost ? ', ' + usd(o.cost) : ''))], acts = el('div.acts');
-  if (d.error) { kids.push(el('div.err', {}, d.error)); if (spec?.id === x.m.id) fold(false); }
+  if (d.error) { kids.push(el('div.err', {}, d.error)); if (spec?.id === x.m.id) fold(false); if (d.over) { acts.append(el('button.btn', { onclick: () => { acts.remove(); x.again(); } }, 'Go over my limit this once')); kids.push(acts); } }
   else {
     if (o.text) kids.push(el(x.m.kind === 'decisions' ? 'b' : 'div.out', { dir: 'auto' }, o.text));
     for (const r of o.rows || []) kids.push(el('div.bar', {}, el('span', { dir: 'auto' }, r.label), el('span', {}, r.value), el('i', { style: `--w: ${Math.round(r.share * 100)}%` })));
@@ -981,9 +1137,22 @@ function showMade(d) {
       acts.prepend(el('button.btn', { onclick: () => post('makeSave', { id: d.id, value: i }) }, (t === 'application' ? 'Save numbers' : 'Save') + n));
     });
     if (o.text && x.m.kind === 'transcription') acts.append(el('button.btn', { onclick: () => copyText(o.text) }, 'Copy'));
+    const f0 = (o.files || [])[0], mime = f0?.mime.split('/')[0];
+    if (mime && mime !== 'application' && f0.mime !== 'image/svg+xml') acts.append(sendTo({ name: 'Result of ' + x.m.name, file: { name: f0.name, data: `data:${f0.mime};base64,${f0.data}` } }));
+    else if (o.text) acts.append(sendTo({ name: 'Result of ' + x.m.name, text: o.text }));
     if (acts.childNodes.length) kids.push(acts);
   }
   x.e.replaceChildren(...kids); if (b) { log.scrollTop = log.scrollHeight; x.e.querySelectorAll('img').forEach(i => i.onload = () => log.scrollTop = log.scrollHeight); }
+}
+// A result of one AI becomes the input of another.
+function sendTo(r) {
+  const k = r.file?.data.slice(5).split('/')[0], to = k === 'image' ? ['', 'image', 'video'] : k === 'audio' ? ['transcription', 'video'] : k === 'video' ? ['video'] : ['', 'image', 'video', 'speech', 'decisions', 'rerank', 'embeddings'];
+  const s = el('select', { ariaLabel: 'Send to another AI' }, el('option', { value: '-' }, 'Send to…'), ...to.map(x => el('option', { value: x }, x ? kindOf(x)[1] : 'Chat')));
+  s.onchange = () => { const v = s.value; s.value = '-'; give(v, r); }; return s;
+}
+function give(kind, r) {
+  if (!kind) { closeForm(); post('quote', { value: { name: r.name, text: r.text || '', image: r.file?.data || '' } }); return; }
+  handoff = { kind, text: r.text, file: r.file }; const a = (S.ais || []).find(x => x.kind === kind); if (a) switchAI(a); else openPicker('', kind);
 }
 function copyText(t) { const a = el('textarea', { value: t }); document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); toast('Copied'); }
 function dropMade() { for (const x of made.values()) clearInterval(x.t); made.clear(); for (const u of blobs) URL.revokeObjectURL(u); blobs.clear(); }
@@ -1044,14 +1213,67 @@ function md(src) {
   return out;
 }
 log.onclick = e => { const a = e.target.closest('a[data-u]'); if (a) post('open', { text: a.dataset.u }); };
-function send(t) { t = t.trim(); if (!t) return; if (!key.set) { drawEmpty(); toast('Add your OpenRouter key first'); return; } if (S) usedAI(chatAI(S.model)); post('send', { text: t }); }
+// ---- what goes with the next message
+function drawQuote(q) {
+  const e = $('#quote'); e.hidden = !q; if (!q) return e.replaceChildren();
+  e.replaceChildren(...[q.image ? el('img', { src: q.image, alt: '' }) : null, el('span', {}, q.name, q.text ? el('small', { dir: 'auto' }, q.text.slice(0, 200)) : null), el('button.ib', { type: 'button', ariaLabel: 'Remove', onclick: () => post('quote', { value: null }) }, icon('x'))].filter(Boolean));
+  closeForm(); if (!sideOpen) toggleSide(true); else { raw('focus'); setTimeout(() => ta.focus(), 60); }
+}
+// ---- microphone
+let recOn = false, recTo = null;
+$('#mic').onclick = () => { if (recOn) return post('mic', { text: 'text' }); if (!key.set) return toast('Add your OpenRouter key first. It turns the recording into text'); recTo = null; post('mic', { text: 'start' }); };
+function drawMic(d) {
+  const e = recTo?.isConnected ? $('#recbar') : $('#micbar'), b = (t, c, pri) => el('button.btn' + (pri ? '.pri' : ''), { type: 'button', onclick: () => post('mic', { text: c }) }, t);
+  recOn = d.state === 'on'; $('#mic').classList.toggle('on', recOn); $('#micbar').hidden = true; if ($('#recbar')) $('#recbar').hidden = true;
+  if (d.error) toast(d.error);
+  if (recOn) e.replaceChildren(el('i.rec'), el('span', {}, 'Listening', el('small', { style: 'white-space:normal' }, recTo ? 'Nothing is sent until you press the button below.' : d.keeps ? `${d.model} may keep recordings, which your zero data retention setting blocks. Choose another for dictation in Settings.` : d.model ? `Done sends the recording to ${d.model} through OpenRouter.` : 'Nothing has been sent yet.')), b('Cancel', 'drop'), recTo ? b('Done', 'file', true) : b('Done', 'text', true));
+  else if (d.state === 'working') e.replaceChildren(el('span', {}, 'Turning it into text…'));
+  if (recOn || d.state === 'working') e.hidden = false;
+  if (d.state === 'file' && recTo?.isConnected) recTo.put({ name: d.name, data: d.data });
+  if (d.state === 'text') { if (!d.text) toast('No speech was heard'); else { ta.value = (ta.value.trim() ? ta.value.trim() + ' ' : '') + d.text.trim(); ta.oninput(); ta.focus(); } }
+}
+// ---- one question to several AIs
+let cmp = null; const rounds = new Map();
+$('#cmpb').onclick = () => { if (cmp) cmp = null; else { cmp = [...new Set([S.model !== 'auto' && S.model, ...(S.ais || []).filter(a => !a.kind && a.id !== 'auto').map(a => a.id), ...Object.values(S.slots)].filter(Boolean))].slice(0, 2); } drawCmp(); ta.focus(); };
+function drawCmp() {
+  const e = $('#cmp'); e.hidden = !cmp; $('#cmpb').classList.toggle('on', !!cmp); ta.placeholder = cmp ? 'One question for all of them' : 'Ask, or tell it what to do'; if (!cmp) return;
+  e.replaceChildren(...cmp.map((id, i) => el('button.pick', { type: 'button', title: 'Choose another AI', onclick: () => openPicker('cmp' + i) }, el('span', {}, shortName(id)), icon('down'))), cmp.length < 3 ? el('button.btn', { type: 'button', onclick: () => openPicker('cmp' + cmp.length) }, 'Add') : el('button.btn', { type: 'button', onclick: () => { cmp.pop(); drawCmp(); } }, 'Use two'),
+    el('small', { style: 'white-space:normal;flex-basis:100%' }, 'Only your question is sent, not pages or the chat so far.'));
+}
+function roundOf(e) {
+  const r = { q: e.text, cols: e.steps.map(m => ({ m, s: '', note: el('small', {}, 'Thinking…'), out: el('div.ai'), box: null })) }; rounds.set(e.id, r);
+  add(el('div.cmp', {}, ...r.cols.map(c => c.box = el('div', {}, el('b', {}, shortName(c.m)), c.out, c.note))));
+}
+function answered(e) {
+  const r = rounds.get(e.id), c = r?.cols[e.tab || 0]; if (!c) return; const b = atEnd();
+  if (e.type === 'comparing') c.s += e.text; else { c.s = e.text || c.s; c.note.textContent = e.ok ? usd(e.cost) || (c.m.startsWith('local/') ? 'Free, on this Mac' : '') : e.detail || 'No answer'; if (!e.ok) c.note.className = 'err';
+    else c.box.append(el('button.btn', { onclick: () => { post('adopt', { text: r.q, value: { answer: c.s, model: c.m } }); save({ model: c.m }); usedAI(chatAI(c.m)); c.box.classList.add('won'); r.cols.forEach(x => x.box.querySelector('.btn')?.remove()); cmp = null; drawCmp(); toast(`${shortName(c.m)} carries on from here`); } }, 'Continue with this')); }
+  c.out.replaceChildren(...md(c.s)); if (b) log.scrollTop = log.scrollHeight;
+}
+// ---- earlier chats
+let past = [];
+$('#chatsb').onclick = () => { $('#past').hidden = false; post('chats'); drawPast(); };
+function drawPast() {
+  const close = () => $('#past').hidden = true;
+  $('#past').replaceChildren(el('header', {}, el('h2', {}, 'Earlier chats'), past.length ? el('button.btn', { onclick: () => post('chatsClear') }, 'Delete all') : null, el('button.btn', { onclick: close }, 'Done')),
+    row('Keep chats', 'Encrypted on this Mac. Off, a chat is gone when you quit.', sw('saveChats', S.saveChats)),
+    el('div', {}, ...(past.length ? past.map(c => el('div.pc', {}, el('button', { onclick: () => { close(); post('chatOpen', { id: c.id }); } }, el('span', { dir: 'auto' }, c.title || 'Chat'), el('small', {}, new Date(c.time).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }))), el('button.ib', { title: 'Delete', ariaLabel: 'Delete ' + c.title, onclick: () => post('chatDelete', { id: c.id }) }, icon('trash')))) : [el('p', { style: 'color:var(--dim)' }, S.saveChats ? 'None yet.' : 'Chats are not being kept.')])));
+}
+$('#past').onkeydown = e => { if (e.key === 'Escape') $('#past').hidden = true; };
+// Under the last answer: copy it, or hand it on.
+function after() {
+  log.querySelector('.after')?.remove(); const t = [...texts.values()].at(-1); if (!t || !t.s.trim() || log.querySelector('.err:last-child')) return;
+  t.e.after(el('div.after', {}, el('button', { onclick: () => copyText(real(t.s)) }, 'Copy'), sendTo({ name: 'Answer from the assistant', text: t.s }))); if (atEnd()) log.scrollTop = log.scrollHeight;
+}
+const noKey = () => !key.set && !S?.model.startsWith('local/');
+function send(t) { t = t.trim(); if (!t) return; if (cmp) { if (cmp.length < 2) return toast('Choose at least two AIs'); if (!key.set && cmp.some(m => !m.startsWith('local/'))) return toast('Add your OpenRouter key first'); post('compare', { id: ++makeId, text: t, value: cmp }); return; } if (noKey()) { drawEmpty(); toast('Add your OpenRouter key first'); return; } if (S) usedAI(chatAI(S.model)); post('send', { text: t }); }
 const ta = $('#comp textarea');
 ta.oninput = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; drawSend(); };
 ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#comp').requestSubmit(); } };
-$('#comp').onsubmit = e => { e.preventDefault(); if (ta.value.trim()) { send(ta.value); if (key.set) ta.value = ''; ta.oninput(); } else if (busy) post('stop'); };
+$('#comp').onsubmit = e => { e.preventDefault(); if (ta.value.trim()) { send(ta.value); if (!noKey() || cmp) ta.value = ''; ta.oninput(); } else if (busy) post('stop'); };
 function drawSend() { const stop = busy && !ta.value.trim(); $('#sendb').replaceChildren(icon(stop ? 'stop' : 'up')); $('#sendb').ariaLabel = stop ? 'Stop' : 'Send'; $('#sendb').title = stop ? 'Stop (⌘.)' : 'Send'; }
 $('#appr').onchange = e => save({ approval: e.target.value });
-function clearChat() { dropMade(); log.replaceChildren($('#empty')); $('#empty').hidden = false; texts.clear(); stepEls.clear(); cards.clear(); hidden.clear(); choice = null; task = 0; drawSent(); drawEmpty(); if (S) drawModel(); }
+function clearChat() { dropMade(); log.replaceChildren($('#empty')); $('#empty').hidden = false; texts.clear(); rounds.clear(); stepEls.clear(); cards.clear(); hidden.clear(); choice = null; task = 0; drawSent(); drawEmpty(); if (S) drawModel(); }
 $('#newchat').onclick = () => { post('reset'); clearChat(); ta.focus(); };
 $('#sent').onclick = () => show('ledger');
 // Under the chat: this task, this month and what is left in the OpenRouter account.
@@ -1072,7 +1294,16 @@ let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.hidd
 // ---- messages from Go
 window.kc = {
   tabs(d) { const sw = d.active !== active; tabs = d.tabs; panes = d.panes || []; active = d.active; mark = d.mark; if (sw) { closeMenu(); closeSug(); $('#site').hidden = $('#find').hidden = true; } draw(); if (sw && cur().term && !busy && !panel) setTimeout(() => T.get(active)?.x.focus(), 60); },
-  settings(d) { const first = !S; S = d.s; slots = d.slots; version = d.version; if (first) width = S.sidebarWidth; $('#appr').value = S.approval; drawModel(); if (panel === 'settings') drawSettings(); draw(); },
+  quote: drawQuote,
+  browsers(l) { found = l; if (panel === 'settings') drawSettings(); },
+  imported(t) { imported = t; if (panel === 'settings') drawSettings(); else toast(t); },
+  mic: drawMic,
+  cleared() { clearChat(); },
+  replay(l) { clearChat(); for (const e of l) kc.agent(e); log.scrollTop = log.scrollHeight; },
+  chats(l) { past = l || []; if (!$('#past').hidden) drawPast(); },
+  estimate(d) { const e = $('#est'); if (e && d.id === estId) e.textContent = 'Cost: ' + d.text.replace(/^About/, 'about'); },
+  local(d) { localMsg = d.error || `Found ${d.found} ${d.found === 1 ? 'AI' : 'AIs'}. Choose one in the model list, under This Mac.`; models = null; if (panel === 'settings') drawSettings(); else toast(localMsg); },
+  settings(d) { const first = !S; const had = S?.localAI; S = d.s; slots = d.slots; version = d.version; if (first) { width = S.sidebarWidth; if (!S.toured && !panel) setTimeout(() => panel || show('tour')); } if (had !== undefined && had !== S.localAI) models = null; if (!$('#past').hidden) drawPast(); $('#appr').value = S.approval; drawModel(); if (panel === 'settings') drawSettings(); draw(); },
   book(d) { book = d; drawFavs(); drawMarks(); if (panel === 'settings') drawSettings(); },
   term(d) {
     if (d.gone) { const t = T.get(d.tab); if (t) { t.x.dispose(); t.box.remove(); T.delete(d.tab); } return; }
@@ -1109,7 +1340,7 @@ window.kc = {
   due(d) { due = d; $('#due').hidden = !d; if (d) $('#due .ttl').textContent = `You asked to see “${d.title}” again`; closeMenu(); layout(); },
   key(d) { const was = key.set; key = d; drawSent(); if (d.set && !was) toast('Key saved. You’re ready to go.'); drawEmpty(); if (panel === 'settings') drawSettings(); else if (d.error && $('#empty').hidden) toast(d.error); },
   models(d) { models = d.error ? null : d.models; modelErr = d.error; drawModels(); drawModel(); if (panel === 'settings') drawSettings(); },
-  specials(d) { if (d.error) specErr[d.kind] = d.error; else specials[d.kind] = d.models; if (waiting?.kind === d.kind) { const a = waiting; waiting = null; if (d.error) toast(d.error); else switchAI(a); } if (pickKind === d.kind) drawModels(); },
+  specials(d) { if (d.error) specErr[d.kind] = d.error; else specials[d.kind] = d.models; if (waiting?.kind === d.kind) { const a = waiting; waiting = null; if (d.error) toast(d.error); else switchAI(a); } if (pickKind === d.kind) drawModels(); if (d.kind === 'transcription' && panel === 'settings') drawSettings(); },
   making(d) { const x = made.get(d.id); if (x) x.step = d.step; },
   made: showMade,
   ledger(l) { ledger = l || []; drawSent(); if (panel === 'ledger') drawLedger(); },
@@ -1121,24 +1352,31 @@ window.kc = {
       el('dt', {}, 'Data in memory'), el('dd', {}, d.stored.length ? `${d.stored.join(', ')}. ${d.stay ? 'You stay signed in here, so it is kept encrypted.' : `Removed ${d.minutes} min after you leave, or when the tab closes.`}` : 'None'));
     $('#site').hidden = false; layout();
   },
-  download(d) { toast(d.ok ? `Downloaded ${d.name}` : `Download failed: ${d.error}`); },
+  download(d) {
+    const was = loads.get(d.id)?.state; loads.set(d.id, d); const n = [...loads.values()].filter(x => x.state === 'going').length, b = $('#loadb'); b.querySelector('i')?.remove(); if (n) b.append(el('i', {}, n));
+    if (was !== d.state) { if (d.state === 'going') toast('Downloading ' + d.name); else if (d.state === 'failed') toast(`Download failed: ${d.error}`); else if (d.state !== 'stopped') toast((d.state === 'saved' ? 'Saved ' : 'Downloaded ') + d.name); }
+    if (panel === 'loads') drawLoads();
+  },
   notice: toast,
   closePanels,
-  erased() { clearChat(); closeForm(); closePanels(); toast('Erased'); },
+  erased() { loads.clear(); $('#loadb i')?.remove(); past = []; drawQuote(null); clearChat(); closeForm(); closePanels(); toast('Erased'); },
   menu(c) {
     const bar = BARS.find(b => b.key === c); if (bar) return save({ [c]: S[c] === 'off' ? bar.home : 'off' });
-    if (c === 'location') focusUrl(); else if (c === 'update') $('#upd').click(); else if (c === 'bookmark') $('#star').click(); else if (c === 'settings' || c === 'ledger' || c === 'remote') show(c); else if (c === 'sidebar') toggleSide(); else if (c === 'erase') erase();
+    if (c === 'location') focusUrl(); else if (c === 'update') $('#upd').click(); else if (c === 'bookmark') $('#star').click(); else if (c === 'settings' || c === 'ledger' || c === 'remote') show(c); else if (c === 'downloads') show('loads'); else if (c === 'sidebar') toggleSide(); else if (c === 'erase') erase();
     else if (c === 'find') { find.hidden = false; layout(); raw('focus'); setTimeout(() => { fi.focus(); fi.select(); }, 60); } else if (c === 'findnext') doFind(); else if (c === 'findprev') doFind(1);
   },
   agent(e) {
-    if (e.type === 'user') { add(el('div.me', { dir: 'auto' }, e.text)); log.scrollTop = log.scrollHeight; if (!sideOpen) { sideOpen = true; layout(); } }
+    if (e.type === 'user') { log.querySelector('.after')?.remove(); add(el('div.me', { dir: 'auto' }, e.text, e.detail ? el('small', {}, e.detail) : null)); log.scrollTop = log.scrollHeight; if (!sideOpen) { sideOpen = true; layout(); } }
+    else if (e.type === 'compare') { add(el('div.me', { dir: 'auto' }, e.text)); roundOf(e); log.scrollTop = log.scrollHeight; }
+    else if (e.type === 'comparing' || e.type === 'compared') answered(e);
+    else if (e.type === 'made') { made.set(e.id, { m: specials[e.kind]?.find(m => m.id === e.detail) || { id: e.detail, name: e.text, kind: e.kind, fields: [] }, e: add(el('div.made')) }); showMade({ id: e.id, out: e.out }); log.scrollTop = log.scrollHeight; }
     else if (e.type === 'hidden') hidden.set(e.text.toLowerCase(), e.detail);
     else if (e.type === 'cost') { task = e.cost || 0; drawSent(); }
     else if (e.type === 'finished') {
       log.querySelector('.rate')?.remove(); const say = on => () => { post('rate', { id: e.id, on }); r.replaceChildren('Thanks. Only counted on this Mac.'); };
       const r = add(el('div.rate', {}, 'Did this work?', el('button', { onclick: say(true) }, 'Yes'), el('button', { onclick: say(false) }, 'No')));
     }
-    else if (e.type === 'state') { busy = !!e.busy; aiTab = e.tab || 0; drawSend(); draw(); if (S) drawModel(); }
+    else if (e.type === 'state') { busy = !!e.busy; aiTab = e.tab || 0; drawSend(); draw(); if (S) drawModel(); if (!busy) setTimeout(after, 60); }
     else if (e.type === 'model') { choice = e.choice; drawModel(); if (e.choice.slot) add(el('div.route', {}, `Using ${modelName(e.choice.model).replace(/^.*: /, '')}${e.choice.why ? ': ' + e.choice.why : ''}`)); }
     else if (e.type === 'text') {
       let t = texts.get(e.id); if (!t) { t = { s: '', e: add(el('div.ai')) }; texts.set(e.id, t); }

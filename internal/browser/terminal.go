@@ -20,7 +20,6 @@ import (
 // keys, passwords and known computers stay where they already are.
 type terminals struct {
 	terms     map[int]*session
-	emulator  sync.Once
 	readMu    sync.Mutex
 	reads     map[int]chan string // text asked of the interface
 	nextRead  int
@@ -30,6 +29,7 @@ type terminals struct {
 type session struct {
 	platform.Terminal
 	argv []string
+	win  int         // whose interface draws it
 	in   chan string // what the user types
 	gate *sync.Cond  // guards the fields below
 	sent int         // bytes the interface has not drawn yet
@@ -115,13 +115,15 @@ func (a *App) openTerm(where string) (*tab, error) {
 	if err != nil {
 		return nil, err
 	}
-	a.emulator.Do(func() {
-		a.Host.EvalUI(ui.Terminal())
-		a.toUI("termStyle", json.RawMessage(a.Host.TerminalStyle()))
-	})
+	win := a.window.id
+	if !a.window.term {
+		a.window.term = true
+		a.Host.EvalIn(win, ui.Terminal())
+		a.toWin(win, "termStyle", json.RawMessage(a.Host.TerminalStyle()))
+	}
 	a.nextTab++
 	t.ID = a.nextTab
-	s := &session{Terminal: p, argv: argv, in: make(chan string, 1024), gate: sync.NewCond(new(sync.Mutex)), last: time.Now()}
+	s := &session{Terminal: p, argv: argv, win: win, in: make(chan string, 1024), gate: sync.NewCond(new(sync.Mutex)), last: time.Now()}
 	a.terms[t.ID] = s
 	a.insert(t, a.active)
 	a.active, a.overlay = t.ID, false
@@ -152,7 +154,7 @@ func (a *App) pump(id int, s *session, p platform.Terminal) {
 			s.sent += n
 			s.last = time.Now()
 			s.gate.L.Unlock()
-			a.toUI("term", map[string]any{"tab": id, "data": base64.StdEncoding.EncodeToString(b[:n])})
+			a.toWin(s.win, "term", map[string]any{"tab": id, "data": base64.StdEncoding.EncodeToString(b[:n])})
 		}
 		if err != nil {
 			break
@@ -162,7 +164,7 @@ func (a *App) pump(id int, s *session, p platform.Terminal) {
 	s.gate.L.Lock()
 	s.over = true
 	s.gate.L.Unlock()
-	a.toUI("term", map[string]any{"tab": id, "end": true})
+	a.toWin(s.win, "term", map[string]any{"tab": id, "end": true})
 }
 
 func (a *App) closeTerm(id int) {
@@ -174,7 +176,7 @@ func (a *App) closeTerm(id int) {
 		s.gate.Broadcast()
 		s.gate.L.Unlock()
 		s.Close()
-		a.toUI("term", map[string]any{"tab": id, "gone": true})
+		a.toWin(s.win, "term", map[string]any{"tab": id, "gone": true})
 	}
 }
 
@@ -211,7 +213,7 @@ func (a *App) sendKeys(id int, keys string) error {
 	if err != nil {
 		return err
 	}
-	n := &session{Terminal: p, argv: s.argv, in: s.in, gate: sync.NewCond(new(sync.Mutex)), last: time.Now()}
+	n := &session{Terminal: p, argv: s.argv, win: s.win, in: s.in, gate: sync.NewCond(new(sync.Mutex)), last: time.Now()}
 	a.mu.Lock()
 	if a.terms[id] != s {
 		a.mu.Unlock()
@@ -220,7 +222,7 @@ func (a *App) sendKeys(id int, keys string) error {
 	}
 	a.terms[id] = n
 	a.mu.Unlock()
-	a.toUI("term", map[string]any{"tab": id, "again": true})
+	a.toWin(s.win, "term", map[string]any{"tab": id, "again": true})
 	go a.pump(id, n, p)
 	return nil
 }
@@ -341,13 +343,19 @@ func (c control) TermState(id int) (bool, time.Duration) {
 // TermText asks the emulator, which knows what is really on the screen.
 func (c control) TermText(ctx context.Context, id int, what string) (string, error) {
 	a := c.a
+	a.mu.Lock()
+	win := 0
+	if s := a.terms[id]; s != nil {
+		win = s.win
+	}
+	a.mu.Unlock()
 	ch := make(chan string, 1)
 	a.readMu.Lock()
 	a.nextRead++
 	n := a.nextRead
 	a.reads[n] = ch
 	a.readMu.Unlock()
-	a.toUI("termRead", map[string]any{"tab": id, "id": n, "what": what})
+	a.toWin(win, "termRead", map[string]any{"tab": id, "id": n, "what": what})
 	select {
 	case s := <-ch:
 		return s, nil

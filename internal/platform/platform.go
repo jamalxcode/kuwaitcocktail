@@ -14,7 +14,7 @@ import (
 // on a goroutine that is never the UI thread.
 type Event struct {
 	Kind string // see the constants below
-	Tab  int
+	Tab  int    // or the window, for EvUI, EvMenu, EvWinFront and EvWinClose
 	Data string // JSON (EvUI, EvState, ...) or plain text (EvMenu)
 }
 
@@ -33,7 +33,10 @@ const (
 	EvDialog   = "dialog"   // alert/confirm/prompt opened ("" when it closes)
 	EvMenu     = "menu"     // menu command or shortcut
 	EvNoBlock  = "noblock"  // the content blocker could not start
-	EvDownload = "download" // download finished or failed
+	EvDownload = "download" // a download started, moved on or ended
+	EvSelect   = "select"   // the user chose an AI action for the selected text; Data says which
+	EvWinFront = "winfront" // the user went to this window
+	EvWinClose = "winclose" // a window was closed
 )
 
 // Secrets stores credentials encrypted, bound to this machine's hardware. An
@@ -93,11 +96,15 @@ type Computer struct {
 type Host interface {
 	// Run shows the window and blocks on the OS event loop. Call from main().
 	Run(uiHTML string, blockRules string, onEvent func(Event))
-	EvalUI(js string)
-	SetInsets(Insets)
+	EvalUI(js string) // in every window
+	EvalIn(win int, js string)
+	// Run opens window 1. Each window has its own interface and its own tabs on screen.
+	OpenWindow(win int)
+	CloseWindow(win int)
+	SetInsets(win int, i Insets)
 	// SetPopover lets the UI beneath show through the page in one rounded area and
 	// sends all clicks on the page area to the UI. An empty Rect ends it.
-	SetPopover(Rect)
+	SetPopover(win int, r Rect)
 	SetTabs(titles []string, active int) // for the Window menu
 	Quit()
 	// Install replaces the running app with the one in a disk image that was already
@@ -116,6 +123,12 @@ type Host interface {
 	TerminalStyle() string
 	OpenScreen(host string) error // the system's own screen sharing app
 
+	// Record listens to the microphone, which the user is asked about once. StopRecord
+	// returns what was said as 16 kHz mono 16-bit sound. It never reaches disk.
+	Record(ctx context.Context) error
+	StopRecord(ctx context.Context) ([]byte, error)
+	Download(id int, cmd string) // "stop" one, or "show" its file
+
 	// Save asks the user where to put a file, and writes it there.
 	Save(name string, data []byte)
 
@@ -124,7 +137,7 @@ type Host interface {
 	CloseTab(tab int)
 	// Show puts these tabs on screen and the rest away; where none is, the UI beneath
 	// shows. The keyboard goes to front, or to the UI if that is not among them.
-	Show(views []View, front int)
+	Show(win int, views []View, front int)
 	DropContainer(container int)
 	ContainerSites(ctx context.Context, container int) ([]string, error)
 	Cookies(ctx context.Context, container int) ([]Cookie, error)
