@@ -72,7 +72,7 @@ The rest is automatic. A website you visit twice, at least 30 minutes apart, is 
 ## Bars and tabs
 
 - **Bookmark bar**, under the address bar. ⌘-click opens a bookmark in a new tab.
-- **Tools bar**, on the left: find, zoom, print, summarize with AI, reopen closed tab, privacy ledger, erase.
+- **Tools bar**, on the left: find, zoom, print, summarize with AI, reopen closed tab, privacy ledger, erase, updates.
 
 Drag either bar by its dotted handle to the top, left, right or bottom. Settings also sets the side, or hides them.
 
@@ -87,7 +87,7 @@ Each site has its own colour and letter, used on its tab and bookmarks. Real sit
 - **Staying signed in** is off everywhere until you choose it for a site. That site's cookies are then kept encrypted, like the API key, and used in all tabs except *Visit once*. Anyone using this Mac under your account is signed in too. *Settings* lists these sites; *Erase everything* signs you out of all of them.
 - **Reopening tabs** after quitting is off by default. When on, the addresses and titles of open tabs are kept encrypted. *Visit once* tabs are never included.
 - **The address bar** names the page on screen. While a page tries to load another site, its own address stays.
-- **Updates.** Once a day the browser asks GitHub for this project's changelog and lights up the update button in the toolbar if there is a newer version; pressing it then opens the download page. Each check is listed in the ledger and sends nothing about you beyond your IP address. *Settings → Look for updates every day* turns it off; the button still checks when pressed.
+- **Updates.** Once a day the browser asks GitHub for this project's changelog and lights up the update button in the tools bar if there is a newer version; pressing it then opens the download page. Each check is listed in the ledger and sends nothing about you beyond your IP address. *Settings → Look for updates every day* turns it off; the button still checks when pressed.
 - **OpenRouter routing** asks for zero-data-retention providers that do not train on requests. Both are on by default.
 - **Bookmarks** are encrypted on disk the same way as the API key. To notice a second visit, the file also lists the names of sites visited once and when, for up to 90 days; no page addresses or titles. *Settings → Bookmark websites I visit twice* turns this off and deletes the list; *Erase everything* deletes the list too. On a Mac without a Secure Enclave, bookmarks last only until you quit.
 - **No browsing history, telemetry, crash reports, search suggestions or favicon lookups.** On disk: your settings (`~/Library/Application Support/Kuwait Cocktail/settings.json`), encrypted bookmarks (`bookmarks.sealed`), sign-ins and tabs if you chose to keep them (`signins.sealed`, `tabs.sealed`), downloads you accept, window size, WebKit's compiled block list, and the encrypted API key.

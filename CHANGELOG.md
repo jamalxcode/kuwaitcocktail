@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.3 – 2027-01-01
+
+- The update button is now at the end of the tools bar. It moves to the top toolbar if the tools bar is hidden.
+- Fixed: the "Save key" button could not be read.
+
 ## 0.3.2 – 2027-01-01
 
 - Fixed: the OpenRouter key field, and the reply field when the AI asks a question, ignored typing and pasting.

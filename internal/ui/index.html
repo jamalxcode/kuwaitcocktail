@@ -24,7 +24,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 .ib { width: 30px; height: 28px; display: grid; place-items: center; flex: none; }
 .ib:hover:not(:disabled) { background: var(--hover); }
 .ib.on { color: var(--accent); }
-#upd { position: relative; } #upd.new { background: var(--accent); color: light-dark(#fff, #1c0d02); animation: lit 1.6s ease-out 3; }
+#upd { position: relative; } #tools #upd { margin: 2px; } #upd.new { background: var(--accent); color: light-dark(#fff, #1c0d02); animation: lit 1.6s ease-out 3; }
 #upd.new:hover { background: color-mix(in srgb, var(--accent) 85%, var(--ink)); }
 @keyframes lit { from { box-shadow: 0 0 0 0 var(--accent); } to { box-shadow: 0 0 0 9px transparent; } }
 
@@ -152,7 +152,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 .card.done { box-shadow: inset 0 0 0 1px var(--line); color: var(--dim); } .card b { display: block; overflow-wrap: anywhere; max-height: 180px; overflow: auto; } .card p { margin: 4px 0 0; color: var(--dim); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 200px; overflow: auto; }
 .card .acts { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 11px; } .card input { flex: 1; min-width: 120px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; }
 #empty { margin: auto 0; display: flex; flex-direction: column; gap: 6px; } #empty h2 { font-size: 17px; margin: 0 0 6px; text-wrap: balance; }
-#empty button { text-align: left; padding: 9px 11px; background: var(--hover); } #empty button:hover { background: var(--line); }
+#empty button { text-align: left; padding: 9px 11px; } #empty button:not(.pri) { background: var(--hover); } #empty button:not(.pri):hover { background: var(--line); } #empty .pri { text-align: center; }
 #empty input { background: var(--raise); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; } #empty p { color: var(--dim); margin: 0 0 8px; }
 #comp { margin: 6px 10px 8px; background: var(--raise); border-radius: 13px; box-shadow: inset 0 0 0 1px var(--line); padding: 4px; }
 #comp:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
@@ -278,6 +278,9 @@ const cur = () => tabs.find(t => t.id === active) || { url: '', title: '' };
 // ---- layout: the web view sits exactly over #page
 function layout() {
   const top = [...document.querySelectorAll('#strip,#bar,.tray')].reduce((h, e) => h + (e.hidden ? 0 : e.offsetHeight + parseFloat(getComputedStyle(e).marginBottom)), 0);
+  // The update button lives in the tools bar, or in the toolbar while that is hidden.
+  const u = $('#upd'), home = S?.toolsBar === 'off' ? $('#bar') : $('#tools');
+  if (u.parentElement !== home) { if (home.id === 'bar') $('#gear').before(u); else home.append(u); }
   const box = { top, right: 6, bottom: 6, left: 6 };
   // Each bar takes its strip from the page area. Top and bottom bars run the full
   // width; the AI sidebar fits inside whatever is docked on the right.

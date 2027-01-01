@@ -590,22 +590,30 @@ func main() {
 		host.EvalUI("kc.menu('toolsBar')")
 		time.Sleep(150 * time.Millisecond)
 		check(st.Get().ToolsBar == "off", "tools bar hidden from the menu")
+		host.EvalUI("save({ search: 'in ' + document.querySelector('#upd').parentElement.id })")
+		time.Sleep(150 * time.Millisecond)
+		check(st.Get().Search == "in bar", "update button moves to the toolbar without a tools bar", st.Get().Search)
 		host.EvalUI("save({ toolsBar: 'left', bookmarkBar: 'top' })")
+		time.Sleep(200 * time.Millisecond)
 		// The update button lights up, and a failed check does not put it out.
-		host.EvalUI(`kc.update({ latest: '9.9.9', newer: true, quiet: true }); kc.update({ latest: '', newer: false, error: 'offline', quiet: true }); save({ search: document.querySelector('#upd').className + document.querySelector('#upd').title })`)
+		host.EvalUI(`kc.update({ latest: '9.9.9', newer: true, quiet: true }); kc.update({ latest: '', newer: false, error: 'offline', quiet: true }); save({ search: document.querySelector('#upd').className + ' ' + document.querySelector('#upd').parentElement.id + document.querySelector('#upd').title })`)
 		time.Sleep(400 * time.Millisecond)
 		shot(host, 0, out+"/update.jpg")
-		check(st.Get().Search == "ib newVersion 9.9.9 is available. Click to download", "update button lights up", st.Get().Search)
+		check(st.Get().Search == "ib new toolsVersion 9.9.9 is available. Click to download", "update button lights up", st.Get().Search)
 		host.EvalUI(`kc.update({ latest: '0.0.1', newer: false, quiet: true }); save({ search: document.querySelector('#upd').className })`)
 		time.Sleep(150 * time.Millisecond)
 		check(st.Get().Search == "ib", "update button goes dark again", st.Get().Search)
 
 		// Every field takes typing and pasting: no handler may cancel ordinary keys.
-		host.EvalUI(`(() => { const was = key; kc.key({ set: false }); clearChat(); show('settings'); kc.agent({ type: 'ask', id: 9999, kind: 'question', text: 'q' }); $('#empty').hidden = false; drawEmpty();
+		host.EvalUI(`(() => { kc.key({ set: false, error: '' }); clearChat(); show('settings'); kc.agent({ type: 'ask', id: 9999, kind: 'question', text: 'q' }); $('#empty').hidden = false; drawEmpty();
 			const all = [...document.querySelectorAll('input:not([type=checkbox]):not([type=date]), textarea')], bad = all.filter(i => ['a', 'v'].some(k => !i.dispatchEvent(new KeyboardEvent('keydown', { key: k, metaKey: k === 'v', bubbles: true, cancelable: true }))));
-			save({ search: 'keys=' + document.querySelectorAll('input[type=password]').length + ',fields=' + (all.length >= 8) + ',blocked=' + bad.map(i => i.ariaLabel) }); kc.key(was); clearChat(); closePanels(); })()`)
+			save({ search: 'keys=' + document.querySelectorAll('input[type=password]').length + ',fields=' + (all.length >= 8) + ',blocked=' + bad.map(i => i.ariaLabel) }); closePanels(); })()`)
 		time.Sleep(300 * time.Millisecond)
 		check(st.Get().Search == "keys=2,fields=true,blocked=", "every field accepts typing and pasting", st.Get().Search)
+		host.EvalUI("$('#log').replaceChildren($('#empty'))")
+		time.Sleep(200 * time.Millisecond)
+		shot(host, 0, out+"/key.jpg")
+		host.EvalUI("kc.key({ set: true, error: '' }); clearChat()")
 
 		// Tabs of different sites look different, and equal titles are told apart.
 		host.EvalUI(`kc.tabs({ active: 2, tabs: [['https://www.kuna.net.kw/', 'KUNA'], ['https://news.ycombinator.com/', 'Hacker News'], ['https://mail.a-one.com/', 'Inbox'], ['https://mail.b-two.org/', 'Inbox'], ['https://github.com/', 'GitHub']].map(([url, title], i) => ({ id: i + 1, url, title, secure: true, once: i === 4 })) })`)
