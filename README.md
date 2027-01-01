@@ -34,9 +34,13 @@ On first launch, paste an OpenRouter key in the sidebar.
 
 ## The AI
 
-Ask a question or give it a job. It can open, read, switch and close tabs, click, type, fill forms, choose options, scroll, use frames and pop-ups, answer page dialogs, control video, take screenshots and run scripts. Type while it works to redirect it; ⌘. stops it.
+Ask a question and the answer comes in the chat, with links when they help. It searches and reads pages out of sight, in signed-out tabs that share nothing with yours, and closes them afterwards. Or give it a job: it can open, read, switch and close tabs, click, type, fill forms, choose options, scroll, use frames and pop-ups, answer page dialogs, control video, take screenshots and run scripts. Type while it works to add a question or redirect it; ⌘. stops it. Long tasks start with a short plan that you approve or change.
 
 **Choosing models.** In *Auto*, a small router model reads your request and passes it to the model you assigned to that kind of work: quick, browsing, research, deep thinking or vision. A working model can hand over midway when it gets stuck or needs to see the page. Or pin one model from the sidebar.
+
+**Better suggestions.** Settings shows how often each model worked for you, with its average cost and time, and suggests another when your own results favour it. Answer *Did this work?* to correct the count. Only these numbers are kept, encrypted on this Mac; nothing about the tasks.
+
+**Money.** Under the chat: the cost of this task, what the key spent this month, and what is left. The last two are asked of OpenRouter when a task ends or a key is saved. If your key may not see the account's balance, only its own limit is shown.
 
 **Spending limit.** When one task has cost $1 (change it in Settings), the AI pauses and asks whether to keep going. The cost is what OpenRouter reports after each step, so a task can pass the limit by one step. Claude models also get prompt caching, which makes repeated context cheaper.
 
@@ -46,11 +50,23 @@ Ask a question or give it a job. It can open, read, switch and close tabs, click
 | --- | --- |
 | Asks before big actions (default) | Buying, sending, posting, deleting, submitting forms, passwords, scripts, local network addresses, and any button it cannot tell is harmless |
 | Asks before every action | Everything that changes something |
-| Full control | Nothing |
+| Full control | Nothing, apart from the exceptions below |
+
+In every mode, **bank, payment and email sites** ask before each action, and **terminal commands** ask unless they only look (such as `ls` or `git status`). Banks and email sites are recognised by a list and by words in their address, so an unusual one can be missed.
 
 The browser decides this from the actual control on the page, not from what the model says. Ordinary links, fields, menus and buttons such as *Next* or *Show more* go through; everything else asks. For buttons that are merely unknown you can choose *Allow such actions here for this task*. Paying, sending, deleting and the like are always asked one by one.
 
 This is a strong check, not a guarantee. A dishonest site can label a harmful button "Next" or hide an action behind an ordinary link. Use *every action* on sensitive accounts.
+
+## Terminal and remote computers
+
+**Terminal** (⌥⌘T, or the tools bar) opens your shell in a tab. The assistant can read it after you agree, and run commands there; you see each command first unless it only looks. Closing the tab ends what runs in it.
+
+**Remote computers** (⌥⌘R) opens a terminal on another Mac, Windows PC or Linux computer with the system's own `ssh`, over the network or a direct cable. Type `user@computer`, or press *Look* to find computers nearby. Saved ones are encrypted. Passwords go to `ssh` and are not saved.
+
+- Mac: turn on *System Settings → General → Sharing → Remote Login*.
+- Windows: add *OpenSSH Server* in *Optional features* and start its service.
+- **See screen** opens the Mac's own Screen Sharing app. It works with Macs that have Screen Sharing on and PCs with a VNC server, not with Windows Remote Desktop. The assistant cannot see or control that window.
 
 ## Bookmarks
 
@@ -72,7 +88,7 @@ The rest is automatic. A website you visit twice, at least 30 minutes apart, is 
 ## Bars and tabs
 
 - **Bookmark bar**, under the address bar. ⌘-click opens a bookmark in a new tab.
-- **Tools bar**, on the left: find, zoom, print, summarize with AI, reopen closed tab, privacy ledger, erase, updates.
+- **Tools bar**, on the left: find, zoom, print, summarize with AI, terminal, remote computers, reopen closed tab, privacy ledger, erase, updates.
 
 Drag either bar by its dotted handle to the top, left, right or bottom. Settings also sets the side, or hides them.
 
@@ -80,9 +96,10 @@ Each site has its own colour and letter, used on its tab and bookmarks. Real sit
 
 ## Privacy
 
-- **Nothing goes to the AI unannounced.** The first time the AI needs a site, you are asked; until you agree, not even a button label from it is sent. Content embedded from other sites is left out unless you agree to that site too. Pages the AI opens itself in new, signed-out tabs need one answer per task; your own tabs, and any page where someone typed a password, always need their own. Consent is per AI company: if a task moves to a model from another one, you are asked before the chat goes along. The **privacy ledger** (⇧⌘L) lists every request the browser sends, with its exact contents.
+- **Nothing goes to the AI unannounced.** The first time the AI needs a site, you are asked; until you agree, not even a button label from it is sent. Content embedded from other sites is left out unless you agree to that site too. Public pages the AI looks up in signed-out tabs hold only what anyone can see, so they are sent without asking and listed in the ledger; *Settings → Ask before public lookups* asks once per task instead. Your own tabs, your local network, and any page where someone typed a password, always need their own. Consent is per AI company: if a task moves to a model from another one, you are asked before the chat goes along. The **privacy ledger** (⇧⌘L) lists every request the browser sends, with its exact contents.
 - **Moving data between sites.** Once the chat holds content from one site, you are asked before the AI puts longer text into the address or fields of another site you did not name. Very small amounts can still slip under the limit.
-- **Passwords and card fields** are replaced with "secret, filled" before a page is read. Screenshots show what you see, so a card number visible on screen would be in one. Frames from sites you have not agreed to are covered with grey.
+- **Personal details** on pages and in terminals (emails, phone numbers, ID numbers, cards, bank accounts) are replaced with labels such as `[email-1]` before anything is sent, and covered in screenshots. The AI can fill them in without seeing them, and asks you if it must see one. What you write in the chat is sent as written. Detection goes by pattern, so names and street addresses are not hidden, unusual formats can be missed, and text inside pictures is not recognised. *Settings → Hide personal details* turns it off.
+- **Passwords and card fields** are replaced with "secret, filled" before a page is read. Frames from sites you have not agreed to are covered with grey.
 - **Cookies** and all site data live in memory. They are removed a few minutes after no tab is on that site (1 to 60, default 5), when its tab closes, and at quit. Different sites opened in separate tabs get separate cookie jars. Third-party cookies and more than 60,000 tracker and ad hosts are blocked; the list is built in and never downloaded by the browser. If the blocker cannot start, pages are not opened.
 - **Staying signed in** is off everywhere until you choose it for a site. That site's cookies are then kept encrypted, like the API key, and used in all tabs except *Visit once*. Anyone using this Mac under your account is signed in too. *Settings* lists these sites; *Erase everything* signs you out of all of them.
 - **Reopening tabs** after quitting is off by default. When on, the addresses and titles of open tabs are kept encrypted. *Visit once* tabs are never included.
@@ -90,7 +107,7 @@ Each site has its own colour and letter, used on its tab and bookmarks. Real sit
 - **Updates.** Once a day the browser asks GitHub for this project's changelog and lights up the update button in the tools bar if there is a newer version; pressing it then opens the download page. Each check is listed in the ledger and sends nothing about you beyond your IP address. *Settings → Look for updates every day* turns it off; the button still checks when pressed.
 - **OpenRouter routing** asks for zero-data-retention providers that do not train on requests. Both are on by default.
 - **Bookmarks** are encrypted on disk the same way as the API key. To notice a second visit, the file also lists the names of sites visited once and when, for up to 90 days; no page addresses or titles. *Settings → Bookmark websites I visit twice* turns this off and deletes the list; *Erase everything* deletes the list too. On a Mac without a Secure Enclave, bookmarks last only until you quit.
-- **No browsing history, telemetry, crash reports, search suggestions or favicon lookups.** On disk: your settings (`~/Library/Application Support/Kuwait Cocktail/settings.json`), encrypted bookmarks (`bookmarks.sealed`), sign-ins and tabs if you chose to keep them (`signins.sealed`, `tabs.sealed`), downloads you accept, window size, WebKit's compiled block list, and the encrypted API key.
+- **No browsing history, telemetry, crash reports, search suggestions or favicon lookups.** On disk: your settings (`~/Library/Application Support/Kuwait Cocktail/settings.json`), encrypted bookmarks (`bookmarks.sealed`), sign-ins and tabs if you chose to keep them (`signins.sealed`, `tabs.sealed`), saved computers and model results (`computers.sealed`, `results.sealed`), downloads you accept, window size, WebKit's compiled block list, and the encrypted API key.
 - **Fraudulent-site warnings are off**, because they send partial hashed addresses to a safe-browsing service. Turn them on in Settings if you prefer that protection.
 
 ### How the API key is stored
@@ -107,7 +124,7 @@ Websites you visit still see your IP address and make their own requests. The sh
 
 ## Shortcuts
 
-⌘T new tab · ⌘L address · ⌘E AI sidebar · ⌘. stop AI · ⌘D bookmark · ⌘F find · ⇧⌘T reopen tab · ⇧⌘L ledger · ⇧⌘B bookmark bar · ⇧⌘K tools bar · ⇧⌘⌫ erase everything
+⌘T new tab · ⌥⌘T terminal · ⌥⌘R remote computers · ⌘L address · ⌘E AI sidebar · ⌘. stop AI · ⌘D bookmark · ⌘F find · ⇧⌘T reopen tab · ⇧⌘L ledger · ⇧⌘B bookmark bar · ⇧⌘K tools bar · ⇧⌘⌫ erase everything
 
 ## Code
 
@@ -133,6 +150,10 @@ Set `VERSION` in the `Makefile`, add the version to `CHANGELOG.md`, then run `ma
 ## Tracker list
 
 `internal/browser/blocklist.txt` is derived from [EasyList and EasyPrivacy](https://easylist.to) by The EasyList authors, used under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), and stays under that licence. It is as new as the build; `make blocklist` refreshes it.
+
+## Terminal emulator
+
+`internal/ui/xterm` is [xterm.js](https://xtermjs.org), used under the MIT licence in that folder. It is built in, not downloaded.
 
 ## Known limits
 

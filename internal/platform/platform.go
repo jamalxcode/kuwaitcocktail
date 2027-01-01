@@ -5,7 +5,10 @@
 // (the engine Safari uses); Windows would use WebView2.
 package platform
 
-import "context"
+import (
+	"context"
+	"io"
+)
 
 // Event is something the engine or window reports. Events are delivered in order
 // on a goroutine that is never the UI thread.
@@ -57,6 +60,21 @@ type Cookie struct {
 	SameSite string  `json:"sameSite"`
 }
 
+// Terminal is a running shell or remote login.
+type Terminal interface {
+	io.ReadWriteCloser // Close also ends what runs in it
+	Resize(cols, rows int)
+	Busy() bool // something other than the shell is in front
+}
+
+// Computer is one found on the local network.
+type Computer struct {
+	Name   string `json:"name"`
+	Host   string `json:"host"`
+	Login  bool   `json:"login"`
+	Screen bool   `json:"screen"`
+}
+
 type Host interface {
 	// Run shows the window and blocks on the OS event loop. Call from main().
 	Run(uiHTML string, blockRules string, onEvent func(Event))
@@ -65,7 +83,15 @@ type Host interface {
 	// SetPopover lets the UI beneath show through the page in one rounded area and
 	// sends all clicks on the page area to the UI. An empty Rect ends it.
 	SetPopover(Rect)
+	SetTabs(titles []string, active int) // for the Window menu
 	Quit()
+
+	// Terminal runs a program in a pseudo-terminal; no arguments means the user's shell.
+	Terminal(argv []string) (Terminal, error)
+	// Nearby lists computers on the local network that offer remote login or screen
+	// sharing. It asks the network, so call it only when the user wants that.
+	Nearby(ctx context.Context) ([]Computer, error)
+	OpenScreen(host string) error // the system's own screen sharing app
 
 	// Containers are isolated in-memory cookie jars. Nothing in them reaches disk.
 	OpenTab(tab, container int, blockTrackers, fraudWarning bool)

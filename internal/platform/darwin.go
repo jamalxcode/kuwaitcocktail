@@ -119,6 +119,15 @@ func (cocoa) Run(ui, rules string, on func(Event)) {
 	})
 }
 
+func (cocoa) SetTabs(titles []string, active int) {
+	b, _ := json.Marshal(titles)
+	with(string(b), func(c *C.char) { C.kcTabsMenu(c, C.int(active)) })
+}
+
+// TabsMenu reads back what the Window menu lists.
+func (cocoa) TabsMenu(ctx context.Context) (string, error) {
+	return await(ctx, func(t C.int) { C.kcTabsMenuText(t) })
+}
 func (cocoa) Quit()            { C.kcQuit() }
 func (cocoa) EvalUI(js string) { with(js, func(c *C.char) { C.kcEvalUI(c) }) }
 func (cocoa) SetInsets(i Insets) {

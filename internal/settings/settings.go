@@ -46,8 +46,10 @@ type Settings struct {
 	Router        string            `json:"router"`
 	Slots         map[string]string `json:"slots"`
 	Approval      string            `json:"approval"`
-	AskShare      bool              `json:"askShare"` // ask before a site's content goes to the AI
-	ZDR           bool              `json:"zdr"`      // only zero-data-retention endpoints
+	AskShare      bool              `json:"askShare"`     // ask before a site's content goes to the AI
+	AskPublic     bool              `json:"askPublic"`    // also ask before signed-out pages the AI looks up are sent
+	HidePersonal  bool              `json:"hidePersonal"` // replace emails, phone and ID numbers before sending
+	ZDR           bool              `json:"zdr"`          // only zero-data-retention endpoints
 	DenyTraining  bool              `json:"denyTraining"`
 	Search        string            `json:"search"`
 	BlockTrackers bool              `json:"blockTrackers"`
@@ -68,7 +70,7 @@ type Settings struct {
 func Defaults() Settings {
 	s := Settings{
 		Model: "auto", Router: "anthropic/claude-haiku-5.5", Slots: map[string]string{},
-		Approval: ApproveSensitive, AskShare: true, ZDR: true, DenyTraining: true,
+		Approval: ApproveSensitive, AskShare: true, HidePersonal: true, ZDR: true, DenyTraining: true,
 		Search: "duckduckgo", BlockTrackers: true, CookieMinutes: 5, SidebarWidth: 400, AutoBookmarks: true, TaskLimit: 1, AutoUpdate: true,
 		BookmarkBar: "top", ToolsBar: "left",
 		Favorites: []Favorite{},

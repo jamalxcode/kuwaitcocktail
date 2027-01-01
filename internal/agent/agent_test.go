@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jamalxcode/kuwaitcocktail/internal/privacy"
 	"github.com/jamalxcode/kuwaitcocktail/internal/settings"
@@ -91,10 +92,28 @@ type fake struct {
 	label                 string
 	public                bool
 	rects                 [][4]float64
+	private, text         string
+	sent                  []string // to the terminal
+	term                  string
+	closed                []int
+	opened                []string
+}
+
+func (f *fake) OpenTerminal(string) (int, error) { return 1, nil }
+func (f *fake) TermSend(_ int, s string) error   { f.sent = append(f.sent, s); return nil }
+func (f *fake) TermText(context.Context, int, string) (string, error) {
+	return "me@x.com $", nil
+}
+func (f *fake) TermState(int) (bool, time.Duration) { return false, time.Hour }
+func (f *fake) Close(id int) error                  { f.closed = append(f.closed, id); return nil }
+func (f *fake) Open(u string, hidden bool) int {
+	f.opened = append(f.opened, fmt.Sprint(u, " ", hidden))
+	f.url, f.public = u, true
+	return 1
 }
 
 func (f *fake) Tabs() []Tab {
-	return []Tab{{ID: 1, URL: f.url, Title: "TITLE", Active: true, Public: f.public}}
+	return []Tab{{ID: 1, URL: f.url, Title: "TITLE", Active: true, Public: f.public, Hidden: f.public && len(f.opened) > 0, Term: f.term}}
 }
 func (f *fake) Dialog(int) (string, string) {
 	if f.dialog != "" {
@@ -119,7 +138,13 @@ func (f *fake) Settle(context.Context, int)    {}
 func (f *fake) Visible(int) bool               { return false }
 func (f *fake) Navigate(_ int, u string) error { f.url = u; return nil }
 func (f *fake) Call(_ context.Context, _, frame int, fn string, _, out any) error {
+	if fn == "personal" {
+		return json.Unmarshal([]byte(f.private), out)
+	}
 	u, text := f.url, "PAGE-TEXT"
+	if f.text != "" {
+		text = f.text
+	}
 	if frame == 2 {
 		u, text = f.frameURL, "FRAME-TEXT"
 	}
@@ -393,6 +418,7 @@ func TestPagesTheAIOpensAreAskedAboutOnce(t *testing.T) {
 	f := &fake{url: "https://a.com/", public: true, frameURL: "https://embed.com/"}
 	a, asks := rig(f, func(e Event) string { return e.Options[0] })
 	a.opened, a.public = map[int]bool{1: true}, map[string]int{}
+	a.Settings = func() settings.Settings { s := settings.Defaults(); s.AskPublic = true; return s }
 	ctx := context.Background()
 	for _, u := range []string{"https://a.com/", "https://b.com/", "https://c.com/"} {
 		f.url = u
@@ -418,7 +444,7 @@ func TestPagesTheAIOpensAreAskedAboutOnce(t *testing.T) {
 }
 
 func TestScreenshotsLeaveOutUnsharedFrames(t *testing.T) {
-	f := &fake{url: "https://shop.com/", frameURL: "https://bank.com/", rects: [][4]float64{{20, 20, 30, 30}}}
+	f := &fake{private: "[]", url: "https://shop.com/", frameURL: "https://bank.com/", rects: [][4]float64{{20, 20, 30, 30}}}
 	a, _ := rig(f, nil)
 	a.grant("one/m", []string{"shop.com"})
 	ctx, tab := context.Background(), f.Tabs()[0]

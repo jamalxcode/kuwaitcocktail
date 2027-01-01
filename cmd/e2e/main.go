@@ -101,7 +101,7 @@ func live(urls []string, out string) {
 			ctx := context.Background()
 			for i, u := range urls {
 				b := app.Agent.Browser
-				id := b.Open(u)
+				id := b.Open(u, false)
 				b.Settle(ctx, id)
 				var s struct {
 					Title, URL, Text string
@@ -221,6 +221,12 @@ func main() {
 		case "/models":
 			io.WriteString(w, `{"data":[{"id":"anthropic/claude-sonnet-5.6","name":"Sonnet","architecture":{"input_modalities":["text","image"],"output_modalities":["text"]},"supported_parameters":["tools"],"pricing":{"prompt":"0.000002","completion":"0.00001"}}]}`)
 			return
+		case "/key":
+			io.WriteString(w, `{"data":{"usage_monthly":1.4,"limit_remaining":null}}`)
+			return
+		case "/credits":
+			io.WriteString(w, `{"data":{"total_credits":10,"total_usage":1.5}}`)
+			return
 		case "/endpoints/zdr":
 			io.WriteString(w, `{"data":[{"model_id":"anthropic/claude-sonnet-5.6"}]}`)
 			return
@@ -271,6 +277,9 @@ func main() {
 		io.WriteString(w, "data: [DONE]\n\n")
 	}))
 
+	os.Setenv("SHELL", "/bin/sh") // not the user's own shell or its history
+	os.Setenv("HISTFILE", "/dev/null")
+	os.Setenv("PS1", "$ ")
 	dir, _ := os.MkdirTemp("", "kc-e2e")
 	defer os.RemoveAll(dir)
 	st, _ := settings.Open(dir)
@@ -385,7 +394,13 @@ func main() {
 		}
 		check(strings.Count(asks, "share: Share 127.0.0.1") == 1, "asks once per site")
 		check(!strings.Contains(asks, "“Far button”") && !strings.Contains(asks, "“Covered”"), "allow for this task is remembered", asks)
-		check(len(app.Ledger.List()) == len(bodies)+2, "every request is in the ledger", len(app.Ledger.List()), " vs ", len(bodies))
+		ai := 0
+		for _, e := range app.Ledger.List() {
+			if e.Model != "" {
+				ai++
+			}
+		}
+		check(ai == len(bodies), "every request is in the ledger", ai, " vs ", len(bodies))
 		fmt.Println("failed steps (expected: file address only):", steps)
 		time.Sleep(300 * time.Millisecond)
 		shot(host, 0, out+"/after-ui.jpg")
@@ -615,6 +630,76 @@ func main() {
 		asst("kc.agent({ type: 'model', choice: { model: 'anthropic/claude-sonnet-5.6' } })", "Assistant Auto: Claude Sonnet 5.6", "routed")
 		asst("S.model = 'openai/gpt-6.2-sol'; drawModel()", "Assistant GPT 6.2 Sol", "pinned")
 		host.EvalUI("S.model = 'auto'; choice = null; drawModel()")
+
+		// The Window menu lists the open tabs and nothing else.
+		var menuTabs []string
+		raw, _ := host.(interface {
+			TabsMenu(context.Context) (string, error)
+		}).TabsMenu(ctx)
+		json.Unmarshal([]byte(raw), &menuTabs)
+		check(len(menuTabs) == len(app.Agent.Browser.Tabs()) && strings.Count(raw, "*") == 1 && !strings.Contains(raw, "Tab 1"), "window menu lists only open tabs", raw)
+
+		// Costs under the chat, and a plan card.
+		peek := func(js string) string {
+			host.EvalUI("save({ search: String(" + js + ") })")
+			time.Sleep(250 * time.Millisecond)
+			return st.Get().Search
+		}
+		got := peek("$('#sent').textContent")
+		check(regexp.MustCompile(`^Task \$0\.0\d+ · Spent \$1\.4\d* this month · \$8\.\d\d left$`).MatchString(got), "task cost, spent and money left", got)
+		host.EvalUI("kc.agent({ type: 'ask', id: 9998, kind: 'plan', text: 'This will take a while. Here is the plan:', steps: ['Open the three shops', 'Find the same juice in each', 'Compare price and delivery', 'Put the cheapest in the cart'], options: ['Start', 'Cancel'] }); kc.agent({ type: 'hidden', text: '[email-1]', detail: 'me@x.com' }); kc.agent({ type: 'text', id: 9997, text: 'Write to [email-1].' }); kc.agent({ type: 'finished', id: 1 })")
+		time.Sleep(300 * time.Millisecond)
+		shot(host, 0, out+"/plan.jpg")
+		got = peek("[...document.querySelectorAll('.card li')].length + ' ' + log.textContent.includes('Write to me@x.com.')")
+		check(got == "4 true", "plan is shown, and hidden details come back in answers", got)
+		host.EvalUI("document.querySelector('.card:not(.done)')?.remove()")
+
+		// The magnifying glass searches the browser's own pages.
+		host.EvalUI("kc.menu('ledger'); kc.menu('find')")
+		time.Sleep(300 * time.Millisecond)
+		got = peek("$('#tools [data-page]').disabled")
+		host.EvalUI("fi.value = 'openrouter'; fi.oninput(); doFind()")
+		got += " " + peek("find.querySelector('span').textContent + '|' + CSS.highlights.get('found').size")
+		shot(host, 0, out+"/ledger-find.jpg")
+		check(strings.HasPrefix(got, "false "), "ledger search is available", got)
+		host.EvalUI("fi.value = 'step 2'; fi.oninput()")
+		got = peek("find.querySelector('span').textContent")
+		check(regexp.MustCompile(`^1 of [1-9]`).MatchString(got), "find works in the privacy ledger", got)
+		host.EvalUI("fi.value = 'Shadow button'; fi.oninput()")
+		time.Sleep(400 * time.Millisecond)
+		got = peek("document.querySelectorAll('.ent .hit').length > 0")
+		check(got == "true", "and in what was sent", got)
+		host.EvalUI("find.querySelector('[data-x]').click(); closePanels(); kc.menu('remote')")
+		time.Sleep(300 * time.Millisecond)
+		shot(host, 0, out+"/remote.jpg")
+		host.EvalUI("closePanels()")
+
+		// A terminal instead of a page.
+		ui("term")
+		time.Sleep(1500 * time.Millisecond)
+		term := front()
+		host.EvalUI("T.get(active)?.x.input('echo typed-$((40+2))\\r')")
+		time.Sleep(700 * time.Millisecond)
+		seen, terr := app.Agent.Browser.TermText(ctx, term.ID, "all")
+		check(term.Term == "this Mac" && strings.Contains(seen, "typed-42"), "terminal runs what is typed", term, seen, terr)
+		app.Agent.Browser.TermText(ctx, term.ID, "mark")
+		app.Agent.Browser.TermSend(term.ID, "ls -la / | head -12; printf '\\033[32mgreen\\033[0m عربي\\n'; seq 1 3000 | tail -1\r")
+		time.Sleep(900 * time.Millisecond)
+		seen, _ = app.Agent.Browser.TermText(ctx, term.ID, "since")
+		check(strings.Contains(seen, "3000") && strings.Contains(seen, "green") && !strings.Contains(seen, "typed-42"), "the AI reads only the new output", seen)
+		shot(host, 0, out+"/terminal.jpg")
+		app.Agent.Browser.TermSend(term.ID, "yes | head -400000 | tail -1; echo flood-done\r")
+		time.Sleep(2500 * time.Millisecond)
+		seen, _ = app.Agent.Browser.TermText(ctx, term.ID, "last")
+		busy, _ := app.Agent.Browser.TermState(term.ID)
+		check(!busy, "terminal keeps up with a flood", seen)
+		app.Agent.Browser.TermSend(term.ID, "sleep 60\r")
+		time.Sleep(600 * time.Millisecond)
+		ui("close", "tab", term.ID)
+		still := front().ID == term.ID
+		ui("close", "tab", term.ID)
+		time.Sleep(300 * time.Millisecond)
+		check(still && front().ID != term.ID, "closing warns while a program runs")
 
 		// Every field takes typing and pasting: no handler may cancel ordinary keys.
 		host.EvalUI(`(() => { kc.key({ set: false, error: '' }); clearChat(); show('settings'); kc.agent({ type: 'ask', id: 9999, kind: 'question', text: 'q' }); $('#empty').hidden = false; drawEmpty();

@@ -4,7 +4,9 @@ Open work, most useful first within each group. Finished work is in the [changel
 
 ## Next
 
-- [ ] Try real models through OpenRouter: quality, speed and cost on everyday tasks. So far only a scripted stand-in has been used.
+- [ ] Measure real models on everyday tasks: quality, speed and cost. Automated tests use a scripted stand-in.
+- [ ] Try remote terminals against a real second Mac and a Windows PC.
+- [ ] Shorten the model list.
 - [ ] Check by hand with a real mouse: dragging tabs and bars, resizing the sidebar, full screen.
 - [ ] Confirm that long tasks continue while the screen is locked.
 - [ ] Download list with progress and cancel.

@@ -25,10 +25,12 @@ type host struct {
 	removed chan string
 	jar     map[int][]platform.Cookie
 	gone    []string
+	menu    []string
 }
 
 func (h *host) EvalUI(string)                {}
 func (h *host) ShowTab(int)                  {}
+func (h *host) SetTabs(l []string, _ int)    { boxMu.Lock(); h.menu = l; boxMu.Unlock() }
 func (h *host) OpenTab(int, int, bool, bool) { h.opened++ }
 func (h *host) Navigate(_ int, u string)     { boxMu.Lock(); h.gone = append(h.gone, u); boxMu.Unlock() }
 
@@ -321,10 +323,10 @@ func TestOnlyUntouchedAITabsArePublic(t *testing.T) {
 		}
 		return false
 	}
-	if id := c.Open("https://mine.com/x"); public(id) {
+	if id := c.Open("https://mine.com/x", false); public(id) {
 		t.Error("it shares the user's session")
 	}
-	id := c.Open("https://news.com/")
+	id := c.Open("https://news.com/", false)
 	if !public(id) || public(1) {
 		t.Error("a fresh jar is public, the user's tab is not")
 	}

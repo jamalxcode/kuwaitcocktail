@@ -41,7 +41,16 @@ Every message in the chat is tagged with the sites it came from. The final step 
 
 - Consent is per site and per AI company.
 - Frames from other sites need their own consent, and are covered in screenshots until then.
-- Pages the AI opens in new, signed-out tabs need one answer per task, because they show what anyone could see. They are tagged apart, so that answer never covers the same site in a tab where the user is signed in.
+- Pages the AI looks up in signed-out tabs need no answer, because they show what anyone could see; a setting brings the question back. They used to need one per task, which left people looking at a search page and a question instead of an answer. They are tagged apart, so this never covers the same site in a tab where the user is signed in.
+
+### Lookups happen out of sight
+Questions are answered in the chat. Searches run in hidden tabs with their own empty cookie jars, never in the user's, and close when the task ends. **Cost:** the search engine and the pages see requests the user did not watch; the chat shows each step as it happens.
+
+### Personal details are swapped for labels
+Emails, phone and ID numbers are replaced at the same exit where consent is checked, and put back only in the chat on screen or in a field the AI fills. Giving one to a different site asks first. Patterns with check digits are used where they exist, to avoid hiding prices and dates. **Limit:** names, addresses and text in pictures are not caught.
+
+### The terminal is the system's own
+Terminal tabs run the user's shell, and remote ones the system's `ssh`, so keys and known computers stay where they are. Commands ask unless they match a short list of ones that only look, even in full control, since a terminal has no undo. A list of dangerous commands would always miss some.
 
 ### The page decides the risk, not the model
 Approval depends on the real control: its role, its words, its form. The model's own description is ignored, since a page could talk it into calling "Pay" harmless. Unknown buttons ask. **Limit:** a dishonest site can still label a harmful button "Next".
@@ -77,5 +86,4 @@ Once a day the browser reads the changelog in this repository and lights up a bu
 
 - Should bookmarks have an encrypted export with a password? It would allow moving to a new Mac, but creates a file that can be attacked anywhere.
 - Should kept sign-ins require Touch ID? Safer on a shared Mac, but it interrupts long tasks.
-- Is one answer per task for signed-out pages too broad for some people? Settings could offer "always ask for each site".
 - On Windows, should secrets use the TPM, with the same rule of no plaintext fallback?

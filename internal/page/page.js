@@ -338,6 +338,31 @@
       scan(document, 0, 0, 0);
       return { rects, top: count };
     },
+    // Text on screen that may hold personal details, with where it is. The browser
+    // decides which of it is, and covers that in screenshots.
+    personal() {
+      const re = /[\w.%+-]+@[\w.-]+\.[A-Za-z]{2,}|[A-Z]{2}\d{2}[A-Z0-9 ]{11,32}|[A-Z]{0,2}\+?\(?\d[\d ().-]{5,}\d/g, out = [];
+      const plain = s => s.replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, c => c.charCodeAt(0) - 0x6f0).replace(/\u00a0/g, ' ');
+      const scan = (root, win, dx, dy) => {
+        const add = (text, before, rects) => {
+          const r = [...rects].map(r => [dx + r.x, dy + r.y, r.width, r.height]).filter(r => r[2] && r[3] && r[1] < innerHeight && r[1] + r[3] > 0 && r[0] < innerWidth && r[0] + r[2] > 0);
+          if (r.length && out.length < 2000) out.push({ text, before, rects: r });
+        };
+        const w = win.document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+        for (let n; n = w.nextNode();) {
+          if (n.nodeType === 1) {
+            if (n.shadowRoot) scan(n.shadowRoot, win, dx, dy);
+            if (/^(INPUT|TEXTAREA)$/.test(n.tagName) && n.type !== 'password') { const v = plain(n.value || n.placeholder || ''); re.lastIndex = 0; if (re.test(v)) add(v, (n.ariaLabel || n.name || '') + ' ', [n.getBoundingClientRect()]); }
+            if (/^I?FRAME$/.test(n.tagName)) { let d = null; try { d = n.contentDocument; } catch { } if (d?.documentElement) { const r = n.getBoundingClientRect(); scan(d.documentElement, d.defaultView, dx + r.x + n.clientLeft, dy + r.y + n.clientTop); } }
+            continue;
+          }
+          const s = plain(n.data);
+          for (const m of s.matchAll(re)) { const r = win.document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); add(m[0], s.slice(Math.max(0, m.index - 40), m.index), r.getClientRects()); }
+        }
+      };
+      scan(document.documentElement, window, 0, 0);
+      return out;
+    },
     hosts() {
       const o = {};
       for (const e of performance.getEntriesByType('resource')) { try { const h = new URL(e.name).host; if (h) o[h] = (o[h] || 0) + 1; } catch { } }

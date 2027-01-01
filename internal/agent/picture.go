@@ -19,10 +19,41 @@ func (a *Agent) picture(ctx context.Context, t Tab) (img []byte, sites []string,
 		Rects [][4]float64 `json:"rects"`
 		Top   int          `json:"top"`
 	}
+	type found struct {
+		Text   string       `json:"text"`
+		Before string       `json:"before"`
+		Rects  [][4]float64 `json:"rects"`
+	}
+	var private [][4]float64
+	look4 := func(frame int) (out [][4]float64, err error) {
+		var l []found
+		err = b.Call(ctx, t.ID, frame, "personal", map[string]any{}, &l)
+		for _, f := range l {
+			for _, p := range personal(f.Before + f.Text) {
+				if p.to > len(f.Before) {
+					out = append(out, f.Rects...)
+					break
+				}
+			}
+		}
+		return
+	}
 	sites = nonEmpty(a.tag(t, t.URL))
 	look := func() (c covers, hide bool, err error) {
 		frames := a.frames(ctx, t)
 		hide = len(frames) < len(b.Frames(ctx, t.ID)) // one did not say what it is
+		if a.Settings().HidePersonal {
+			own, err := look4(0)
+			if err != nil {
+				return c, hide, err
+			}
+			private = append(private, own...)
+			for _, f := range frames { // where in the picture is unknown here, so the whole frame goes
+				if in, err := look4(f.id); err != nil || len(in) > 0 {
+					hide = true
+				}
+			}
+		}
 		direct := 0
 		for _, f := range frames {
 			hide = hide || !f.shared
@@ -51,11 +82,11 @@ func (a *Agent) picture(ctx context.Context, t Tab) (img []byte, sites []string,
 	if err != nil {
 		return nil, nil, false, err
 	}
-	if !h1 && !h2 {
-		return img, sites, false, nil
+	if h1 || h2 {
+		private = append(append(private, before.Rects...), after.Rects...)
 	}
-	img, err = paint(img, append(before.Rects, after.Rects...))
-	return img, sites, len(before.Rects)+len(after.Rects) > 0, err
+	img, err = paint(img, private)
+	return img, sites, len(private) > 0, err
 }
 
 func paint(data []byte, rects [][4]float64) ([]byte, error) {

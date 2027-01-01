@@ -33,16 +33,18 @@ type Element struct {
 // verdict says why an action needs approval. Soft ones are "can't tell that this
 // is harmless"; the user may allow those for a whole site during a task.
 type verdict struct {
-	why  string
-	soft bool
+	why    string
+	soft   bool
+	always bool // ask even under full control
+	nav    bool // opens or closes a page, so the page on screen does not matter
 }
 
 var (
 	free    = verdict{}
-	unknown = verdict{"the browser can’t tell what this does", true}
+	unknown = verdict{why: "the browser can’t tell what this does", soft: true}
 )
 
-func hard(why string) verdict { return verdict{why, false} }
+func hard(why string) verdict { return verdict{why: why} }
 
 var consequential = regexp.MustCompile(`(?i)\b(buy|purchase|pay|payment|order now|place (your )?(order|bid)|complete order|check ?out|donate|subscribe|unsubscribe|send|submit|post|publish|share|reply|comment|tweet|delete|remove|erase|discard|deactivate|disable|revoke|reset|transfer|withdraw|deposit|trade|sell|bid|confirm|accept|agree|consent|authori[sz]e|allow|grant|approve|sign ?up|sign ?out|log ?out|register|book|reserve|apply|invite|merge|deploy|install|close (my |your |the )?account|(open|create) (an? |new )?account|cancel (my |your |the )?(order|subscription|booking|reservation|plan|membership|account))\b` +
 	`|شراء|اشتر|ادفع|دفع|إرسال|ارسال|أرسل|نشر|حذف|إزالة|تأكيد|موافق|أوافق|تحويل|اشتراك|تسجيل|احجز|حجز|طلب|إلغاء الاشتراك|إغلاق الحساب|قبول`)

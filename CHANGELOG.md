@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.0 – 2027-01-01
+
+- The assistant answers in the chat. It looks things up out of sight, signed out, and leaves your tabs alone; links are there if you want to dig deeper. It no longer asks before reading such public pages; Settings can turn the question back on.
+- A new message is no longer held up by an unanswered card, and messages sent while a task runs are never lost.
+- Emails, phone numbers, ID numbers, cards and bank accounts on pages are hidden before anything is sent, and covered in screenshots. The AI can use them without seeing them.
+- On bank and email sites the AI asks before every action, even with full control.
+- Long tasks start with a short plan you can approve or change.
+- Below the chat: cost of this task, spent this month, and money left.
+- The browser counts how well each model does for you and suggests a better one.
+- New: terminal tabs (⌥⌘T), which the assistant can help with. Every command that could change something is shown to you first.
+- New: remote computers (⌥⌘R), to open a terminal on other Macs and PCs, or see a Mac’s screen with Screen Sharing.
+- The magnifying glass also searches the privacy ledger, including what was sent, and settings.
+- The Window menu lists only the tabs that are really open.
+
 ## 0.3.4 – 2027-01-01
 
 - The sidebar button is now an Assistant button that also shows which AI model is in use.

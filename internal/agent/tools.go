@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -50,7 +51,9 @@ func toolSpecs(auto bool) []map[string]any {
 	tab := param{"tab", "integer", "Tab id; defaults to the tab you are working in", false}
 	t := []map[string]any{
 		spec("list_tabs", "List open tabs with ids, titles and addresses."),
-		spec("open_tab", "Open an address in a new tab, switch to it and read it.", param{"url", "string", "Full https address", true}),
+		spec("web_search", "Search the web out of sight and read the results. The user sees only your answer.", param{"query", "string", "Search words", true}),
+		spec("look_up", "Read a page out of sight, signed out. The user's tabs stay as they are.", param{"url", "string", "Full https address", true}),
+		spec("open_tab", "Open an address in a new tab in front of the user and read it. Only when the user wants the page open or the task means operating it.", param{"url", "string", "Full https address", true}),
 		spec("switch_tab", "Work in another open tab.", param{"tab", "integer", "Tab id", true}),
 		spec("close_tab", "Close a tab.", param{"tab", "integer", "Tab id", true}),
 		spec("navigate", "Go to an address in the current tab and read it.", param{"url", "string", "Full https address", true}),
@@ -70,6 +73,12 @@ func toolSpecs(auto bool) []map[string]any {
 		spec("handle_dialog", "Answer the alert, confirm or prompt dialog a page has opened.", param{"accept", "boolean", "OK or Cancel", true}, param{"text", "string", "Text for a prompt", false}),
 		spec("run_javascript", "Run JavaScript in the page and return its value. The user must approve; use only when other tools cannot do it.", param{"code", "string", "Function body; use return", true}, param{"why", "string", "One line for the user on what it does", true}),
 		spec("browser_control", "Change the browser itself.", param{"action", "string", "zoom_in, zoom_out, zoom_reset, bookmark or bookmark_for_later", true}),
+		spec("show_plan", "Show the user a short plan before a long task and wait for their OK. Only for tasks of about ten or more actions.", param{"steps", "strings", "4 to 8 short steps in the user's language", true}),
+		spec("see_hidden", "Ask the user to let you read hidden personal details.", param{"names", "strings", "Placeholders, e.g. email-1", true}, param{"why", "string", "Why you need to read them", true}),
+		spec("open_terminal", "Open a terminal tab on this Mac, or a remote login to another computer.", param{"computer", "string", "Saved name or user@host; empty for this Mac", false}),
+		spec("run_command", "Run a command in the current terminal tab and return its output. The user approves anything that is not plainly read-only.", param{"command", "string", "Shell command", true}, param{"why", "string", "What it does, in one plain line for the user", true}, param{"seconds", "integer", "Wait at most this long, default 30, max 300", false}),
+		spec("read_terminal", "Read what the current terminal tab shows."),
+		spec("terminal_keys", "Answer or control a program running in the terminal.", param{"text", "string", "Text to type", false}, param{"key", "string", "enter, ctrl_c, ctrl_d, escape, tab, space, backspace, up, down, left, right, page_up or page_down", false}),
 		spec("ask_user", "Ask the user something you need to continue, or to do something only they can (sign in, CAPTCHA, payment details). Waits for the reply.", param{"question", "string", "Question", true}, param{"options", "strings", "Short answers to offer", false}),
 	}
 	if auto {
@@ -132,6 +141,25 @@ func label(name string, a map[string]any) string {
 		return "Look at open tabs"
 	case "open_tab":
 		return "Open " + short("url")
+	case "web_search":
+		return "Search for “" + short("query") + "”"
+	case "look_up":
+		return "Read " + short("url")
+	case "show_plan":
+		return "Make a plan"
+	case "see_hidden":
+		return "Ask to see hidden details"
+	case "open_terminal":
+		if str(a, "computer") != "" {
+			return "Connect to " + short("computer")
+		}
+		return "Open a terminal"
+	case "run_command":
+		return "Run " + short("command")
+	case "read_terminal":
+		return "Read the terminal"
+	case "terminal_keys":
+		return "Type in the terminal"
 	case "switch_tab":
 		return "Switch tab"
 	case "close_tab":
@@ -195,6 +223,9 @@ func (a *Agent) site() []string {
 	if err != nil {
 		return nil
 	}
+	if t.Term != "" {
+		return []string{termTag(t)}
+	}
 	return nonEmpty(a.tag(t, t.URL))
 }
 
@@ -211,9 +242,16 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 		cur, _ := a.cur()
 		var s strings.Builder
 		for _, t := range b.Tabs() {
+			if t.Hidden {
+				continue
+			}
 			mark := ""
 			if t.ID == cur.ID {
 				mark = " (you are here)"
+			}
+			if t.Term != "" {
+				fmt.Fprintf(&s, "tab %d: %s%s\n", t.ID, termTag(t), mark)
+				continue
 			}
 			if t.URL == "" {
 				fmt.Fprintf(&s, "tab %d: new tab%s\n", t.ID, mark)
@@ -223,8 +261,38 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 		}
 		return output{text: fence("open tabs", s.String()), sites: []string{"your tab list"}}, nil
 
-	case "open_tab", "navigate":
+	case "show_plan":
+		steps := keepCase(args["steps"])
+		if len(steps) < 4 {
+			return output{text: "This is short enough to do without a plan. Go ahead."}, nil
+		}
+		v, err := a.ask(ctx, Event{Kind: "plan", Text: "This will take a while. Here is the plan:", Steps: steps, Options: []string{"Start", "Cancel"}})
+		switch {
+		case err != nil:
+			return output{}, err
+		case v == "Start":
+			return output{text: "The user agreed. Carry it out."}, nil
+		case v == "Cancel":
+			a.Stop()
+			return output{}, context.Canceled
+		}
+		return output{text: "The user wants to change it: " + v + "\nAdapt the plan and carry it out; show it again only if it is very different."}, nil
+
+	case "see_hidden":
+		return a.reveal(ctx, keepCase(args["names"]), str(args, "why"))
+
+	case "open_terminal":
+		return a.openTerminal(ctx, str(args, "computer"))
+
+	case "web_search", "look_up", "open_tab", "navigate":
 		u := strings.TrimSpace(str(args, "url"))
+		if name == "web_search" {
+			q := strings.TrimSpace(str(args, "query"))
+			if q == "" {
+				return output{}, errors.New("give something to search for")
+			}
+			u = SearchURL(a.Settings().Search, q)
+		}
 		if !strings.Contains(u, "://") && u != "" {
 			u = "https://" + u
 		}
@@ -233,16 +301,23 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 			return output{}, err
 		}
 		site := privacy.Site(u)
-		if v == free {
-			v = a.carry(site, n)
+		if c := a.carry(site, n); c.always || v == free && !a.listed(u) {
+			v = c
 		}
+		if t, err := a.cur(); strict(u) && err == nil && privacy.Site(t.URL) == site && (v == free || v.soft) && actionPath.MatchString(u) {
+			v = verdict{why: "this address may do something at " + site, always: true}
+		}
+		v.nav = true
 		if err := a.approve(ctx, "Open "+clip(u, 400), v, "data to "+site); err != nil {
 			return output{}, err
 		}
 		a.carriedTo(site, n)
 		t, err := a.cur()
-		if name == "open_tab" || err != nil {
-			id := b.Open(u)
+		if name == "open_tab" && err == nil && t.URL == "" && t.Term == "" && !t.Hidden { // an empty new tab will do
+			name = "navigate"
+		}
+		if name != "navigate" || err != nil || t.Term != "" {
+			id := b.Open(u, name == "web_search" || name == "look_up")
 			a.mu.Lock()
 			if a.opened != nil {
 				a.opened[id] = true
@@ -271,7 +346,7 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 		if err != nil {
 			return output{}, err
 		}
-		if err := a.approve(ctx, "Close the tab “"+clip(t.Title, 80)+"”", free, ""); err != nil {
+		if err := a.approve(ctx, "Close the tab “"+clip(t.Title, 80)+"”", verdict{nav: true}, ""); err != nil {
 			return output{}, err
 		}
 		b.Close(id)
@@ -302,6 +377,12 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 	}
 	if err != nil {
 		return output{}, err
+	}
+	if t.Term != "" {
+		return a.terminalTool(ctx, t, name, args)
+	}
+	if t.Hidden && (name == "screenshot" || name == "click_at") {
+		return output{}, errors.New("this page is out of sight; use switch_tab to bring it in front of the user first")
 	}
 	if t.URL == "" {
 		return output{}, errors.New("this is an empty new tab; use navigate to open a page")
@@ -394,7 +475,7 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 		}
 		note := "Screenshot of the page (untrusted website content)."
 		if hidden {
-			note += " Grey boxes hide content from other sites; read_page with a frame asks the user for it."
+			note += " Grey boxes hide personal details, or content from other sites; read_page with a frame asks the user for that."
 		}
 		a.attachImage(img, sites, note)
 		return output{text: "The screenshot follows.", sites: sites}, nil
@@ -502,7 +583,7 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 
 	case "run_javascript":
 		code := str(args, "code")
-		if err := a.approve(ctx, "Run a script on "+privacy.Site(t.URL)+": "+str(args, "why"), hard("code: "+clip(code, 1500)), ""); err != nil {
+		if err := a.approve(ctx, "Run a script on "+privacy.Site(t.URL)+": "+str(args, "why"), verdict{why: "code: " + clip(code, 1500), always: len(a.used) > 0}, ""); err != nil {
 			return output{}, err
 		}
 		if now, err := a.find(t.ID); err != nil || privacy.Site(now.URL) != privacy.Site(t.URL) {
@@ -635,7 +716,7 @@ func (a *Agent) act(ctx context.Context, t Tab, name string, args map[string]any
 			n = 0 // the user's own words
 		}
 		why := a.carry(where, n)
-		if e.Secret {
+		if e.Secret && !why.always {
 			why = hard("this is a password, code or payment field")
 		}
 		if err := approve(fmt.Sprintf("Type “%s” into %s", clip(text, 400), name2), why, "data to "+where); err != nil {
@@ -891,6 +972,9 @@ func (a *Agent) arrived(ctx context.Context) (output, error) {
 	if t, err = a.cur(); err != nil {
 		return output{}, err
 	}
+	if t.Term != "" {
+		return a.terminalTool(ctx, t, "read_terminal", nil)
+	}
 	if t.URL == "" {
 		return output{text: fmt.Sprintf("You are in tab %d, an empty new tab.", t.ID)}, nil
 	}
@@ -1001,4 +1085,14 @@ func keepCase(v any) (out []string) {
 		}
 	}
 	return
+}
+
+// listed: a page read signed out gave this address, so opening it tells nothing new.
+func (a *Agent) listed(u string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.ContainsFunc(a.msgs, func(m Message) bool {
+		s, ok := m.Content.(string)
+		return ok && len(m.sites) > 0 && !slices.ContainsFunc(m.sites, func(x string) bool { return !strings.HasSuffix(x, signedOut) }) && strings.Contains(s, u)
+	})
 }

@@ -134,6 +134,12 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 .ent summary::-webkit-details-marker { display: none; } .ent summary:hover { background: var(--hover); } .ent .r { text-align: right; } .ent small { color: var(--dim); display: block; }
 .ent pre { background: var(--raise); padding: 12px; border-radius: 8px; max-height: 420px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11.5px; user-select: text; -webkit-user-select: text; margin: 0 0 12px; }
 
+/* terminals */
+#terms { position: absolute; inset: 0; background: #0b1e24; border-radius: 10px; overflow: hidden; } .tm { position: absolute; inset: 9px 4px 6px 11px; }
+.join { display: flex; gap: 8px; margin: 12px 0 18px; } .join input { flex: 1; min-width: 0; background: var(--raise); border: 1px solid var(--line); border-radius: 8px; padding: 8px 11px; user-select: text; -webkit-user-select: text; } .join input + input { flex: 0 1 190px; }
+::highlight(found) { background: #ffd43b; color: #0c2a31; } ::highlight(here) { background: #ff7a1a; color: #0c2a31; }
+#find span { color: var(--dim); min-width: 70px; font-variant-numeric: tabular-nums; } .ent .hit { color: var(--accent); }
+
 /* sidebar */
 #side { position: absolute; right: 6px; bottom: 6px; background: var(--panel); border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; }
 #grip { position: absolute; width: 8px; bottom: 6px; cursor: col-resize; }
@@ -156,8 +162,10 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 .st.bad i, .err { color: var(--bad); } .st small { display: block; } .route { color: var(--dim); font-size: 12px; }
 .err { background: light-dark(#b91c1c12, #ff8f8f18); padding: 8px 12px; border-radius: 9px; overflow-wrap: anywhere; }
 .card { background: var(--raise); border-radius: 11px; padding: 12px; box-shadow: inset 0 0 0 1.5px var(--accent); }
-.card.done { box-shadow: inset 0 0 0 1px var(--line); color: var(--dim); } .card b { display: block; overflow-wrap: anywhere; max-height: 180px; overflow: auto; } .card p { margin: 4px 0 0; color: var(--dim); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 200px; overflow: auto; }
-.card .acts { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 11px; } .card input { flex: 1; min-width: 120px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; }
+.card.done { box-shadow: inset 0 0 0 1px var(--line); color: var(--dim); } .card b { display: block; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto; } .card p { margin: 4px 0 0; color: var(--dim); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 200px; overflow: auto; }
+.card .acts { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 11px; } .card input { flex: 1; min-width: 190px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; }
+.card ol { margin: 8px 0 0; padding-inline-start: 20px; } .card li { margin: 3px 0; } .card.done ol { display: none; }
+.rate { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 12px; } .rate button { padding: 2px 9px; border-radius: 6px; background: var(--hover); } .rate button:hover { background: var(--line); }
 #empty { margin: auto 0; display: flex; flex-direction: column; gap: 6px; } #empty h2 { font-size: 17px; margin: 0 0 6px; text-wrap: balance; }
 #empty button { text-align: left; padding: 9px 11px; } #empty button:not(.pri) { background: var(--hover); } #empty button:not(.pri):hover { background: var(--line); } #empty .pri { text-align: center; }
 #empty input { background: var(--raise); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; } #empty p { color: var(--dim); margin: 0 0 8px; }
@@ -194,6 +202,8 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
   <symbol id="i-new" viewBox="0 0 16 16"><path d="M7 3H4.500A1.500 1.500 0 0 0 3 4.500v7A1.500 1.500 0 0 0 4.500 13h7a1.500 1.500 0 0 0 1.500-1.500V9M12.500 2.500l1 1L8 9l-1.800.800L7 8z"/></symbol>
   <symbol id="i-update" viewBox="0 0 16 16"><path d="M8 2.500v7M5 6.700l3 3 3-3M3 11.500v2h10v-2"/></symbol>
   <symbol id="i-chat" viewBox="0 0 16 16"><path d="M8 2.200c3.400 0 6 2.300 6 5.300s-2.600 5.300-6 5.300c-.700 0-1.400-.100-2-.300L2.600 13.700l.900-2.700C2.600 10.100 2 8.900 2 7.500c0-3 2.600-5.300 6-5.300z"/><path d="M6.200 6.600v1M9.800 6.600v1"/></symbol>
+  <symbol id="i-term" viewBox="0 0 16 16"><rect x="1.800" y="2.800" width="12.400" height="10.400" rx="2"/><path d="m4.500 6 2 2-2 2M8.500 10.300h3"/></symbol>
+  <symbol id="i-remote" viewBox="0 0 16 16"><rect x="2" y="2.500" width="12" height="8" rx="1.500"/><path d="M5.500 13.500h5M8 10.500v3M6 6.500h4M8.500 5 10 6.500 8.500 8"/></symbol>
   <symbol id="i-grip" viewBox="0 0 16 16"><path d="M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01" stroke-width="2"/></symbol>
   <symbol id="i-find" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.500"/><path d="m10.500 10.500 3 3"/></symbol>
   <symbol id="i-in" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.500"/><path d="m10.500 10.500 3 3M7 5.200v3.600M5.200 7h3.600"/></symbol>
@@ -220,7 +230,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
   <button class="ib" id="gear" title="Settings (⌘,)" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
   <button id="aside" title="Assistant (⌘E)"><svg><use href="#i-chat"/></svg><b>Assistant</b><small></small></button>
 </div>
-<div class="tray" id="find" hidden><input placeholder="Find on page" aria-label="Find on page"><button class="ib" data-b="1" aria-label="Previous"><svg style="rotate:180deg"><use href="#i-down"/></svg></button><button class="ib" data-b="" aria-label="Next"><svg><use href="#i-down"/></svg></button><button class="btn" data-x>Done</button></div>
+<div class="tray" id="find" hidden><input placeholder="Find on page" aria-label="Find on page"><button class="ib" data-b="1" aria-label="Previous"><svg style="rotate:180deg"><use href="#i-down"/></svg></button><button class="ib" data-b="" aria-label="Next"><svg><use href="#i-down"/></svg></button><span></span><button class="btn" data-x>Done</button></div>
 <div class="tray" id="site" hidden><dl></dl><button class="btn" data-x>Done</button></div>
 
 <div class="tray" id="due" hidden><span class="ttl" style="flex:1"></span><button class="btn pri">Open</button><button class="btn">Tomorrow</button><button class="btn">Done</button></div>
@@ -236,6 +246,8 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
   <div id="fail" class="center" hidden><h2>This page didn’t load</h2><p></p><button class="btn pri">Try again</button></div>
   <div id="settings" class="doc" hidden></div>
   <div id="ledger" class="doc" hidden></div>
+  <div id="remote" class="doc" hidden></div>
+  <div id="terms" hidden></div>
 </main>
 
 <div id="grip"></div>
@@ -310,6 +322,7 @@ function layout() {
   Object.assign($('#grip').style, { top: box.top + 'px', bottom: box.bottom + 'px', right: edge + width - 2 + 'px' });
   $('#aside').classList.toggle('on', sideOpen);
   post('layout', { value: { Top: box.top, Right: right, Bottom: box.bottom, Left: box.left } });
+  fitTerm();
 }
 addEventListener('resize', () => { closeMenu(); closeSug(); layout(); });
 
@@ -317,9 +330,10 @@ addEventListener('resize', () => { closeMenu(); closeSug(); layout(); });
 const SIDES = [['top', 'Under the address bar'], ['left', 'Left side'], ['right', 'Right side'], ['bottom', 'Bottom'], ['off', 'Hidden']];
 const BARS = [{ id: '#marks', key: 'bookmarkBar', home: 'top' }, { id: '#tools', key: 'toolsBar', home: 'left' }];
 const TOOLS = [['find', 'Find on page (⌘F)', 1, () => kc.menu('find')], ['out', 'Zoom out (⌘−)', 1, () => post('nav', { text: 'zoomout' })], ['in', 'Zoom in (⌘+)', 1, () => post('nav', { text: 'zoomin' })], ['print', 'Print (⌘P)', 1, () => post('nav', { text: 'print' })],
-  ['spark', 'Summarize with AI', 1, () => { toggleSide(true); send('Summarize this page'); }], null, ['undo', 'Reopen closed tab (⇧⌘T)', 0, () => post('reopen')], ['list', 'Privacy ledger (⇧⌘L)', 0, () => show('ledger')], ['trash', 'Erase everything', 0, () => erase()]];
+  ['spark', 'Summarize with AI', 1, () => { toggleSide(true); send('Summarize this page'); }], null, ['term', 'New terminal (⌥⌘T)', 0, () => post('term')], ['remote', 'Remote computers (⌥⌘R)', 0, () => show('remote')], ['undo', 'Reopen closed tab (⇧⌘T)', 0, () => post('reopen')], ['list', 'Privacy ledger (⇧⌘L)', 0, () => show('ledger')], ['trash', 'Erase everything', 0, () => erase()]];
 const handle = () => el('div.h', { title: 'Drag to another side' }, icon('grip'));
-function drawTools() { const off = !cur().url; $('#tools').querySelectorAll('[data-page]').forEach(b => b.disabled = off); }
+// Find also works on the browser's own pages; the other page tools only on websites.
+function drawTools() { const off = !cur().url || !!panel; $('#tools').querySelectorAll('[data-page]').forEach((b, i) => b.disabled = i ? off : off && !panel); }
 function drawMarks() {
   const l = book.items.filter(b => b.kind !== 'later').slice(0, 40);
   $('#marks').replaceChildren(handle(), ...(l.length ? l.map(b => el('button.b', { title: b.title + '\n' + b.url, 'aria-label': b.title, onclick: e => { closePanels(); post(e.metaKey ? 'open' : 'go', { text: b.url }); }, onauxclick: e => e.button === 1 && post('open', { text: b.url }) }, fav(b.url), el('span', { dir: 'auto' }, b.title)))
@@ -348,7 +362,7 @@ function drawTabs() {
   spread();
   $('#tabs').replaceChildren(...tabs.map((t, i) => {
     const e = el('div.tab' + (t.id === active ? '.on' : '') + (t.loading ? '.load' : '') + (busy && t.id === aiTab ? '.ai' : ''), { title: [t.title || 'New tab', t.url].filter(Boolean).join('\n'), style: `--c: ${hue(t.url)}`, role: 'tab', 'aria-selected': t.id === active, draggable: false },
-      fav(t.url), busy && t.id === aiTab ? icon('spark') : t.once ? icon('ghost') : null, el('span.ttl', { dir: 'auto' }, t.title || host(t.url) || 'New tab', twin(t) ? el('small', {}, ' ' + host(t.url)) : null),
+      t.term ? icon(t.remote ? 'remote' : 'term') : fav(t.url), busy && t.id === aiTab ? icon('spark') : t.once ? icon('ghost') : null, el('span.ttl', { dir: 'auto' }, t.title || host(t.url) || 'New tab', twin(t) ? el('small', {}, ' ' + host(t.url)) : null),
       el('button.x', { 'aria-label': 'Close tab', onclick: ev => { ev.stopPropagation(); post('close', { tab: t.id }); } }, icon('x')));
     e.onauxclick = ev => ev.button === 1 && post('close', { tab: t.id });
     e.onpointerdown = ev => {
@@ -367,7 +381,7 @@ function drawTabs() {
 }
 function drawBar() {
   const t = cur(), u = $('#url');
-  if (document.activeElement !== u) u.value = t.url ? host(t.url) || t.url : '';
+  if (document.activeElement !== u) u.value = t.term ? 'Terminal on ' + t.term : t.url ? host(t.url) || t.url : '';
   $('#back').disabled = !t.back && !(t.err && t.url); $('#fwd').disabled = !t.forward;
   $('#reload').firstChild.firstChild.setAttribute('href', t.loading ? '#i-x' : '#i-re');
   $('#reload').disabled = $('#star').disabled = $('#shield').disabled = !t.url;
@@ -375,7 +389,7 @@ function drawBar() {
   const open = t.url && !t.secure && !t.loading && t.url.startsWith('http:');
   $('#shield').style.color = open ? 'var(--bad)' : ''; $('#shield').title = open ? 'Not encrypted' : 'Site privacy';
   Object.assign($('#prog').style, { width: (t.loading ? Math.max(8, t.progress * 100) : 100) + '%', opacity: t.loading ? 1 : 0 });
-  $('#home').hidden = !!panel || !!t.url; $('#fail').hidden = !!panel || !t.err;
+  $('#home').hidden = !!panel || !!t.url || !!t.term; $('#terms').hidden = !!panel || !t.term; $('#remote').hidden = panel !== 'remote'; $('#fail').hidden = !!panel || !t.err;
   $('#settings').hidden = panel !== 'settings'; $('#ledger').hidden = panel !== 'ledger';
   drawTools();
   if (t.err) $('#fail p').textContent = `${t.err} ${t.url}`;
@@ -428,10 +442,31 @@ function toggleSide(v = !sideOpen) { sideOpen = v; layout(); if (v) { raw('focus
 
 // ---- trays
 const find = $('#find'), fi = find.querySelector('input');
-const doFind = back => fi.value && post('find', { text: fi.value, on: !!back });
-fi.oninput = () => doFind(); fi.onkeydown = e => { if (e.key === 'Enter') doFind(e.shiftKey); if (e.key === 'Escape') { find.hidden = true; layout(); } };
+const doFind = back => { if (panel) return findHere(back ? -1 : 1); fi.value && post('find', { text: fi.value, on: !!back }); };
+// Search in settings, the ledger and remote computers, which are not web pages.
+let hits = [], hitAt = -1, hitFor = '', inBodies = new Set();
+function unfind() { hits = []; hitAt = -1; hitFor = ''; inBodies.clear(); CSS.highlights.clear(); find.querySelector('span').textContent = ''; }
+function findHere(step) {
+  const q = fi.value.trim().toLowerCase(), doc = panel && $('#' + panel);
+  if (!q || !doc || find.hidden) { const was = inBodies.size; unfind(); if (was) markBodies(); return; }
+  const same = q === hitFor; hits = [];
+  if (!same) { inBodies.clear(); if (panel === 'ledger') post('ledgerFind', { text: q }); }
+  const w = document.createTreeWalker(doc, NodeFilter.SHOW_TEXT);
+  for (let n; n = w.nextNode();) {
+    if (!n.parentElement.checkVisibility()) continue;
+    const s = n.data.toLowerCase();
+    for (let i = s.indexOf(q); i >= 0 && hits.length < 5000; i = s.indexOf(q, i + q.length)) { if (i + q.length > n.length) break; const r = new Range(); r.setStart(n, i); r.setEnd(n, i + q.length); hits.push(r); }
+  }
+  hitAt = !hits.length ? -1 : same ? (Math.max(0, hitAt) + step + hits.length) % hits.length : 0; hitFor = q;
+  CSS.highlights.set('found', new Highlight(...hits)); CSS.highlights.set('here', new Highlight(...(hits[hitAt] ? [hits[hitAt]] : []))); CSS.highlights.get('here').priority = 1;
+  find.querySelector('span').textContent = hits.length ? `${hitAt + 1} of ${hits.length}` : 'No match';
+  if (step && hits[hitAt]) { const r = hits[hitAt].getBoundingClientRect(), p = $('#page').getBoundingClientRect(); if (r.top < p.top + 20 || r.bottom > p.bottom - 20) $('#page').scrollTop += r.top - p.top - p.height / 3; }
+  markBodies();
+}
+function markBodies() { document.querySelectorAll('.ent').forEach(d => { d.querySelector('.hit')?.remove(); if (inBodies.has(+d.dataset.id)) d.querySelector('summary small').append(el('span.hit', {}, ' · also found in what was sent, open to see')); }); }
+fi.oninput = () => panel ? findHere(1) : doFind(); fi.onkeydown = e => { if (e.key === 'Enter') doFind(e.shiftKey); if (e.key === 'Escape') { find.hidden = true; unfind(); markBodies(); layout(); } };
 find.querySelectorAll('[data-b]').forEach(b => b.onclick = () => doFind(b.dataset.b));
-document.querySelectorAll('.tray [data-x]').forEach(b => b.onclick = () => { b.parentElement.hidden = true; layout(); });
+document.querySelectorAll('.tray [data-x]').forEach(b => b.onclick = () => { b.parentElement.hidden = true; if (b.parentElement === find) { unfind(); markBodies(); } layout(); });
 $('#shield').onclick = () => { if ($('#site').hidden) post('site'); else { $('#site').hidden = true; layout(); } };
 
 // ---- bookmarks
@@ -484,7 +519,7 @@ let due = null;
   o.onclick = () => { closePanels(); post('openDue', { text: due.url }); }; t.onclick = () => post('remind', { text: due.url, value: 1 }); d.onclick = () => post('remind', { text: due.url, value: '' }); }
 
 // ---- panels
-function show(p) { closeMenu(); panel = panel === p ? '' : p; if (panel === 'settings') drawSettings(); if (panel === 'ledger') drawLedger(); post('overlay', { on: !!panel }); draw(); }
+function show(p) { closeMenu(); panel = panel === p ? '' : p; if (panel === 'settings') drawSettings(); if (panel === 'ledger') drawLedger(); if (panel === 'remote') drawRemote(); if (!find.hidden) { find.hidden = true; unfind(); } $('#page').scrollTop = 0; post('overlay', { on: !!panel }); draw(); }
 function closePanels() { if (panel) show(panel); }
 const save = v => post('settings', { value: v });
 const sw = (name, on) => el('input.sw', { type: 'checkbox', checked: on, onchange: e => save({ [name]: e.target.checked }) });
@@ -503,7 +538,7 @@ function keyForm() {
 function drawSettings() {
   if (!S) return;
   const p = $('#settings'), at = $('#page').scrollTop;
-  p.replaceChildren(
+  p.replaceChildren(...[
     el('header', {}, el('h1', {}, 'Settings'), el('button.btn', { onclick: () => show('settings') }, 'Done')),
     el('h2', {}, 'OpenRouter'),
     key.set ? row('API key saved', 'Encrypted on this Mac and locked to its Secure Enclave. Unlocked only while a request is being sent to openrouter.ai.', el('button.btn.danger', { onclick: () => post('key', { text: '' }) }, 'Remove'))
@@ -511,13 +546,16 @@ function drawSettings() {
     key.error && el('div.err', {}, key.error),
     el('h2', {}, 'Models'), el('p', {}, 'In Auto, the router reads your request and passes it to one of the models below. It can also hand over midway if a task turns out harder. Pick a single model in the sidebar to skip the router.'),
     row('Router', 'Decides who does the work. Sees your words, never page content.', pickBtn('router', S.router)),
-    ...slots.map(s => row(s.name, s.about, pickBtn(s.id, S.slots[s.id]))),
+    ...slots.flatMap(s => [row(s.name, [s.about, scored(s.id, S.slots[s.id])].filter(Boolean).join('. '), pickBtn(s.id, S.slots[s.id])), ...tips.filter(t => t.slot === s.id).map(t => row('Suggestion: ' + shortName(t.model), 'It ' + t.why + '.', el('button.btn.pri', { onclick: () => useTip(t) }, 'Use it')))]),
+    Object.keys(results).length ? row('Your results', 'How many tasks each model finished, their cost and time. Nothing about the tasks themselves. Encrypted on this Mac and never sent.', el('button.btn', { onclick: () => post('resultsClear') }, 'Forget')) : null,
     el('h2', {}, 'Bars'),
     row('Bookmark bar', 'Drag its handle to move it to another side.', choose('bookmarkBar', SIDES)),
     row('Tools bar', 'Find, zoom, print, summarize, reopen tab, ledger and erase. Drag its handle to move it.', choose('toolsBar', SIDES)),
     el('h2', {}, 'AI permissions'),
-    row('Approvals', 'Big actions are buying, sending, posting, deleting, submitting forms and passwords, and any button the browser can’t tell is harmless. Full control lets the AI do these without asking.', choose('approval', [['sensitive', 'Ask before big actions'], ['all', 'Ask before every action'], ['none', 'Full control']])),
+    row('Approvals', 'Big actions are buying, sending, posting, deleting, submitting forms and passwords, and any button the browser can’t tell is harmless. Full control lets the AI do these without asking, except on bank and email sites, where it asks before every action, and in terminals, where it asks before any command that could change something.', choose('approval', [['sensitive', 'Ask before big actions'], ['all', 'Ask before every action'], ['none', 'Full control']])),
     row('Ask before sharing a site', 'The AI must get your OK for each site, and for each AI company, before content is sent. Everything sent is in the privacy ledger either way.', sw('askShare', S.askShare)),
+    row('Hide personal details', 'Emails, phone numbers, ID numbers, cards and bank accounts on pages and terminals are replaced before anything is sent, and covered in screenshots. The AI can still use them without seeing them. What you write yourself is sent as written. Text inside pictures is not recognised.', sw('hidePersonal', S.hidePersonal)),
+    row('Ask before public lookups', 'When the AI looks something up, it reads pages out of sight and signed out, so they hold only what anyone can see. Turn this on to be asked first.', sw('askPublic', S.askPublic)),
     row('Zero data retention only', 'Use only providers that keep nothing after answering. Some models are unavailable.', sw('zdr', S.zdr)),
     row('No training on your data', 'Skip providers that may store or train on requests.', sw('denyTraining', S.denyTraining)),
     row('Spending limit', 'The AI pauses and asks when one task has cost this much.', choose('taskLimit', [[.25, '$0.25 per task'], [.5, '$0.50 per task'], [1, '$1 per task'], [3, '$3 per task'], [10, '$10 per task'], [0, 'No limit']], true)),
@@ -534,7 +572,7 @@ function drawSettings() {
     row('Erase everything', 'Closes all tabs and forgets cookies, the chat, the ledger, sites visited once and every kept sign-in. Bookmarks and settings stay.', el('button.btn.danger', { onclick: erase }, 'Erase now')),
     el('h2', {}, 'About'),
     row('Kuwait Cocktail ' + version, upd || 'Checking asks GitHub for the newest version number.', upd && newVer ? el('button.btn.pri', { onclick: getUpdate }, 'Download') : el('button.btn', { onclick: askUpdate }, 'Check for updates')),
-    row('Look for updates every day', 'Once a day, asks GitHub for the newest version number, and lights up the update button if there is one. Listed in the ledger.', sw('autoUpdate', S.autoUpdate)));
+    row('Look for updates every day', 'Once a day, asks GitHub for the newest version number, and lights up the update button if there is one. Listed in the ledger.', sw('autoUpdate', S.autoUpdate))].filter(Boolean));
   $('#page').scrollTop = at;
 }
 const askUpdate = () => { toast('Asking GitHub'); post('update'); };
@@ -557,6 +595,57 @@ function drawLedger() {
       d.ontoggle = () => { if (d.open && !pre.textContent) post('ledgerBody', { id: e.id }); };
       return d;
     }));
+  if (!find.hidden) findHere(0);
+}
+
+// ---- model results
+let results = {}, tips = [];
+const useTip = t => { save({ slots: { ...S.slots, [t.slot]: t.model } }); toast(`${shortName(t.model)} is now used for ${slots.find(s => s.id === t.slot)?.name}`); };
+function scored(slot, m) { const t = results[slot]?.[m]; return t ? `For you: worked ${t.good} of ${t.tasks}, about ${usd(t.cost / t.tasks) || '$0'} and ${Math.round(t.secs / t.tasks)} s each` : ''; }
+
+// ---- terminals
+const T = new Map();
+let computers = [], near = null;
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+function termOf(id) {
+  let t = T.get(id); if (t) return t;
+  const x = new Terminal({ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 13, scrollback: 5000, cols: 100, rows: 30, cursorBlink: true, allowProposedApi: false,
+    theme: { background: '#0b1e24', foreground: '#eaf3f1', cursor: '#ff9142', selectionBackground: '#ffffff40', black: '#173840', brightBlack: '#6d8b91', red: '#ff7b7b', brightRed: '#ff9f9f', green: '#a3d92f', brightGreen: '#c0ee5b', yellow: '#ffc21a', brightYellow: '#ffd75e', blue: '#74a9ff', brightBlue: '#9cc2ff', magenta: '#d79bff', brightMagenta: '#e6beff', cyan: '#5fd6cf', brightCyan: '#8fe9e3', white: '#dbe7e5', brightWhite: '#ffffff' } });
+  t = { x, fit: new FitAddon.FitAddon(), e: el('div.tm', { hidden: true }), open: false, mark: null }; x.loadAddon(t.fit); $('#terms').append(t.e);
+  x.onData(d => post('termIn', { tab: id, text: d })); x.onResize(s => post('termSize', { tab: id, value: { cols: s.cols, rows: s.rows } }));
+  T.set(id, t); return t;
+}
+function fitTerm() {
+  const c = cur(); if (!c.term || panel) return;
+  for (const [id, t] of T) t.e.hidden = id !== active;
+  const t = T.get(active); if (!t || !t.e.clientWidth) return;
+  const first = !t.open; if (first) { t.open = true; t.x.open(t.e); }
+  t.fit.fit(); if (first) { post('termSize', { tab: active, value: { cols: t.x.cols, rows: t.x.rows } }); if (!busy) t.x.focus(); }
+}
+function termText(t, what) {
+  const b = t.x.buffer.active, end = b.baseY + b.cursorY, out = [];
+  if (what === 'mark') { t.mark?.dispose(); t.mark = t.x.registerMarker(0); }
+  let from = what === 'mark' || what === 'last' ? end : what === 'since' && t.mark && !t.mark.isDisposed ? t.mark.line : Math.max(0, end - 300);
+  const last = b.type === 'alternate' ? b.length - 1 : end;
+  for (let i = from; i <= last; i++) { const l = b.getLine(i); if (!l) continue; const s = l.translateToString(true); if (l.isWrapped && out.length) out[out.length - 1] += s; else out.push(s); }
+  return out.join('\n').trimEnd();
+}
+function drawRemote() {
+  const addr = el('input', { placeholder: 'user@computer', 'aria-label': 'Computer address', autocomplete: 'off', spellcheck: false }), name = el('input', { placeholder: 'Name, to save it', 'aria-label': 'Name', autocomplete: 'off' });
+  const go = () => { const a = addr.value.trim(); if (!a) return addr.focus(); if (name.value.trim()) post('computerSave', { value: { addr: a, name: name.value } }); post('term', { text: a }); };
+  addr.onkeydown = name.onkeydown = e => { if (e.key === 'Enter') go(); };
+  const screen = a => el('button.btn', { title: 'Opens the Screen Sharing app', onclick: () => post('screen', { text: a }) }, 'See screen');
+  $('#remote').replaceChildren(
+    el('header', {}, el('h1', {}, 'Remote computers'), el('button.btn', { onclick: () => show('remote') }, 'Done')),
+    el('p', {}, 'Open a terminal on another Mac, Windows PC or Linux computer. The connection is encrypted and goes straight to that computer. You type its password in the terminal; it is never saved or shown to the AI.'),
+    el('div.join', {}, addr, name, el('button.btn.pri', { onclick: go }, 'Connect')),
+    ...(computers.length ? [el('h2', {}, 'Saved'), ...computers.map(c => row(c.name, c.addr, el('button.btn.pri', { onclick: () => post('term', { text: c.addr }) }, 'Connect'), screen(c.addr), el('button.btn.danger', { onclick: () => post('computerDelete', { text: c.addr }) }, 'Remove')))] : []),
+    el('h2', {}, 'Nearby'),
+    row('Computers on your network or cable', near === 'busy' ? 'Looking…' : near?.error ? near.error : near && !near.list.length ? 'None answered. Check that sharing is turned on there, see below.' : 'Asks your local network only when you press the button.', el('button.btn', { disabled: near === 'busy', onclick: () => { near = 'busy'; post('nearby'); drawRemote(); } }, 'Look')),
+    ...(near?.list || []).map(c => row(c.name, c.host, c.login ? el('button.btn.pri', { onclick: () => { const a = $('#remote .join input'); a.value = '@' + c.host; a.focus(); a.setSelectionRange(0, 0); $('#page').scrollTop = 0; toast('Type your user name on that computer, then press Connect'); } }, 'Connect') : null, c.screen ? screen(c.host) : null)),
+    el('h2', {}, 'Getting the other computer ready'),
+    row('Mac', 'System Settings, General, Sharing: turn on Remote Login for the terminal, and Screen Sharing to see its screen.'),
+    row('Windows PC', 'Settings, System, Optional features: add OpenSSH Server, then start “OpenSSH SSH Server” in Services. See screen works with Macs, and with PCs that run a VNC server.'));
 }
 
 // ---- model picker
@@ -590,6 +679,8 @@ function drawModel() {
 }
 
 // ---- chat
+// Personal details the AI did not see come back here, on this Mac only.
+const hidden = new Map(), real = s => s && s.replace(/\[(?:email|phone|id|card|account)-\d+\]/gi, m => hidden.get(m.toLowerCase()) ?? m);
 const log = $('#log'), texts = new Map(), stepEls = new Map(), cards = new Map();
 const atEnd = () => log.scrollHeight - log.scrollTop - log.clientHeight < 80;
 function add(e) { const b = atEnd(); $('#empty').hidden = true; log.append(e); if (b) log.scrollTop = log.scrollHeight; return e; }
@@ -650,10 +741,16 @@ ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { 
 $('#comp').onsubmit = e => { e.preventDefault(); if (ta.value.trim()) { send(ta.value); if (key.set) ta.value = ''; ta.oninput(); } else if (busy) post('stop'); };
 function drawSend() { const stop = busy && !ta.value.trim(); $('#sendb').replaceChildren(icon(stop ? 'stop' : 'up')); $('#sendb').ariaLabel = stop ? 'Stop' : 'Send'; $('#sendb').title = stop ? 'Stop (⌘.)' : 'Send'; }
 $('#appr').onchange = e => save({ approval: e.target.value });
-function clearChat() { log.replaceChildren($('#empty')); $('#empty').hidden = false; texts.clear(); stepEls.clear(); cards.clear(); choice = null; drawEmpty(); if (S) drawModel(); }
+function clearChat() { log.replaceChildren($('#empty')); $('#empty').hidden = false; texts.clear(); stepEls.clear(); cards.clear(); hidden.clear(); choice = null; task = 0; drawSent(); drawEmpty(); if (S) drawModel(); }
 $('#newchat').onclick = () => { post('reset'); clearChat(); ta.focus(); };
 $('#sent').onclick = () => show('ledger');
-function drawSent() { const s = ledger.reduce((a, e) => a + e.bytes, 0), c = ledger.reduce((a, e) => a + e.cost, 0); $('#sent').textContent = s ? `${kb(s)} sent to OpenRouter this session${c ? ', ' + usd(c) : ''}` : 'Nothing has been sent this session'; }
+// Under the chat: this task, this month and what is left in the OpenRouter account.
+let task = 0, money = null;
+function drawSent() {
+  const s = ledger.reduce((a, e) => a + e.bytes, 0), c = ledger.reduce((a, e) => a + e.cost, 0), since = money ? Math.max(0, c - money.at) : 0, d = n => usd(n) || '$0';
+  $('#sent').textContent = !key.set || !s ? 'Nothing has been sent this session' : ['Task ' + d(task), money ? `Spent ${d(money.month + since)} this month` : `Spent ${d(c)} this session`, money?.left != null && `${money.left - since < 0 ? '$0' : '$' + (money.left - since).toFixed(2)} left`].filter(Boolean).join(' · ');
+  $('#sent').title = `${kb(s)} sent to OpenRouter this session, ${d(c)}. Click for the privacy ledger`;
+}
 
 $('#grip').onpointerdown = e => {
   $('#grip').setPointerCapture(e.pointerId);
@@ -664,9 +761,26 @@ let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.hidd
 
 // ---- messages from Go
 window.kc = {
-  tabs(d) { const sw = d.active !== active; tabs = d.tabs; active = d.active; mark = d.mark; if (sw) { closeMenu(); closeSug(); $('#site').hidden = $('#find').hidden = true; } draw(); },
+  tabs(d) { const sw = d.active !== active; tabs = d.tabs; active = d.active; mark = d.mark; if (sw) { closeMenu(); closeSug(); $('#site').hidden = $('#find').hidden = true; } draw(); if (sw && cur().term && !busy && !panel) setTimeout(() => T.get(active)?.x.focus(), 60); },
   settings(d) { const first = !S; S = d.s; slots = d.slots; version = d.version; if (first) width = S.sidebarWidth; $('#appr').value = S.approval; drawModel(); if (panel === 'settings') drawSettings(); draw(); },
   book(d) { book = d; drawFavs(); drawMarks(); if (panel === 'settings') drawSettings(); },
+  term(d) {
+    if (d.gone) { const t = T.get(d.tab); if (t) { t.x.dispose(); t.e.remove(); T.delete(d.tab); } return; }
+    const t = termOf(d.tab);
+    if (d.data) { const u = b64(d.data); t.x.write(u, () => post('termAck', { tab: d.tab, id: u.length })); }
+    else if (d.again) t.x.reset(); else if (d.end) t.x.write('\r\n\x1b[2mEnded. Press Return to start again, or close this tab.\x1b[0m\r\n');
+    if (!t.open) fitTerm();
+  },
+  termReady() { },
+  termRead(d) { const t = T.get(d.tab), say = s => post('termText', { id: d.id, text: s }); if (!t) say(''); else t.x.write('', () => say(termText(t, d.what))); },
+  computers(d) { computers = d.list || []; if (panel === 'remote') drawRemote(); },
+  nearby(d) { near = d; if (panel === 'remote') drawRemote(); },
+  results(d) { results = d.results || {}; tips = d.tips || []; if (panel === 'settings') drawSettings(); },
+  tip(t) {
+    const c = el('div.card.tip', {}, el('b', {}, `${shortName(t.model)} may suit you better for ${slots.find(s => s.id === t.slot)?.name || t.slot}`), el('p', {}, `It ${t.why}.`), el('div.acts', {}, el('button.btn.pri', { onclick: () => { useTip(t); c.remove(); } }, 'Use it'), el('button.btn', { onclick: () => c.remove() }, 'Not now')));
+    add(c);
+  },
+  money(d) { money = { ...d, at: ledger.reduce((a, e) => a + e.cost, 0) }; drawSent(); },
   update(d) {
     if (!d.error) newVer = d.newer; // a failed check does not put the light out
     if (!d.quiet || d.newer) upd = d.error ? 'Could not check: ' + d.error : d.newer ? `Version ${d.latest} is available.` : 'You have the newest version.';
@@ -674,10 +788,11 @@ window.kc = {
     if (panel === 'settings') drawSettings(); else if (!d.quiet) toast(upd);
   },
   due(d) { due = d; $('#due').hidden = !d; if (d) $('#due .ttl').textContent = `You asked to see “${d.title}” again`; closeMenu(); layout(); },
-  key(d) { const was = key.set; key = d; if (d.set && !was) toast('Key saved. You’re ready to go.'); drawEmpty(); if (panel === 'settings') drawSettings(); else if (d.error && $('#empty').hidden) toast(d.error); },
+  key(d) { const was = key.set; key = d; drawSent(); if (d.set && !was) toast('Key saved. You’re ready to go.'); drawEmpty(); if (panel === 'settings') drawSettings(); else if (d.error && $('#empty').hidden) toast(d.error); },
   models(d) { models = d.error ? null : d.models; modelErr = d.error; drawModels(); drawModel(); if (panel === 'settings') drawSettings(); },
   ledger(l) { ledger = l || []; drawSent(); if (panel === 'ledger') drawLedger(); },
-  ledgerBody(d) { let t = d.body; try { t = JSON.stringify(JSON.parse(t), (k, v) => typeof v === 'string' && v.startsWith('data:image') ? `[screenshot, ${kb(v.length)}]` : v, 2).replace(/\\n/g, '\n'); } catch { } const p = document.querySelector(`details[data-id="${d.id}"] pre`); if (p) p.textContent = t || 'No longer kept. Only the 40 most recent are.'; },
+  ledgerBody(d) { let t = d.body; try { t = JSON.stringify(JSON.parse(t), (k, v) => typeof v === 'string' && v.startsWith('data:image') ? `[screenshot, ${kb(v.length)}]` : v, 2).replace(/\\n/g, '\n'); } catch { } const p = document.querySelector(`details[data-id="${d.id}"] pre`); if (p) p.textContent = t || 'No longer kept. Only the 40 most recent are.'; if (!find.hidden) findHere(0); },
+  ledgerFound(d) { if (d.text !== hitFor) return; inBodies = new Set(d.ids); markBodies(); if (!hits.length && d.ids.length) find.querySelector('span').textContent = `In ${d.ids.length} sent`; },
   site(d) {
     const th = Object.entries(d.third).sort((a, b) => b[1] - a[1]);
     $('#site dl').replaceChildren(el('dt', {}, 'This site'), el('dd', {}, d.site), el('dt', {}, 'Also contacted'), el('dd', {}, th.length ? th.map(([h, n]) => `${h} (${n})`).join(', ') : 'No other sites'),
@@ -690,28 +805,34 @@ window.kc = {
   erased() { clearChat(); closePanels(); toast('Erased'); },
   menu(c) {
     const bar = BARS.find(b => b.key === c); if (bar) return save({ [c]: S[c] === 'off' ? bar.home : 'off' });
-    if (c === 'location') focusUrl(); else if (c === 'bookmark') $('#star').click(); else if (c === 'settings' || c === 'ledger') show(c); else if (c === 'sidebar') toggleSide(); else if (c === 'erase') erase();
-    else if (c === 'find') { find.hidden = false; layout(); raw('focus'); setTimeout(() => fi.select(), 60); } else if (c === 'findnext') doFind(); else if (c === 'findprev') doFind(1);
+    if (c === 'location') focusUrl(); else if (c === 'bookmark') $('#star').click(); else if (c === 'settings' || c === 'ledger' || c === 'remote') show(c); else if (c === 'sidebar') toggleSide(); else if (c === 'erase') erase();
+    else if (c === 'find') { find.hidden = false; layout(); raw('focus'); setTimeout(() => { fi.focus(); fi.select(); }, 60); } else if (c === 'findnext') doFind(); else if (c === 'findprev') doFind(1);
   },
   agent(e) {
     if (e.type === 'user') { add(el('div.me', { dir: 'auto' }, e.text)); log.scrollTop = log.scrollHeight; if (!sideOpen) { sideOpen = true; layout(); } }
+    else if (e.type === 'hidden') hidden.set(e.text.toLowerCase(), e.detail);
+    else if (e.type === 'cost') { task = e.cost || 0; drawSent(); }
+    else if (e.type === 'finished') {
+      log.querySelector('.rate')?.remove(); const say = on => () => { post('rate', { id: e.id, on }); r.replaceChildren('Thanks. Only counted on this Mac.'); };
+      const r = add(el('div.rate', {}, 'Did this work?', el('button', { onclick: say(true) }, 'Yes'), el('button', { onclick: say(false) }, 'No')));
+    }
     else if (e.type === 'state') { busy = !!e.busy; aiTab = e.tab || 0; drawSend(); draw(); if (S) drawModel(); }
     else if (e.type === 'model') { choice = e.choice; drawModel(); if (e.choice.slot) add(el('div.route', {}, `Using ${modelName(e.choice.model).replace(/^.*: /, '')}${e.choice.why ? ': ' + e.choice.why : ''}`)); }
     else if (e.type === 'text') {
       let t = texts.get(e.id); if (!t) { t = { s: '', e: add(el('div.ai')) }; texts.set(e.id, t); }
-      t.s += e.text; if (!t.q) { t.q = true; setTimeout(() => { const b = atEnd(); t.q = false; t.e.replaceChildren(...md(t.s)); if (b) log.scrollTop = log.scrollHeight; }, 30); // not rAF: that stops while the window is covered
+      t.s += e.text; if (!t.q) { t.q = true; setTimeout(() => { const b = atEnd(); t.q = false; t.e.replaceChildren(...md(real(t.s))); if (b) log.scrollTop = log.scrollHeight; }, 30); // not rAF: that stops while the window is covered
       }
     } else if (e.type === 'step') {
       let g = log.lastElementChild; if (!g?.classList.contains('steps')) g = add(el('div.steps'));
-      const b = atEnd(), s = el('div.st.run', {}, el('i'), el('span', {}, e.text)); g.append(s); stepEls.set(e.id, s); if (b) log.scrollTop = log.scrollHeight;
+      const b = atEnd(), s = el('div.st.run', {}, el('i'), el('span', {}, real(e.text))); g.append(s); stepEls.set(e.id, s); if (b) log.scrollTop = log.scrollHeight;
     } else if (e.type === 'stepdone') {
       const s = stepEls.get(e.id); if (!s) return; s.className = 'st' + (e.ok ? '' : ' bad'); s.firstChild.textContent = e.ok ? '✓' : '✕'; if (e.text) s.lastChild.append(el('small', {}, e.text));
     } else if (e.type === 'error') add(el('div.err', {}, e.text));
     else if (e.type === 'ask') {
       const ans = v => post('answer', { id: e.id, text: v }), acts = el('div.acts');
       (e.options || []).forEach((o, i) => acts.append(el('button.btn' + (i === 0 && e.kind !== 'question' ? '.pri' : ''), { onclick: () => ans(o) }, o)));
-      if (e.kind === 'question') { const i = el('input', { placeholder: 'Reply', 'aria-label': 'Reply', dir: 'auto' }); i.onkeydown = k => { if (k.key === 'Enter' && i.value.trim()) ans(i.value); }; acts.append(i, el('button.btn.pri', { onclick: () => ans(i.value.trim() || 'Done') }, 'Reply')); }
-      const c = add(el('div.card', {}, el('b', { dir: 'auto' }, e.text), e.detail && el('p', {}, e.detail), acts)); cards.set(e.id, c); sideOpen = true; layout(); log.scrollTop = log.scrollHeight;
+      if (e.kind === 'question' || e.kind === 'plan') { const plan = e.kind === 'plan', i = el('input', { placeholder: plan ? 'Or say what to change' : 'Reply', 'aria-label': 'Reply', dir: 'auto' }); i.onkeydown = k => { if (k.key === 'Enter' && i.value.trim()) ans(i.value); }; acts.append(i, el('button.btn' + (plan ? '' : '.pri'), { onclick: () => plan && !i.value.trim() ? i.focus() : ans(i.value.trim() || 'Done') }, plan ? 'Change' : 'Reply')); }
+      const c = add(el('div.card', {}, el('b', { dir: 'auto' }, real(e.text)), e.detail && el('p', {}, e.detail), e.steps && el('ol', { dir: 'auto' }, ...e.steps.map(s => el('li', {}, real(s)))), acts)); cards.set(e.id, c); sideOpen = true; layout(); log.scrollTop = log.scrollHeight;
     } else if (e.type === 'asked') { const c = cards.get(e.id); if (c) { c.classList.add('done'); c.querySelector('.acts').replaceChildren(e.text || 'Answered'); c.querySelector('p')?.remove(); } }
   },
 };

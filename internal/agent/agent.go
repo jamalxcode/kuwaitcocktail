@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"regexp"
 	"runtime/debug"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -21,7 +22,10 @@ import (
 
 // Tab as the agent sees it.
 type Tab struct {
-	Public  bool // opened by the AI in a fresh cookie jar where nobody has signed in
+	Public  bool   // opened by the AI in a fresh cookie jar where nobody has signed in
+	Hidden  bool   // out of sight, for looking things up
+	Term    string // the computer, if this tab is a terminal
+	Remote  bool   // the terminal is on another computer
 	ID      int
 	URL     string
 	Title   string
@@ -32,7 +36,7 @@ type Tab struct {
 // Browser is everything the agent can do to the browser.
 type Browser interface {
 	Tabs() []Tab
-	Open(url string) int
+	Open(url string, hidden bool) int
 	Activate(tab int) error
 	Close(tab int) error
 	Navigate(tab int, url string) error
@@ -48,6 +52,13 @@ type Browser interface {
 	Dialog(tab int) (kind, message string)
 	AnswerDialog(tab int, accept bool, text string)
 	Bookmark(tab int, later bool) error
+
+	OpenTerminal(computer string) (int, error) // "" is this Mac
+	TermSend(tab int, keys string) error
+	// TermText reads "all" recent text or the "last" line. "mark" also remembers the
+	// position, and "since" reads from there.
+	TermText(ctx context.Context, tab int, what string) (string, error)
+	TermState(tab int) (busy bool, quiet time.Duration)
 }
 
 // Event goes to the sidebar.
@@ -63,6 +74,8 @@ type Event struct {
 	Detail  string   `json:"detail,omitempty"`
 	Options []string `json:"options,omitempty"`
 	Choice  *Choice  `json:"choice,omitempty"`
+	Steps   []string `json:"steps,omitempty"` // of a plan
+	Cost    float64  `json:"cost,omitempty"`  // of the task so far
 }
 
 type Agent struct {
@@ -70,6 +83,7 @@ type Agent struct {
 	Client   *Client
 	Settings func() settings.Settings
 	Emit     func(Event)
+	Done     func(Outcome) // a task ended by itself
 
 	mu      sync.Mutex
 	busy    bool
@@ -84,7 +98,12 @@ type Agent struct {
 	denied  map[string]bool // vendor+site → refused during this task
 	allowed map[string]bool // site → unknown actions allowed during this task
 	carried map[string]int  // site → characters the AI has sent there itself
-	asks    map[int]chan string
+	asks    map[int]pending
+	hidden  secrets
+	used    []string // placeholders in the current action
+	tools   map[string]int
+	first   Choice // the model this task began with
+	stuck   bool
 	nextID  int
 	epoch   int
 	tab     int
@@ -93,18 +112,31 @@ type Agent struct {
 	images  []Message      // screenshots to attach after this round of tools
 }
 
+type pending struct {
+	ch   chan string
+	kind string
+}
+
+// later answers a card the user passed over by writing something else.
+const later = "You wrote something else"
+
 const maxSteps = 80
 
 const systemPrompt = `You are the AI inside Kuwait Cocktail, a private web browser. You can see and operate the browser for the user with your tools: tabs, navigation, clicking, typing, reading, screenshots.
 
 How to work
-- For questions you can answer confidently without the web, just answer. For anything about the open page, live facts, or an action, use the tools. Do the whole task; don't describe steps the user could do when you can do them.
+- You are someone to talk to, not a search box. Put the answer itself in the chat, in your own words. Never answer by opening a page or telling the user to look at one. Add links only where they help the user dig deeper.
+- For questions you can answer confidently without the web, just answer. When you need facts, use web_search and look_up: they work out of sight and leave the user's tabs alone. Use open_tab and navigate only when the user asked to open something, or the task means operating a site.
+- If the user writes again while you work, answer everything they asked, not only the last message.
+- For actions, do the whole task; don't describe steps the user could do when you can do them.
+- Only when a task will clearly take many steps (about ten or more actions, or several sites to operate), first call show_plan once. Never for questions, lookups or short tasks.
 - read_page returns a text outline. Controls carry refs such as [12] or [f2-7]; pass that ref to click, type_text and the other tools. Refs stay valid until the page reloads. Actions report what changed, so re-read only when you need more.
-- To search the web, open a search engine results URL or the site's own search. Prefer going directly to the relevant site. For comparisons, open several sources in tabs.
+- Search results are only leads: read one or more of the pages with look_up before relying on them.
+- Terminals: open_terminal, run_command, read_terminal and terminal_keys. Explain what a command does in "why". Prefer commands that only look before ones that change something. Never type a password; ask the user to type it there.
+- Placeholders such as [email-1] or [phone-2] stand for personal details hidden from you. Use them exactly as written, in answers and when typing: the browser fills in the real value. Call see_hidden only if you cannot do the task without reading one.
 - If something fails, try another way: scroll, find_text, a screenshot, a different route. Don't repeat a failing action.
 - Use a screenshot when the outline is not enough (maps, canvas, images, visual layout); click_at uses its pixel coordinates.
 - Before finishing, check that the result actually happened. Never claim something you did not verify.
-- Look things up with open_tab rather than navigate: new tabs are signed out, so the user is asked less.
 - Grey boxes in a screenshot hide content from other sites that is not shared with you.
 - Close tabs you opened only for lookups once you are done, except ones the user will want.
 
@@ -147,9 +179,25 @@ func (a *Agent) Send(text string) {
 	}
 	a.mu.Lock()
 	if a.busy {
-		a.inbox = append(a.inbox, text)
+		// A card must not keep the user waiting: a reply to a question is the answer,
+		// and anything else moves on without what the card asked for.
+		answered := false
+		var open []pending
+		for id, p := range a.asks {
+			if p.kind != "limit" { // spending needs its own yes
+				open = append(open, p)
+				delete(a.asks, id)
+				answered = answered || p.kind == "question" || p.kind == "plan"
+			}
+		}
+		if !answered {
+			a.inbox = append(a.inbox, text)
+		}
 		a.mu.Unlock()
 		a.emit(Event{Type: "user", Text: text})
+		for _, p := range open {
+			p.ch <- map[bool]string{true: text, false: later}[p.kind == "question" || p.kind == "plan"]
+		}
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -157,6 +205,7 @@ func (a *Agent) Send(text string) {
 	a.denied, a.allowed = map[string]bool{}, map[string]bool{}
 	a.opened, a.public = map[int]bool{}, map[string]int{}
 	a.spent, a.limit = 0, 0
+	a.tools, a.stuck, a.first = map[string]int{}, false, Choice{}
 	if a.carried == nil {
 		a.carried = map[string]int{}
 	}
@@ -176,20 +225,35 @@ func (a *Agent) Send(text string) {
 	}
 	a.emit(Event{Type: "user", Text: text})
 	a.emitState()
+	a.emit(Event{Type: "cost"})
 	go func() {
+		start := time.Now()
 		err := a.run(ctx, text)
 		cancel()
+		for _, t := range a.Browser.Tabs() { // lookups are done with
+			if t.Hidden {
+				a.Browser.Close(t.ID)
+			}
+		}
 		a.mu.Lock()
 		stale := epoch != a.epoch
 		a.busy, a.cancel = false, nil
 		left := a.inbox
 		a.inbox = nil
+		o := Outcome{a.nextID + 1, a.first.Slot, a.first.Model, err == nil && !a.stuck, a.spent, time.Since(start).Seconds()}
+		a.nextID++
+		if o.Slot == "" {
+			o.Slot = kind(a.tools)
+		}
 		a.mu.Unlock()
+		if a.Done != nil && !stale && o.Model != "" && !errors.Is(err, context.Canceled) && !errors.Is(err, errPaused) {
+			a.Done(o)
+		}
 		if err != nil && !errors.Is(err, context.Canceled) && !stale {
 			a.emit(Event{Type: "error", Text: err.Error()})
 		}
 		a.emitState()
-		if len(left) > 0 && !stale && err == nil {
+		if len(left) > 0 && !stale && !errors.Is(err, context.Canceled) {
 			a.Send(strings.Join(left, "\n")) // arrived just as the task ended
 		}
 	}()
@@ -224,7 +288,7 @@ func (a *Agent) Reset() {
 	a.Stop()
 	a.mu.Lock()
 	a.epoch++
-	a.msgs, a.grants, a.pages, a.carried = nil, nil, nil, nil
+	a.msgs, a.grants, a.pages, a.carried, a.hidden = nil, nil, nil, nil, secrets{}
 	a.current = Choice{}
 	a.mu.Unlock()
 }
@@ -232,11 +296,11 @@ func (a *Agent) Reset() {
 // Answer resolves an ask card.
 func (a *Agent) Answer(id int, value string) {
 	a.mu.Lock()
-	ch := a.asks[id]
+	p, ok := a.asks[id]
 	delete(a.asks, id)
 	a.mu.Unlock()
-	if ch != nil {
-		ch <- value
+	if ok {
+		p.ch <- value
 	}
 }
 
@@ -245,9 +309,9 @@ func (a *Agent) ask(ctx context.Context, e Event) (string, error) {
 	ch := make(chan string, 1)
 	a.mu.Lock()
 	if a.asks == nil {
-		a.asks = map[int]chan string{}
+		a.asks = map[int]pending{}
 	}
-	a.asks[e.ID] = ch
+	a.asks[e.ID] = pending{ch, e.Kind}
 	a.mu.Unlock()
 	a.emit(e)
 	select {
@@ -264,6 +328,9 @@ func (a *Agent) ask(ctx context.Context, e Event) (string, error) {
 }
 
 var errDeclined = errors.New("the user declined")
+
+// errPaused marks an end that says nothing about how well the model did.
+var errPaused = errors.New("")
 
 // vendor is the company behind a model ID; consent is given per vendor.
 func vendor(model string) string { v, _, _ := strings.Cut(model, "/"); return v }
@@ -297,12 +364,22 @@ func (a *Agent) share(ctx context.Context, t Tab, url string) (string, error) {
 	a.mu.Lock()
 	asked := a.public[v] != 0
 	a.mu.Unlock()
-	if tag != site && !asked {
+	if tag != site && !asked && !a.Settings().AskPublic {
+		a.mu.Lock()
+		a.public[v] = 1
+		a.mu.Unlock()
+		if a.shared(tag) {
+			return tag, nil
+		}
+	} else if tag != site && !asked {
 		ans, err := a.ask(ctx, Event{Kind: "share", Text: "Let the AI read the pages it opens for this task?",
 			Detail:  "It starts with " + site + ". These pages open in separate, signed-out tabs, so they show what anyone could see. They are sent through OpenRouter to " + v + ". Your own tabs still need your OK.",
 			Options: []string{"Share", "Ask for each site"}})
 		if err != nil {
 			return "", err
+		}
+		if ans == later {
+			return "", fmt.Errorf("%w for now", errDeclined)
 		}
 		a.mu.Lock()
 		a.public[v] = map[bool]int{true: 1, false: 2}[ans == "Share"]
@@ -327,7 +404,7 @@ func (a *Agent) tag(t Tab, url string) string {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if site != "" && t.Public && a.opened[t.ID] && !privacy.Local(url) && !privacy.Local(t.URL) {
+	if site != "" && t.Public && (t.Hidden || a.opened[t.ID]) && !privacy.Local(url) && !privacy.Local(t.URL) {
 		return site + signedOut
 	}
 	return site
@@ -353,7 +430,9 @@ func (a *Agent) shared(tag string) bool {
 func (a *Agent) spend(cost float64) {
 	a.mu.Lock()
 	a.spent += cost
+	now := a.spent
 	a.mu.Unlock()
+	a.emit(Event{Type: "cost", Cost: now})
 }
 
 // budget asks before a task goes on past the user's limit.
@@ -368,13 +447,13 @@ func (a *Agent) budget(ctx context.Context) error {
 	if step == 0 || spent < limit {
 		return nil
 	}
-	v, err := a.ask(ctx, Event{Kind: "approve", Text: fmt.Sprintf("This task has cost $%.2f. Keep going?", spent),
+	v, err := a.ask(ctx, Event{Kind: "limit", Text: fmt.Sprintf("This task has cost $%.2f. Keep going?", spent),
 		Detail: fmt.Sprintf("You are asked again after another $%.2f. Change the limit in Settings.", step), Options: []string{"Keep going", "Stop here"}})
 	if err != nil {
 		return err
 	}
 	if v != "Keep going" {
-		return fmt.Errorf("Stopped at $%.2f, as you asked. Say “continue” to go on.", spent)
+		return fmt.Errorf("Stopped at $%.2f, as you asked. Say “continue” to go on.%w", spent, errPaused)
 	}
 	a.mu.Lock()
 	a.limit = a.spent + step
@@ -406,9 +485,11 @@ func (a *Agent) consent(ctx context.Context, site, title, detail string) error {
 			a.grant(m, []string{site})
 			return nil
 		}
-		a.mu.Lock()
-		a.denied[key] = true
-		a.mu.Unlock()
+		if v != later { // that was no answer
+			a.mu.Lock()
+			a.denied[key] = true
+			a.mu.Unlock()
+		}
 	}
 	return fmt.Errorf("%w to share %s with you. Continue without it, or explain what you need it for", errDeclined, site)
 }
@@ -468,7 +549,16 @@ func sitesOf(msgs []Message) []string {
 // it. site scopes "allow for this task", which only soft verdicts offer.
 func (a *Agent) approve(ctx context.Context, what string, v verdict, site string) error {
 	opts := []string{"Allow", "Don't allow"}
-	switch a.Settings().Approval {
+	mode := a.Settings().Approval
+	if t, err := a.cur(); err == nil && !v.nav && (strict(t.URL) || strict("https://"+strings.TrimPrefix(site, "data to ")+"/")) {
+		if mode = settings.ApproveAll; v.why == "" {
+			v.why = "the AI asks before every action on bank and email sites"
+		}
+	}
+	if v.always && mode == settings.ApproveNone {
+		mode = settings.ApproveSensitive
+	}
+	switch mode {
 	case settings.ApproveNone:
 		return nil
 	case settings.ApproveAll:
@@ -510,6 +600,9 @@ const allowSite = "Allow such actions here for this task"
 func (a *Agent) carry(site string, n int) verdict {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if slices.ContainsFunc(a.used, func(n string) bool { return !a.hidden.origin[n][site] }) {
+		return verdict{why: "this gives " + site + " personal details that came from somewhere else", always: true}
+	}
 	foreign := false
 	for _, s := range sitesOf(a.msgs) {
 		foreign = foreign || strings.TrimSuffix(s, signedOut) != site
@@ -517,7 +610,7 @@ func (a *Agent) carry(site string, n int) verdict {
 	if !foreign || a.named(site) || n <= carryOnce && a.carried[site]+n <= carryTotal {
 		return free
 	}
-	return verdict{"this could pass on information from other sites in this chat to " + site, true}
+	return verdict{why: "this could pass on information from other sites in this chat to " + site, soft: true}
 }
 
 func (a *Agent) carriedTo(site string, n int) {
@@ -556,6 +649,11 @@ func (a *Agent) choose(ctx context.Context, task, stuck string) error {
 	c := Choice{"", s.Model, ""}
 	if s.Model == "auto" {
 		c = a.route(ctx, task, stuck)
+	}
+	if stuck == "" {
+		a.mu.Lock()
+		a.first = c
+		a.mu.Unlock()
 	}
 	_, err := a.adopt(ctx, c, s.Model == "auto")
 	return err
@@ -672,6 +770,9 @@ func (a *Agent) run(ctx context.Context, task string) (err error) {
 			if ctx.Err() == nil {
 				var args map[string]any
 				json.Unmarshal([]byte(c.Function.Arguments), &args)
+				a.mu.Lock()
+				a.tools[c.Function.Name]++
+				a.mu.Unlock()
 				if c.Function.Name == "hand_off" && a.Settings().Model == "auto" {
 					// Only a fixed phrase reaches the router, never the model's own words.
 					handoff = handoffs[str(args, "need")]
@@ -680,7 +781,10 @@ func (a *Agent) run(ctx context.Context, task string) (err error) {
 					}
 					out = output{text: "Handing over to a better suited model."}
 				} else {
-					out = a.step(ctx, c.Function.Name, args)
+					out = a.step(ctx, c.Function.Name, a.unhide(args))
+					if c.Function.Name != "ask_user" && c.Function.Name != "see_hidden" { // the user's own words, or what they allowed
+						out.text = a.hide(out.text, out.sites)
+					}
 				}
 			}
 			if out.failed {
@@ -696,6 +800,9 @@ func (a *Agent) run(ctx context.Context, task string) (err error) {
 		}
 		if handoff == "" && failures >= 4 && cur.Slot != "reason" {
 			handoff = "several actions in a row failed"
+			a.mu.Lock()
+			a.stuck = true
+			a.mu.Unlock()
 		}
 		if handoff != "" && a.Settings().Model == "auto" {
 			failures = 0
@@ -704,7 +811,7 @@ func (a *Agent) run(ctx context.Context, task string) (err error) {
 			}
 		}
 	}
-	return fmt.Errorf("Paused after %d steps. Say “continue” to keep going.", maxSteps)
+	return fmt.Errorf("Paused after %d steps. Say “continue” to keep going.%w", maxSteps, errPaused)
 }
 
 var handoffs = map[string]string{

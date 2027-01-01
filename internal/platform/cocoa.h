@@ -2,6 +2,8 @@
 #include <stdbool.h>
 
 void kcRun(const char *html, const char *pageJS, const char *rules, const char *rulesID);
+void kcTabsMenu(const char *titles, int active);
+void kcTabsMenuText(int token);
 void kcQuit(void);
 void kcEvalUI(const char *js);
 void kcInsets(double top, double right, double bottom, double left);

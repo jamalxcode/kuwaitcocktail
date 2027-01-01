@@ -1,0 +1,356 @@
+package browser
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/jamalxcode/kuwaitcocktail/internal/platform"
+	"github.com/jamalxcode/kuwaitcocktail/internal/privacy"
+	"github.com/jamalxcode/kuwaitcocktail/internal/ui"
+)
+
+// terminals holds the running terminals. Remote ones are the system's own ssh, so
+// keys, passwords and known computers stay where they already are.
+type terminals struct {
+	terms     map[int]*session
+	emulator  sync.Once
+	readMu    sync.Mutex
+	reads     map[int]chan string // text asked of the interface
+	nextRead  int
+	computers []computer
+}
+
+type session struct {
+	platform.Terminal
+	argv []string
+	in   chan string // what the user types
+	gate *sync.Cond  // guards the fields below
+	sent int         // bytes the interface has not drawn yet
+	last time.Time   // of output
+	over bool
+	warn bool // told that something is still running
+}
+
+// computer is one the user saved.
+type computer struct {
+	Name string `json:"name"`
+	Addr string `json:"addr"` // user@host or user@host:port
+}
+
+const computersName = "computers"
+
+var addrRe = regexp.MustCompile(`^(?:([A-Za-z0-9_][A-Za-z0-9_.\\-]{0,63})@)?([A-Za-z0-9][A-Za-z0-9.-]{0,252}|\[[0-9A-Fa-f:]+\])(?::(\d{1,5}))?$`)
+
+// sshArgs builds the command for an address. The pattern keeps options out of it.
+func sshArgs(addr string) (argv []string, host string, err error) {
+	m := addrRe.FindStringSubmatch(strings.TrimSpace(addr))
+	if m == nil {
+		return nil, "", errors.New("write the address as user@computer, for example jaber@mac-mini.local")
+	}
+	host = strings.Trim(m[2], "[]")
+	argv = []string{"/usr/bin/ssh", "-o", "ServerAliveInterval=30", "-o", "ConnectTimeout=15"}
+	if m[3] != "" {
+		argv = append(argv, "-p", m[3])
+	}
+	if m[1] != "" {
+		argv = append(argv, "-l", m[1])
+	}
+	return append(argv, "--", host), host, nil
+}
+
+func (a *App) openComputers() {
+	a.terms, a.reads, a.computers = map[int]*session{}, map[int]chan string{}, []computer{}
+	if raw, err := a.Secrets.Get(computersName); err == nil && raw != "" {
+		json.Unmarshal([]byte(raw), &a.computers)
+	} else if err != nil {
+		a.shut[computersName] = true
+	}
+}
+
+func (a *App) saveComputers() { // call with mu held
+	l := slices.Clone(a.computers)
+	a.toUI("computers", map[string]any{"list": l})
+	a.persist(computersName, func() string {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if len(a.computers) == 0 {
+			return ""
+		}
+		b, _ := json.Marshal(a.computers)
+		return string(b)
+	})
+}
+
+// openTerm opens a terminal tab: on this Mac, or on a saved or given computer.
+// Call with mu held.
+func (a *App) openTerm(where string) (*tab, error) {
+	where = strings.TrimSpace(where)
+	var argv []string
+	t := &tab{Term: "this Mac", Title: "Terminal"}
+	if where != "" {
+		for _, c := range a.computers {
+			if strings.EqualFold(c.Name, where) {
+				where = c.Addr
+			}
+		}
+		var err error
+		if argv, _, err = sshArgs(where); err != nil {
+			return nil, err
+		}
+		t.Term, t.Title, t.Remote = where, where, true
+		for _, c := range a.computers {
+			if c.Addr == where {
+				t.Title = c.Name
+			}
+		}
+	}
+	p, err := a.Host.Terminal(argv)
+	if err != nil {
+		return nil, err
+	}
+	a.emulator.Do(func() { a.Host.EvalUI(ui.Terminal()) })
+	a.nextTab++
+	t.ID = a.nextTab
+	s := &session{Terminal: p, argv: argv, in: make(chan string, 1024), gate: sync.NewCond(new(sync.Mutex)), last: time.Now()}
+	a.terms[t.ID] = s
+	a.insert(t, a.active)
+	a.active, a.overlay = t.ID, false
+	a.toUI("closePanels", nil)
+	a.show()
+	go a.pump(t.ID, s, p)
+	go func() {
+		for k := range s.in {
+			a.sendKeys(t.ID, k)
+		}
+	}()
+	if t.Remote {
+		a.Ledger.Finish(a.Ledger.Begin(privacy.Entry{Host: where, Purpose: "Remote terminal", Body: "Encrypted login with ssh. What is typed there goes straight to that computer."}), "ok", 0, 0)
+	}
+	return t, nil
+}
+
+// pump carries output to the interface, pausing while that is behind.
+func (a *App) pump(id int, s *session, p platform.Terminal) {
+	b := make([]byte, 32<<10)
+	for {
+		n, err := p.Read(b)
+		if n > 0 {
+			s.gate.L.Lock()
+			for s.sent > 512<<10 && !s.over {
+				s.gate.Wait()
+			}
+			s.sent += n
+			s.last = time.Now()
+			s.gate.L.Unlock()
+			a.toUI("term", map[string]any{"tab": id, "data": base64.StdEncoding.EncodeToString(b[:n])})
+		}
+		if err != nil {
+			break
+		}
+	}
+	p.Close()
+	s.gate.L.Lock()
+	s.over = true
+	s.gate.L.Unlock()
+	a.toUI("term", map[string]any{"tab": id, "end": true})
+}
+
+func (a *App) closeTerm(id int) {
+	if s := a.terms[id]; s != nil {
+		delete(a.terms, id)
+		close(s.in)
+		s.gate.L.Lock()
+		s.over = true
+		s.gate.Broadcast()
+		s.gate.L.Unlock()
+		s.Close()
+		a.toUI("term", map[string]any{"tab": id, "gone": true})
+	}
+}
+
+// holdsTerm warns once before a tab with a running program is closed.
+func (a *App) holdsTerm(id int) bool {
+	s := a.terms[id]
+	if s == nil || s.warn || s.argv != nil || !s.Busy() {
+		return false
+	}
+	s.warn = true
+	time.AfterFunc(5*time.Second, func() { a.mu.Lock(); s.warn = false; a.mu.Unlock() })
+	a.toUI("notice", "A program is still running here. Close again to stop it")
+	return true
+}
+
+func (a *App) sendKeys(id int, keys string) error {
+	a.mu.Lock()
+	s := a.terms[id]
+	a.mu.Unlock()
+	if s == nil {
+		return errors.New("that terminal is closed")
+	}
+	s.gate.L.Lock()
+	over := s.over
+	s.gate.L.Unlock()
+	if !over {
+		_, err := s.Write([]byte(keys))
+		return err
+	}
+	if !strings.Contains(keys, "\r") {
+		return errors.New("that terminal has ended; open a new one")
+	}
+	p, err := a.Host.Terminal(s.argv) // Return starts it again
+	if err != nil {
+		return err
+	}
+	n := &session{Terminal: p, argv: s.argv, in: s.in, gate: sync.NewCond(new(sync.Mutex)), last: time.Now()}
+	a.mu.Lock()
+	if a.terms[id] != s {
+		a.mu.Unlock()
+		p.Close()
+		return nil
+	}
+	a.terms[id] = n
+	a.mu.Unlock()
+	a.toUI("term", map[string]any{"tab": id, "again": true})
+	go a.pump(id, n, p)
+	return nil
+}
+
+// termCommand handles what the interface says about terminals. It must not hold mu.
+func (a *App) termCommand(cmd string, id, n int, text string, value json.RawMessage) bool {
+	a.mu.Lock()
+	s := a.terms[id]
+	a.mu.Unlock()
+	switch cmd {
+	case "termIn":
+		if s != nil {
+			a.mu.Lock()
+			if a.terms[id] != nil { // a program that does not read must not hold up the browser
+				select {
+				case a.terms[id].in <- text:
+				default:
+				}
+			}
+			a.mu.Unlock()
+		}
+	case "termAck":
+		if s != nil {
+			s.gate.L.Lock()
+			s.sent = max(0, s.sent-n)
+			s.gate.Broadcast()
+			s.gate.L.Unlock()
+		}
+	case "termSize":
+		var v struct{ Cols, Rows int }
+		if json.Unmarshal(value, &v) == nil && s != nil && v.Cols > 1 && v.Rows > 1 && v.Cols < 1000 && v.Rows < 1000 {
+			s.Resize(v.Cols, v.Rows)
+		}
+	case "termText":
+		a.readMu.Lock()
+		ch := a.reads[n]
+		delete(a.reads, n)
+		a.readMu.Unlock()
+		if ch != nil {
+			ch <- text
+		}
+	case "nearby":
+		go func() {
+			n := a.Ledger.Begin(privacy.Entry{Host: "your local network", Purpose: "Look for nearby computers", Body: "Asks which computers offer remote login or screen sharing."})
+			l, err := a.Host.Nearby(context.Background())
+			a.Ledger.Finish(n, "ok", 0, 0)
+			msg := ""
+			if err != nil {
+				msg = err.Error()
+			}
+			a.toUI("nearby", map[string]any{"list": l, "error": msg})
+		}()
+	case "screen":
+		go func() {
+			_, host, err := sshArgs(text)
+			if err == nil {
+				err = a.Host.OpenScreen(host)
+			}
+			if err != nil {
+				a.toUI("notice", "Screen sharing could not be opened: "+err.Error())
+			}
+		}()
+	case "term", "computerSave", "computerDelete":
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		switch cmd {
+		case "term":
+			if _, err := a.openTerm(text); err != nil {
+				a.toUI("notice", "The terminal could not be opened: "+err.Error())
+			}
+			return true
+		case "computerSave":
+			var c computer
+			json.Unmarshal(value, &c)
+			c.Addr, c.Name = strings.TrimSpace(c.Addr), strings.TrimSpace(c.Name)
+			if _, _, err := sshArgs(c.Addr); err != nil {
+				a.toUI("notice", "Please "+err.Error())
+				return true
+			}
+			if c.Name == "" {
+				c.Name = c.Addr
+			}
+			a.computers = append(slices.DeleteFunc(a.computers, func(x computer) bool { return x.Addr == c.Addr }), c)
+		case "computerDelete":
+			a.computers = slices.DeleteFunc(a.computers, func(x computer) bool { return x.Addr == text })
+		}
+		a.saveComputers()
+	default:
+		return false
+	}
+	return true
+}
+
+func (c control) OpenTerminal(computer string) (int, error) {
+	c.a.mu.Lock()
+	defer c.a.mu.Unlock()
+	t, err := c.a.openTerm(computer)
+	if err != nil {
+		return 0, err
+	}
+	return t.ID, nil
+}
+
+func (c control) TermSend(id int, keys string) error { return c.a.sendKeys(id, keys) }
+
+func (c control) TermState(id int) (bool, time.Duration) {
+	c.a.mu.Lock()
+	s := c.a.terms[id]
+	c.a.mu.Unlock()
+	if s == nil {
+		return false, time.Hour
+	}
+	s.gate.L.Lock()
+	defer s.gate.L.Unlock()
+	return s.argv == nil && !s.over && s.Busy(), time.Since(s.last)
+}
+
+// TermText asks the emulator, which knows what is really on the screen.
+func (c control) TermText(ctx context.Context, id int, what string) (string, error) {
+	a := c.a
+	ch := make(chan string, 1)
+	a.readMu.Lock()
+	a.nextRead++
+	n := a.nextRead
+	a.reads[n] = ch
+	a.readMu.Unlock()
+	a.toUI("termRead", map[string]any{"tab": id, "id": n, "what": what})
+	select {
+	case s := <-ch:
+		return s, nil
+	case <-ctx.Done():
+		return "", ctx.Err()
+	case <-time.After(5 * time.Second):
+		return "", errors.New("the terminal did not answer")
+	}
+}

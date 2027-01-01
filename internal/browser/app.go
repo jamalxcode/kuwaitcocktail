@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -33,6 +34,9 @@ type tab struct {
 	Secure   bool    `json:"secure"`
 	Err      string  `json:"err"`
 
+	Term   string `json:"term"` // the computer, if this is a terminal
+	Remote bool   `json:"remote"`
+
 	Once bool `json:"once"` // forget everything when this tab closes
 
 	container   int // 0 until the first page is opened
@@ -52,6 +56,7 @@ type App struct {
 
 	mu        sync.Mutex
 	tabs      []*tab
+	behind    []*tab // pages the AI reads out of sight; never shown, saved or counted
 	active    int
 	nextTab   int
 	nextBox   int
@@ -64,18 +69,27 @@ type App struct {
 	popover   bool // the bookmark menu is open over the page
 	marks
 	keeper
+	terminals
+	scores
 	tried time.Time // last automatic update check; used by the ticker only
 }
 
 func New(h platform.Host, st *settings.Store, sec platform.Secrets, api string) *App {
 	a := &App{Host: h, Store: st, Secrets: sec, Ledger: &privacy.Ledger{}}
 	a.Client = &agent.Client{API: api, HasKey: func() bool { return sec.Has(keyName) }, Key: func() (string, error) { return sec.Get(keyName) }, Ledger: a.Ledger}
-	a.Agent = &agent.Agent{Browser: control{a}, Client: a.Client, Settings: st.Get, Emit: func(e agent.Event) { a.toUI("agent", e) }}
+	a.Agent = &agent.Agent{Browser: control{a}, Client: a.Client, Settings: st.Get, Done: a.taskDone, Emit: func(e agent.Event) {
+		a.toUI("agent", e)
+		if e.Type == "state" && !e.Busy {
+			go a.balance()
+		}
+	}}
 	a.Ledger.OnChange = func() { a.toUI("ledger", a.Ledger.List()) }
 	a.tabs = []*tab{{ID: 1}}
 	a.active, a.nextTab = 1, 1
 	a.openBook()
 	a.openKeeper()
+	a.openComputers()
+	a.openResults()
 	return a
 }
 
@@ -115,8 +129,21 @@ func (a *App) push() {
 			tabs[i] = *t
 		}
 		act := a.active
+		names, at := make([]string, len(tabs)), 0
+		for i, t := range tabs {
+			if names[i] = t.Title; names[i] == "" {
+				names[i] = "New Tab"
+				if s := privacy.Site(t.URL); s != "" {
+					names[i] = s
+				}
+			}
+			if t.ID == act {
+				at = i
+			}
+		}
 		mark := a.mark(a.get(act))
 		a.mu.Unlock()
+		a.Host.SetTabs(names, at)
 		a.toUI("tabs", map[string]any{"tabs": tabs, "active": act, "mark": mark})
 	})
 }
@@ -142,6 +169,11 @@ func (a *App) get(id int) *tab {
 			return t
 		}
 	}
+	for _, t := range a.behind {
+		if t.ID == id {
+			return t
+		}
+	}
 	return nil
 }
 
@@ -163,7 +195,7 @@ func (a *App) navigate(t *tab, url string) {
 		// stays signed in; any other site starts with an empty cookie jar.
 		site := privacy.Site(url)
 		for _, o := range a.tabs {
-			if o.container != 0 && o.Once == t.Once && privacy.Site(o.URL) == site {
+			if !slices.Contains(a.behind, t) && o.container != 0 && o.Once == t.Once && privacy.Site(o.URL) == site {
 				t.container = o.container
 				break
 			}
@@ -176,7 +208,7 @@ func (a *App) navigate(t *tab, url string) {
 		a.Host.OpenTab(t.ID, t.container, s.BlockTrackers, s.FraudWarnings)
 	}
 	t.URL, t.Err, t.Loading, t.Title, t.pending = url, "", true, "", true
-	if fresh && !t.Once && len(a.stays) > 0 {
+	if fresh && !t.Once && len(a.stays) > 0 && !slices.Contains(a.behind, t) {
 		a.signIn(t, url) // then navigates
 	} else {
 		a.Host.Navigate(t.ID, url)
@@ -209,10 +241,21 @@ func (a *App) insert(t *tab, after int) {
 }
 
 func (a *App) closeTab(id int) {
+	for i, t := range a.behind {
+		if t.ID == id {
+			a.behind = slices.Delete(a.behind, i, i+1)
+			if t.container != 0 {
+				a.Host.CloseTab(id)
+				a.dropUnused(t.container)
+			}
+			return
+		}
+	}
 	for i, t := range a.tabs {
 		if t.ID != id {
 			continue
 		}
+		a.closeTerm(id)
 		a.tabs = append(a.tabs[:i:i], a.tabs[i+1:]...)
 		if t.container != 0 {
 			a.Host.CloseTab(id)
@@ -243,7 +286,7 @@ func (a *App) closeTab(id int) {
 
 // dropUnused discards a cookie jar no tab uses and reports whether it did.
 func (a *App) dropUnused(box int) bool {
-	for _, t := range a.tabs {
+	for _, t := range append(a.tabs[:len(a.tabs):len(a.tabs)], a.behind...) {
 		if t.container == box {
 			return false
 		}
@@ -287,7 +330,8 @@ func (a *App) Sweep(now time.Time) {
 func (a *App) Erase() {
 	a.Agent.Reset()
 	a.mu.Lock()
-	for _, t := range a.tabs {
+	for _, t := range append(a.tabs[:len(a.tabs):len(a.tabs)], a.behind...) {
+		a.closeTerm(t.ID)
 		if t.container != 0 {
 			a.Host.CloseTab(t.ID)
 		}
@@ -296,6 +340,7 @@ func (a *App) Erase() {
 		a.Host.DropContainer(i)
 	}
 	a.nextTab++
+	a.behind = nil
 	a.tabs, a.closed, a.janitor = []*tab{{ID: a.nextTab}}, nil, privacy.Janitor{}
 	a.active, a.overlay = a.nextTab, false
 	clear(a.stays)
@@ -337,7 +382,12 @@ func (a *App) onEvent(e platform.Event) {
 			a.Host.CloseTab(e.Tab)
 			return
 		}
-		a.insert(&tab{ID: e.Tab, container: p.Container, Loading: true, Once: from.Once, web: from.web}, p.Opener)
+		t := &tab{ID: e.Tab, container: p.Container, Loading: true, Once: from.Once, web: from.web}
+		if slices.Contains(a.behind, from) {
+			a.behind = append(a.behind, t)
+			return
+		}
+		a.insert(t, p.Opener)
 		a.active = e.Tab
 		a.show()
 		return
@@ -430,7 +480,13 @@ func (a *App) menu(cmd string) {
 		a.open("", true, 0)
 		a.toUI("menu", "location")
 	case "close":
-		a.closeTab(a.active)
+		if !a.holdsTerm(a.active) {
+			a.closeTab(a.active)
+		}
+	case "terminal":
+		if _, err := a.openTerm(""); err != nil {
+			a.toUI("notice", err.Error())
+		}
 	case "reopen":
 		a.reopen()
 	case "next":
@@ -444,8 +500,8 @@ func (a *App) menu(cmd string) {
 	case "back", "forward", "reload", "zoomin", "zoomout", "zoomreset", "print":
 		a.command(a.active, cmd)
 	default:
-		if len(cmd) == 4 && strings.HasPrefix(cmd, "tab") {
-			if i := int(cmd[3] - '1'); i < n {
+		if s, ok := strings.CutPrefix(cmd, "pick"); ok {
+			if i, err := strconv.Atoi(s); err == nil && i >= 0 && i < n {
 				pick(i)
 			}
 			return
@@ -498,6 +554,9 @@ func (a *App) HandleUI(raw string) {
 	if json.Unmarshal([]byte(raw), &c) != nil {
 		return
 	}
+	if a.termCommand(c.Cmd, c.Tab, c.ID, c.Text, c.Value) {
+		return
+	}
 	switch c.Cmd {
 	// These talk to the agent or the network and must not hold the tab lock.
 	case "send":
@@ -540,11 +599,25 @@ func (a *App) HandleUI(raw string) {
 	case "ledgerBody":
 		a.toUI("ledgerBody", map[string]any{"id": c.ID, "body": a.Ledger.Body(c.ID)})
 		return
+	case "ledgerFind":
+		a.toUI("ledgerFound", map[string]any{"text": c.Text, "ids": a.Ledger.Find(c.Text)})
+		return
 	case "site":
 		go a.siteReport()
 		return
 	case "update":
 		go a.checkUpdate(false)
+		return
+	case "rate":
+		a.mu.Lock()
+		a.rate(c.ID, c.On)
+		a.mu.Unlock()
+		return
+	case "resultsClear":
+		a.mu.Lock()
+		a.results = agent.Results{}
+		a.saveResults()
+		a.mu.Unlock()
 		return
 	case "bookDelete": // also the way out when the saved file cannot be opened
 		a.deleteBook()
@@ -574,6 +647,8 @@ func (a *App) HandleUI(raw string) {
 		a.show()
 		go a.sendBook()
 		go a.remind()
+		a.toUI("computers", map[string]any{"list": a.computers})
+		a.toUI("results", map[string]any{"results": a.results, "tips": a.tips()})
 	case "layout":
 		var i platform.Insets
 		if json.Unmarshal(c.Value, &i) == nil {
@@ -588,6 +663,10 @@ func (a *App) HandleUI(raw string) {
 		a.overlay = c.On
 		a.show()
 	case "go":
+		if t.Term != "" { // a terminal keeps its tab
+			a.open(Resolve(c.Text, a.Store.Get().Search), true, t.ID)
+			return
+		}
 		a.navigate(t, Resolve(c.Text, a.Store.Get().Search))
 		delete(a.public, t.container) // the user is using this tab now
 	case "open":
@@ -597,7 +676,9 @@ func (a *App) HandleUI(raw string) {
 	case "new":
 		a.open("", true, 0)
 	case "close":
-		a.closeTab(c.Tab)
+		if !a.holdsTerm(c.Tab) {
+			a.closeTab(c.Tab)
+		}
 	case "activate":
 		if a.get(c.Tab) != nil {
 			a.active = c.Tab
@@ -641,6 +722,22 @@ func (a *App) setKey(k string) {
 		return
 	}
 	a.sendKeyState("")
+	if k != "" {
+		a.balance()
+	}
+}
+
+// balance shows what was spent this month and what is left. It is asked for after
+// a task and when a key is saved, never at other times.
+func (a *App) balance() {
+	if !a.Secrets.Has(keyName) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if m, err := a.Client.Balance(ctx); err == nil {
+		a.toUI("money", m)
+	}
 }
 
 // siteReport tells the user who the current page talks to and what it stored.
@@ -677,20 +774,33 @@ func (c control) Tabs() (out []agent.Tab) {
 	a, block := c.a, c.a.Store.Get().BlockTrackers
 	c.a.mu.Lock()
 	defer c.a.mu.Unlock()
-	for _, t := range c.a.tabs {
+	for i, t := range append(c.a.tabs[:len(c.a.tabs):len(c.a.tabs)], c.a.behind...) {
 		url := t.URL
 		if t.web != "" && t.Err == "" { // what is really on screen decides about consent
 			url = t.web
 		}
 		// A kept sign-in could show in a frame if third-party cookies are allowed.
 		public := a.public[t.container] && a.stays[privacy.Site(url)] == nil && (block || len(a.stays) == 0)
-		out = append(out, agent.Tab{ID: t.ID, URL: url, Public: public, Title: t.Title, Loading: t.Loading, Active: t.ID == c.a.active})
+		out = append(out, agent.Tab{ID: t.ID, URL: url, Public: public, Title: t.Title, Loading: t.Loading, Active: t.ID == c.a.active, Hidden: i >= len(c.a.tabs), Term: t.Term, Remote: t.Remote})
 	}
 	return
 }
-func (c control) Open(url string) int {
+func (c control) Open(url string, hidden bool) int {
 	c.a.mu.Lock()
 	defer c.a.mu.Unlock()
+	if hidden {
+		c.a.nextTab++
+		t := &tab{ID: c.a.nextTab}
+		c.a.behind = append(c.a.behind, t)
+		if len(c.a.behind) > 8 { // enough for one task
+			c.a.closeTab(c.a.behind[0].ID)
+		}
+		c.a.navigate(t, url)
+		if t.container != 0 {
+			c.a.public[t.container] = true
+		}
+		return t.ID
+	}
 	t := c.a.open(url, true, c.a.active)
 	alone := true // in a new cookie jar, so signed out everywhere
 	for _, o := range c.a.tabs {
@@ -704,8 +814,13 @@ func (c control) Open(url string) int {
 func (c control) Activate(id int) error {
 	c.a.mu.Lock()
 	defer c.a.mu.Unlock()
-	if c.a.get(id) == nil {
+	t := c.a.get(id)
+	if t == nil {
 		return errors.New("that tab is closed")
+	}
+	if i := slices.Index(c.a.behind, t); i >= 0 { // bring it out
+		c.a.behind = slices.Delete(c.a.behind, i, i+1)
+		c.a.insert(t, c.a.active)
 	}
 	c.a.active = id
 	c.a.show()

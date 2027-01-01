@@ -397,6 +397,41 @@ func (c *Client) CheckKey(ctx context.Context, key string) error {
 	return c.get(ctx, "/key", "Check API key", key, &x)
 }
 
+// Money is the state of the user's OpenRouter account, in dollars.
+type Money struct {
+	Month float64  `json:"month"` // spent with this key this month
+	Left  *float64 `json:"left"`  // nil if OpenRouter does not say
+}
+
+func (c *Client) Balance(ctx context.Context) (m Money, err error) {
+	key, err := c.Key()
+	if err != nil || key == "" {
+		return m, errors.Join(err, errNoKey)
+	}
+	var k struct {
+		Data struct {
+			Month float64  `json:"usage_monthly"`
+			Left  *float64 `json:"limit_remaining"` // only if this key has a limit
+		} `json:"data"`
+	}
+	var t struct {
+		Data struct {
+			Total *float64 `json:"total_credits"`
+			Used  float64  `json:"total_usage"`
+		} `json:"data"`
+	}
+	if err = c.get(ctx, "/key", "Check spending", key, &k); err != nil {
+		return
+	}
+	m.Month, m.Left = k.Data.Month, k.Data.Left
+	if c.get(ctx, "/credits", "Check money left", key, &t) == nil && t.Data.Total != nil { // some keys may not ask
+		if left := *t.Data.Total - t.Data.Used; m.Left == nil || left < *m.Left {
+			m.Left = &left
+		}
+	}
+	return
+}
+
 // Models returns the chat-capable catalogue, fetched at most once per session.
 func (c *Client) Models(ctx context.Context) ([]Model, error) {
 	c.catMu.Lock()

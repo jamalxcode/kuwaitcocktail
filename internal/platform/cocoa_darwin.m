@@ -426,6 +426,8 @@ static NSMenu *sub(NSMenu *bar, NSString *title) {
   [bar addItemWithTitle:title action:nil keyEquivalent:@""].submenu = m;
   return m;
 }
+static NSMenu *tabsMenu;
+static NSInteger tabsCount;
 static void buildMenu(void) {
   NSEventModifierFlags C = NSEventModifierFlagCommand, Sh = NSEventModifierFlagShift, Ct = NSEventModifierFlagControl;
   NSMenu *bar = [NSMenu new], *m = sub(bar, @"Kuwait Cocktail");
@@ -441,6 +443,8 @@ static void buildMenu(void) {
   [m addItemWithTitle:@"Quit Kuwait Cocktail" action:@selector(terminate:) keyEquivalent:@"q"];
   m = sub(bar, @"File");
   item(m, @"New Tab", @"new", @"t", C);
+  item(m, @"New Terminal", @"terminal", @"t", C | NSEventModifierFlagOption);
+  item(m, @"Remote Computers…", @"remote", @"r", C | NSEventModifierFlagOption);
   item(m, @"Open Location…", @"location", @"l", C);
   item(m, @"Reopen Closed Tab", @"reopen", @"t", C | Sh);
   item(m, @"Close Tab", @"close", @"w", C);
@@ -477,11 +481,39 @@ static void buildMenu(void) {
   [m addItemWithTitle:@"Minimize" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
   item(m, @"Next Tab", @"next", @"\t", Ct);
   item(m, @"Previous Tab", @"prev", @"\t", Ct | Sh);
-  for (int i = 1; i <= 9; i++)
-    item(m, i == 9 ? @"Last Tab" : [NSString stringWithFormat:@"Tab %d", i], [NSString stringWithFormat:@"tab%d", i],
-         [NSString stringWithFormat:@"%d", i], C);
+  item(m, @"Last Tab", @"tab9", @"9", C);
+  m.itemArray.lastObject.hidden = m.itemArray.lastObject.allowsKeyEquivalentWhenHidden = YES;
+  [m addItem:NSMenuItem.separatorItem];
+  tabsMenu = m;
   NSApp.windowsMenu = m;
   NSApp.mainMenu = bar;
+}
+
+// The Window menu lists the tabs that are really open.
+void kcTabsMenu(const char *titles, int active) {
+  NSArray<NSString *> *l = [NSJSONSerialization JSONObjectWithData:[S(titles) dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+  onMain(^{
+    NSUInteger at = [tabsMenu.itemArray indexOfObjectPassingTest:^BOOL(NSMenuItem *i, NSUInteger n, BOOL *stop) { return [i.representedObject isEqual:@"tab9"]; }];
+    if (!tabsMenu || at == NSNotFound) return;
+    at += 2; // after the separator
+    for (; tabsCount > 0; tabsCount--) [tabsMenu removeItemAtIndex:at];
+    for (NSString *t in l) {
+      NSMenuItem *i = [[NSMenuItem alloc] initWithTitle:t action:@selector(menu:) keyEquivalent:tabsCount < 8 ? [NSString stringWithFormat:@"%d", (int)tabsCount + 1] : @""];
+      i.target = bridge;
+      i.representedObject = [NSString stringWithFormat:@"pick%d", (int)tabsCount];
+      i.state = tabsCount == active ? NSControlStateValueOn : NSControlStateValueOff;
+      [tabsMenu insertItem:i atIndex:at + tabsCount++];
+    }
+  });
+}
+// For the end-to-end test.
+void kcTabsMenuText(int token) {
+  onMain(^{
+    NSMutableArray *a = [NSMutableArray new];
+    for (NSMenuItem *i in tabsMenu.itemArray)
+      if ([i.representedObject hasPrefix:@"pick"]) [a addObject:[NSString stringWithFormat:@"%@%@", i.state ? @"*" : @"", i.title]];
+    reply(token, J(a), nil);
+  });
 }
 
 void kcRun(const char *html, const char *js, const char *rules, const char *rulesID) {

@@ -84,6 +84,20 @@ func (l *Ledger) Body(id int) string {
 	return ""
 }
 
+// Find lists the entries whose body holds the text, ignoring case.
+func (l *Ledger) Find(text string) []int {
+	out := []int{}
+	if text = strings.ToLower(text); text == "" {
+		return out
+	}
+	for _, e := range l.List() {
+		if strings.Contains(strings.ToLower(e.Body), text) {
+			out = append(out, e.ID)
+		}
+	}
+	return out
+}
+
 func (l *Ledger) Clear() {
 	l.mu.Lock()
 	l.entries = nil

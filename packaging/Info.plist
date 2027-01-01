@@ -16,6 +16,8 @@
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoadsInWebContent</key><true/><key>NSAllowsLocalNetworking</key><true/></dict>
   <key>NSCameraUsageDescription</key><string>A website you are visiting wants to use the camera. You are asked for each site.</string>
   <key>NSMicrophoneUsageDescription</key><string>A website you are visiting wants to use the microphone. You are asked for each site.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>To find and connect to your other computers when you ask for it, and to open websites on your network.</string>
+  <key>NSBonjourServices</key><array><string>_ssh._tcp</string><string>_rfb._tcp</string></array>
   <key>CFBundleURLTypes</key><array><dict>
     <key>CFBundleURLName</key><string>Web address</string>
     <key>CFBundleTypeRole</key><string>Viewer</string>
