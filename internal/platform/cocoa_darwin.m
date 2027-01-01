@@ -460,6 +460,8 @@ static void buildMenu(void) {
   item(m, @"Find Previous", @"findprev", @"g", C | Sh);
   m = sub(bar, @"View");
   item(m, @"Toggle AI Sidebar", @"sidebar", @"e", C);
+  item(m, @"Toggle Bookmark Bar", @"bookmarkBar", @"b", C | Sh);
+  item(m, @"Toggle Tools Bar", @"toolsBar", @"k", C | Sh);
   item(m, @"Stop AI", @"stopai", @".", C);
   [m addItem:NSMenuItem.separatorItem];
   item(m, @"Reload", @"reload", @"r", C);

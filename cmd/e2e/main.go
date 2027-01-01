@@ -556,6 +556,52 @@ func main() {
 			}
 		}
 
+		// Both bars dock to any side, by dragging, and the page makes room for them.
+		drag := func(bar string, x, y string) {
+			host.EvalUI(fmt.Sprintf(`(() => { const b = document.querySelector('#%s'), h = b.querySelector('.h'), r = h.getBoundingClientRect(); b.setPointerCapture = () => {};
+				const ev = (t, x, y) => new PointerEvent(t, { bubbles: true, cancelable: true, button: 0, pointerId: 1, clientX: x, clientY: y });
+				h.dispatchEvent(ev('pointerdown', r.x + 3, r.y + 3)); b.dispatchEvent(ev('pointermove', innerWidth / 2, innerHeight / 2)); b.dispatchEvent(ev('pointermove', %s, %s)); b.dispatchEvent(ev('pointerup', %s, %s)) })()`, bar, x, y, x, y))
+			time.Sleep(250 * time.Millisecond)
+		}
+		fits := func(name string) {
+			// No bar may overlap the page, the sidebar or the other bar.
+			host.EvalUI(`(() => { const r = ['#marks','#tools','#page','#side','#bar'].map(s => document.querySelector(s)).filter(e => !e.hidden).map(e => e.getBoundingClientRect());
+				let n = 0; r.forEach((a, i) => r.slice(i + 1).forEach(b => { if (a.left < b.right - .5 && b.left < a.right - .5 && a.top < b.bottom - .5 && b.top < a.bottom - .5) n++; }));
+				save({ search: 'overlaps=' + n + ',shown=' + r.length }) })()`)
+			time.Sleep(150 * time.Millisecond)
+			check(st.Get().Search == "overlaps=0,shown=5", "bars fit: "+name, st.Get().Search)
+			shot(host, 0, out+"/bars-"+name+".jpg")
+		}
+		app.Book.Keep("https://www.kuna.net.kw/", "Kuwait News Agency", "forever")
+		app.Book.Keep("https://news.ycombinator.com/", "Hacker News", "forever")
+		time.Sleep(250 * time.Millisecond)
+		fits("default")
+		drag("tools", "innerWidth - 5", "innerHeight / 2")
+		check(st.Get().ToolsBar == "right", "tools bar dragged right", st.Get().ToolsBar)
+		fits("tools-right")
+		drag("marks", "8", "innerHeight / 2")
+		drag("tools", "8", "innerHeight / 2")
+		check(st.Get().BookmarkBar == "left" && st.Get().ToolsBar == "left", "both bars on one side", st.Get().BookmarkBar)
+		fits("both-left")
+		drag("marks", "innerWidth / 2", "innerHeight - 4")
+		drag("tools", "innerWidth / 2", "90")
+		check(st.Get().BookmarkBar == "bottom" && st.Get().ToolsBar == "top", "bars dragged to bottom and top", st.Get().BookmarkBar, st.Get().ToolsBar)
+		fits("bottom-top")
+		host.EvalUI("kc.menu('toolsBar')")
+		time.Sleep(150 * time.Millisecond)
+		check(st.Get().ToolsBar == "off", "tools bar hidden from the menu")
+		host.EvalUI("save({ toolsBar: 'left', bookmarkBar: 'top' })")
+		// Tabs of different sites look different, and equal titles are told apart.
+		host.EvalUI(`kc.tabs({ active: 2, tabs: [['https://www.kuna.net.kw/', 'KUNA'], ['https://news.ycombinator.com/', 'Hacker News'], ['https://mail.a-one.com/', 'Inbox'], ['https://mail.b-two.org/', 'Inbox'], ['https://github.com/', 'GitHub']].map(([url, title], i) => ({ id: i + 1, url, title, secure: true, once: i === 4 })) })`)
+		time.Sleep(150 * time.Millisecond)
+		shot(host, 0, out+"/tabs.jpg")
+		host.EvalUI(`save({ search: 'colours=' + new Set([...document.querySelectorAll('.tab')].map(e => e.style.getPropertyValue('--c'))).size + ',named=' + document.querySelectorAll('.tab small').length }); document.documentElement.style.colorScheme = 'dark'`)
+		time.Sleep(250 * time.Millisecond)
+		check(st.Get().Search == "colours=5,named=2", "tabs are easy to tell apart", st.Get().Search)
+		shot(host, 0, out+"/tabs-dark.jpg")
+		host.EvalUI("document.documentElement.style.colorScheme = ''")
+		app.Book.Clear()
+
 		// Cookies go once the site is left and the grace period has passed.
 		before, _ := host.ContainerSites(ctx, box)
 		ui("go", "text", frameURL)

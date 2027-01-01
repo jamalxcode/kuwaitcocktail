@@ -26,17 +26,19 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 .ib.on { color: var(--accent); }
 
 /* tab strip */
-#strip { height: 40px; display: flex; align-items: center; gap: 2px; padding: 0 8px 0 88px; }
-#tabs { display: flex; gap: 3px; min-width: 0; flex: 0 1 auto; }
-.tab { height: 29px; width: 210px; min-width: 38px; flex: 0 1 210px; display: flex; align-items: center; gap: 7px; padding: 0 5px 0 9px; border-radius: 8px; color: var(--dim); overflow: hidden; }
-.tab:hover { background: var(--hover); }
-.tab.on { background: var(--raise); color: var(--ink); box-shadow: 0 1px 2px #0002; }
-.tab .fav { width: 16px; height: 16px; border-radius: 4px; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #fff; flex: none; }
+#strip { height: 44px; display: flex; align-items: center; gap: 2px; padding: 0 8px 0 88px; }
+#tabs { display: flex; gap: 5px; min-width: 0; flex: 0 1 auto; }
+.tab { position: relative; height: 32px; width: 210px; min-width: 38px; flex: 0 1 210px; display: flex; align-items: center; gap: 7px; padding: 0 5px 0 9px; border-radius: 9px; color: var(--ink); overflow: hidden; background: color-mix(in srgb, var(--c) 19%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent); }
+.tab:hover { background: color-mix(in srgb, var(--c) 30%, var(--bg)); }
+.tab.on { background: var(--raise); font-weight: 650; box-shadow: inset 0 0 0 1.5px var(--c), 0 1px 4px #0003; }
+.tab.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--c); }
+.tab > svg { width: 13px; height: 13px; color: var(--accent); } .tab small { color: var(--dim); font-weight: 400; }
+.tab .fav { width: 19px; height: 19px; border-radius: 5px; display: grid; place-items: center; font-size: 11.5px; font-weight: 700; color: #fff; flex: none; }
 .tab .ttl { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tab .x { width: 19px; height: 19px; border-radius: 5px; display: none; place-items: center; flex: none; }
 .tab .x svg { width: 10px; height: 10px; } .tab:hover .x, .tab.on .x { display: grid; } .tab .x:hover { background: var(--hover); }
 .tab.load .fav { background: none !important; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; font-size: 0; }
-.tab.ai { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.tab.ai { box-shadow: inset 0 0 0 2px var(--accent); }
 @keyframes spin { to { transform: rotate(1turn); } }
 .grow { flex: 1; align-self: stretch; min-width: 24px; }
 
@@ -52,6 +54,18 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 #site { align-items: flex-start; }
 #site dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; flex: 1; max-height: 130px; overflow: auto; }
 #site dt { color: var(--dim); } #site dd { margin: 0; user-select: text; -webkit-user-select: text; }
+
+/* bars the user can move to any side of the page */
+.dock { position: absolute; display: flex; align-items: center; gap: 2px; z-index: 1; overflow: auto; scrollbar-width: none; touch-action: none; }
+.dock::-webkit-scrollbar { display: none; }
+.dock.v { flex-direction: column; } .dock.v .sep { width: 18px; height: 1px; margin: 4px 0; } .dock .sep { width: 1px; height: 16px; margin: 0 4px; background: var(--line); flex: none; }
+.dock .h { flex: none; width: 14px; height: 24px; display: grid; place-items: center; color: var(--dim); cursor: grab; opacity: .6; border-radius: 5px; } .dock .h:hover { opacity: 1; background: var(--hover); }
+.dock.v .h { width: 28px; height: 14px; } .dock.v .h svg { rotate: 90deg; }
+.dock.drag, .dock.drag * { cursor: grabbing; } .dock.drag { background: var(--hover); border-radius: 9px; }
+.dock .b { display: flex; align-items: center; gap: 6px; height: 25px; padding: 0 8px 0 5px; flex: none; max-width: 170px; } .dock .b:hover { background: var(--hover); }
+.dock .b span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dock .b .fav { overflow: visible; }
+.dock.v .b { width: 30px; height: 28px; padding: 0; justify-content: center; } .dock.v .b span:last-child:not(.fav), .dock.v .note { display: none; }
+.dock .note { margin: 0; color: var(--dim); font-size: 12px; white-space: nowrap; }
 
 /* page area (behind the web view) */
 #page { position: absolute; left: 6px; bottom: 6px; border-radius: 10px; background: var(--panel); overflow: auto; }
@@ -168,6 +182,13 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
   <symbol id="i-side" viewBox="0 0 16 16"><rect x="1.800" y="2.800" width="12.400" height="10.400" rx="2.200"/><path d="M10 3v10"/></symbol>
   <symbol id="i-gear" viewBox="0 0 16 16"><path d="M2 4.500h6M12 4.500h2M2 11.500h2M8 11.500h6"/><circle cx="10" cy="4.500" r="1.800"/><circle cx="6" cy="11.500" r="1.800"/></symbol>
   <symbol id="i-new" viewBox="0 0 16 16"><path d="M7 3H4.500A1.500 1.500 0 0 0 3 4.500v7A1.500 1.500 0 0 0 4.500 13h7a1.500 1.500 0 0 0 1.500-1.500V9M12.500 2.500l1 1L8 9l-1.800.800L7 8z"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 16 16"><path d="M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01" stroke-width="2"/></symbol>
+  <symbol id="i-find" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.500"/><path d="m10.500 10.500 3 3"/></symbol>
+  <symbol id="i-in" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.500"/><path d="m10.500 10.500 3 3M7 5.200v3.600M5.200 7h3.600"/></symbol>
+  <symbol id="i-out" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.500"/><path d="m10.500 10.500 3 3M5.200 7h3.600"/></symbol>
+  <symbol id="i-print" viewBox="0 0 16 16"><path d="M4.500 6V2.500h7V6M4.500 11.500H2.500V6h11v5.500h-2M4.500 9.500h7v4h-7z"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.500 3 2.500 6l3 3M2.500 6h7a3.500 3.500 0 0 1 0 7H6"/></symbol>
+  <symbol id="i-list" viewBox="0 0 16 16"><rect x="3" y="2" width="10" height="12" rx="1.500"/><path d="M5.500 5.500h5M5.500 8h5M5.500 10.500h3"/></symbol>
   <symbol id="i-down" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></symbol><symbol id="i-up" viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4"/></symbol>
   <symbol id="i-stop" viewBox="0 0 16 16"><rect x="4.500" y="4.500" width="7" height="7" rx="1" fill="currentColor"/></symbol>
 </svg>
@@ -191,6 +212,8 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 
 <div class="tray" id="due" hidden><span class="ttl" style="flex:1"></span><button class="btn pri">Open</button><button class="btn">Tomorrow</button><button class="btn">Done</button></div>
 
+<nav class="dock" id="marks" aria-label="Bookmark bar" hidden></nav>
+<nav class="dock" id="tools" aria-label="Tools bar" hidden></nav>
 <div id="sug" role="listbox" aria-label="Suggestions" hidden></div>
 <div id="bm" role="menu" aria-label="Bookmark" hidden></div>
 <div id="glow" hidden></div>
@@ -229,8 +252,18 @@ function el(t, p = {}, ...k) {
 }
 const icon = n => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', '#i-' + n); s.append(u); return s; };
 const host = u => { try { return new URL(u).host.replace(/^www\./, ''); } catch { return ''; } };
-const HUES = ['#c2410c', '#be123c', '#0f766e', '#4d7c0f', '#b45309', '#0e7490', '#9d174d', '#3f6212'];
-const fav = u => { const h = host(u); let n = 0; for (const c of h) n = (n * 31 + c.charCodeAt(0)) >>> 0; return el('span.fav', { style: `background:${h ? HUES[n % HUES.length] : 'var(--dim)'}` }, (h[0] || '•').toUpperCase()); };
+const HUES = ['#c2410c', '#be123c', '#0f766e', '#4d7c0f', '#a16207', '#0369a1', '#a21caf', '#4338ca', '#7c3aed', '#15803d', '#7f1d1d'];
+// A site's colour comes from its name; open tabs of different sites never share one
+// while there are colours left.
+const taken = new Map();
+const hash = h => { let n = 2166136261; for (const c of h) n = Math.imul(n ^ c.charCodeAt(0), 16777619); return ((n ^ n >>> 15) >>> 0) % HUES.length; };
+const hue = u => { const h = host(u); return h ? HUES[taken.get(h) ?? hash(h)] : 'var(--dim)'; };
+function spread() {
+  const open = new Set(tabs.map(t => host(t.url)).filter(Boolean));
+  for (const h of taken.keys()) if (!open.has(h)) taken.delete(h);
+  for (const h of open) if (!taken.has(h)) { const used = new Set(taken.values()); let n = hash(h); if (used.size < HUES.length) while (used.has(n)) n = (n + 1) % HUES.length; taken.set(h, n); }
+}
+const fav = u => el('span.fav', { style: `background:${hue(u)}` }, (host(u)[0] || '•').toUpperCase());
 const kb = n => n < 1000 ? n + ' B' : n < 1e6 ? Math.round(n / 1000) + ' KB' : (n / 1e6).toFixed(1) + ' MB';
 const usd = n => n ? '$' + (n < .01 ? n.toFixed(4) : n.toFixed(2)) : '';
 
@@ -240,23 +273,66 @@ const cur = () => tabs.find(t => t.id === active) || { url: '', title: '' };
 // ---- layout: the web view sits exactly over #page
 function layout() {
   const top = [...document.querySelectorAll('#strip,#bar,.tray')].reduce((h, e) => h + (e.hidden ? 0 : e.offsetHeight + parseFloat(getComputedStyle(e).marginBottom)), 0);
-  const right = sideOpen ? width + 12 : 6, pad = busy && aiTab === active && !panel ? 3 : 0;
-  Object.assign($('#page').style, { top: top + 'px', right: right + 'px' });
-  Object.assign($('#glow').style, { top: top - 3 + 'px', right: right - 3 + 'px', left: '3px', bottom: '3px' });
+  const box = { top, right: 6, bottom: 6, left: 6 };
+  // Each bar takes its strip from the page area. Top and bottom bars run the full
+  // width; the AI sidebar fits inside whatever is docked on the right.
+  for (const b of BARS.toSorted((a, b) => /left|right/.test(S?.[a.key]) - /left|right/.test(S?.[b.key]))) {
+    const e = $(b.id), at = S?.[b.key] || 'off', v = at === 'left' || at === 'right', size = v ? 34 : 30;
+    e.hidden = at === 'off'; if (e.hidden) continue;
+    e.classList.toggle('v', v);
+    const px = n => n + 'px';
+    Object.assign(e.style, v ? { top: px(box.top), bottom: px(box.bottom), left: at === 'left' ? px(box.left - 2) : 'auto', right: at === 'right' ? px(box.right - 2) : 'auto', width: px(size - 2), height: 'auto' }
+      : { left: '8px', right: '8px', top: at === 'top' ? px(box.top - 3) : 'auto', bottom: at === 'bottom' ? px(box.bottom - 2) : 'auto', height: px(size - 2), width: 'auto' });
+    box[at] += size;
+  }
+  const edge = box.right, right = sideOpen ? edge + width + 6 : edge, pad = busy && aiTab === active && !panel ? 3 : 0;
+  Object.assign($('#page').style, { top: box.top + 'px', right: right + 'px', bottom: box.bottom + 'px', left: box.left + 'px' });
+  Object.assign($('#glow').style, { top: box.top - 3 + 'px', right: right - 3 + 'px', left: box.left - 3 + 'px', bottom: box.bottom - 3 + 'px' });
   $('#glow').hidden = !pad;
   $('#side').hidden = $('#grip').hidden = !sideOpen;
-  Object.assign($('#side').style, { top: top + 'px', width: width + 'px' });
-  Object.assign($('#grip').style, { top: top + 'px', right: width + 4 + 'px' });
+  Object.assign($('#side').style, { top: box.top + 'px', bottom: box.bottom + 'px', right: edge + 'px', width: width + 'px' });
+  Object.assign($('#grip').style, { top: box.top + 'px', bottom: box.bottom + 'px', right: edge + width - 2 + 'px' });
   $('#aside').classList.toggle('on', sideOpen);
-  post('layout', { value: { Top: top, Right: right, Bottom: 6, Left: 6 } });
+  post('layout', { value: { Top: box.top, Right: right, Bottom: box.bottom, Left: box.left } });
 }
 addEventListener('resize', () => { closeMenu(); closeSug(); layout(); });
 
+// ---- tools and bookmark bars
+const SIDES = [['top', 'Under the address bar'], ['left', 'Left side'], ['right', 'Right side'], ['bottom', 'Bottom'], ['off', 'Hidden']];
+const BARS = [{ id: '#marks', key: 'bookmarkBar', home: 'top' }, { id: '#tools', key: 'toolsBar', home: 'left' }];
+const TOOLS = [['find', 'Find on page (⌘F)', 1, () => kc.menu('find')], ['out', 'Zoom out (⌘−)', 1, () => post('nav', { text: 'zoomout' })], ['in', 'Zoom in (⌘+)', 1, () => post('nav', { text: 'zoomin' })], ['print', 'Print (⌘P)', 1, () => post('nav', { text: 'print' })],
+  ['spark', 'Summarize with AI', 1, () => { toggleSide(true); send('Summarize this page'); }], null, ['undo', 'Reopen closed tab (⇧⌘T)', 0, () => post('reopen')], ['list', 'Privacy ledger (⇧⌘L)', 0, () => show('ledger')], ['trash', 'Erase everything', 0, () => erase()]];
+const handle = () => el('div.h', { title: 'Drag to another side' }, icon('grip'));
+function drawTools() { const off = !cur().url; $('#tools').querySelectorAll('[data-page]').forEach(b => b.disabled = off); }
+function drawMarks() {
+  const l = book.items.filter(b => b.kind !== 'later').slice(0, 40);
+  $('#marks').replaceChildren(handle(), ...(l.length ? l.map(b => el('button.b', { title: b.title + '\n' + b.url, 'aria-label': b.title, onclick: e => { closePanels(); post(e.metaKey ? 'open' : 'go', { text: b.url }); }, onauxclick: e => e.button === 1 && post('open', { text: b.url }) }, fav(b.url), el('span', { dir: 'auto' }, b.title)))
+    : [el('p.note', {}, 'Your bookmarks appear here. Press ⌘D on a page to add it.')]));
+}
+// Dragging a bar by its handle or an empty spot docks it to the side the pointer nears.
+for (const b of BARS) $(b.id).onpointerdown = e => {
+  if (e.button || e.target.closest('button')) return;
+  e.preventDefault();
+  const bar = $(b.id), from = S[b.key], head = $('#bar').getBoundingClientRect().bottom;
+  bar.setPointerCapture(e.pointerId); bar.classList.add('drag');
+  bar.onpointermove = m => {
+    const near = { left: m.clientX, right: innerWidth - m.clientX, top: Math.max(0, m.clientY - head), bottom: innerHeight - m.clientY };
+    const [side, far] = Object.entries(near).sort((x, y) => x[1] - y[1])[0];
+    if (far < 90 && side !== S[b.key]) { S[b.key] = side; layout(); }
+  };
+  bar.onpointerup = bar.onpointercancel = () => { bar.onpointermove = bar.onpointerup = bar.onpointercancel = null; bar.classList.remove('drag'); if (S[b.key] !== from) save({ [b.key]: S[b.key] }); };
+};
+for (const b of BARS) $(b.id).onwheel = e => { if (!$(b.id).classList.contains('v') && !e.deltaX) $(b.id).scrollLeft += e.deltaY; };
+$('#tools').append(handle(), ...TOOLS.map(t => t ? el('button.ib', { title: t[1], 'aria-label': t[1].replace(/ \(.*/, ''), onclick: t[3], ...(t[2] ? { 'data-page': 1 } : {}) }, icon(t[0])) : el('div.sep')));
+
 // ---- tabs & toolbar
+// Tabs with the same title on different sites also show the site.
+const twin = t => t.title && tabs.some(x => x !== t && x.title === t.title && host(x.url) !== host(t.url));
 function drawTabs() {
+  spread();
   $('#tabs').replaceChildren(...tabs.map((t, i) => {
-    const e = el('div.tab' + (t.id === active ? '.on' : '') + (t.loading ? '.load' : '') + (busy && t.id === aiTab ? '.ai' : ''), { title: t.title || t.url || 'New tab', role: 'tab', 'aria-selected': t.id === active, draggable: false },
-      fav(t.url), el('span.ttl', {}, t.title || host(t.url) || 'New tab'),
+    const e = el('div.tab' + (t.id === active ? '.on' : '') + (t.loading ? '.load' : '') + (busy && t.id === aiTab ? '.ai' : ''), { title: [t.title || 'New tab', t.url].filter(Boolean).join('\n'), style: `--c: ${hue(t.url)}`, role: 'tab', 'aria-selected': t.id === active, draggable: false },
+      fav(t.url), busy && t.id === aiTab ? icon('spark') : t.once ? icon('ghost') : null, el('span.ttl', { dir: 'auto' }, t.title || host(t.url) || 'New tab', twin(t) ? el('small', {}, ' ' + host(t.url)) : null),
       el('button.x', { 'aria-label': 'Close tab', onclick: ev => { ev.stopPropagation(); post('close', { tab: t.id }); } }, icon('x')));
     e.onauxclick = ev => ev.button === 1 && post('close', { tab: t.id });
     e.onpointerdown = ev => {
@@ -285,6 +361,7 @@ function drawBar() {
   Object.assign($('#prog').style, { width: (t.loading ? Math.max(8, t.progress * 100) : 100) + '%', opacity: t.loading ? 1 : 0 });
   $('#home').hidden = !!panel || !!t.url; $('#fail').hidden = !!panel || !t.err;
   $('#settings').hidden = panel !== 'settings'; $('#ledger').hidden = panel !== 'ledger';
+  drawTools();
   if (t.err) $('#fail p').textContent = `${t.err} ${t.url}`;
 }
 const draw = () => { drawTabs(); drawBar(); layout(); };
@@ -417,6 +494,9 @@ function drawSettings() {
     el('h2', {}, 'Models'), el('p', {}, 'In Auto, the router reads your request and passes it to one of the models below. It can also hand over midway if a task turns out harder. Pick a single model in the sidebar to skip the router.'),
     row('Router', 'Decides who does the work. Sees your words, never page content.', pickBtn('router', S.router)),
     ...slots.map(s => row(s.name, s.about, pickBtn(s.id, S.slots[s.id]))),
+    el('h2', {}, 'Bars'),
+    row('Bookmark bar', 'Drag its handle to move it to another side.', choose('bookmarkBar', SIDES)),
+    row('Tools bar', 'Find, zoom, print, summarize, reopen tab, ledger and erase. Drag its handle to move it.', choose('toolsBar', SIDES)),
     el('h2', {}, 'AI permissions'),
     row('Approvals', 'Big actions are buying, sending, posting, deleting, submitting forms and passwords, and any button the browser can’t tell is harmless. Full control lets the AI do these without asking.', choose('approval', [['sensitive', 'Ask before big actions'], ['all', 'Ask before every action'], ['none', 'Full control']])),
     row('Ask before sharing a site', 'The AI must get your OK for each site, and for each AI company, before content is sent. Everything sent is in the privacy ledger either way.', sw('askShare', S.askShare)),
@@ -551,7 +631,7 @@ function drawSent() { const s = ledger.reduce((a, e) => a + e.bytes, 0), c = led
 
 $('#grip').onpointerdown = e => {
   $('#grip').setPointerCapture(e.pointerId);
-  $('#grip').onpointermove = m => { width = Math.round(Math.min(720, innerWidth - 360, Math.max(320, innerWidth - m.clientX - 8))); layout(); };
+  $('#grip').onpointermove = m => { width = Math.round(Math.min(720, innerWidth - 440, Math.max(320, innerWidth - m.clientX - 2 - parseFloat($('#side').style.right)))); layout(); };
   $('#grip').onpointerup = () => { $('#grip').onpointermove = null; save({ sidebarWidth: width }); };
 };
 let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => e.hidden = true, 4000); }
@@ -560,7 +640,7 @@ let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.hidd
 window.kc = {
   tabs(d) { const sw = d.active !== active; tabs = d.tabs; active = d.active; mark = d.mark; if (sw) { closeMenu(); closeSug(); $('#site').hidden = $('#find').hidden = true; } draw(); },
   settings(d) { const first = !S; S = d.s; slots = d.slots; version = d.version; if (first) width = S.sidebarWidth; $('#appr').value = S.approval; drawModel(); if (panel === 'settings') drawSettings(); draw(); },
-  book(d) { book = d; drawFavs(); if (panel === 'settings') drawSettings(); },
+  book(d) { book = d; drawFavs(); drawMarks(); if (panel === 'settings') drawSettings(); },
   update(d) { newVer = d.newer; upd = d.error ? 'Could not check: ' + d.error : d.newer ? `Version ${d.latest} is available.` : 'You have the newest version.'; if (panel === 'settings') drawSettings(); else toast(upd); },
   due(d) { due = d; $('#due').hidden = !d; if (d) $('#due .ttl').textContent = `You asked to see “${d.title}” again`; closeMenu(); layout(); },
   key(d) { const was = key.set; key = d; if (d.set && !was) toast('Key saved. You’re ready to go.'); drawEmpty(); if (panel === 'settings') drawSettings(); else if (d.error && $('#empty').hidden) toast(d.error); },
@@ -578,6 +658,7 @@ window.kc = {
   closePanels,
   erased() { clearChat(); closePanels(); toast('Erased'); },
   menu(c) {
+    const bar = BARS.find(b => b.key === c); if (bar) return save({ [c]: S[c] === 'off' ? bar.home : 'off' });
     if (c === 'location') focusUrl(); else if (c === 'bookmark') $('#star').click(); else if (c === 'settings' || c === 'ledger') show(c); else if (c === 'sidebar') toggleSide(); else if (c === 'erase') erase();
     else if (c === 'find') { find.hidden = false; layout(); raw('focus'); setTimeout(() => fi.select(), 60); } else if (c === 'findnext') doFind(); else if (c === 'findprev') doFind(1);
   },
@@ -603,7 +684,7 @@ window.kc = {
     } else if (e.type === 'asked') { const c = cards.get(e.id); if (c) { c.classList.add('done'); c.querySelector('.acts').replaceChildren(e.text || 'Answered'); c.querySelector('p')?.remove(); } }
   },
 };
-clearChat(); drawSent(); drawSend(); layout(); post('ready');
+drawMarks(); clearChat(); drawSent(); drawSend(); layout(); post('ready');
 </script>
 </body>
 </html>

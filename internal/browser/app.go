@@ -428,11 +428,7 @@ func (a *App) menu(cmd string) {
 	case "close":
 		a.closeTab(a.active)
 	case "reopen":
-		if k := len(a.closed); k > 0 {
-			u := a.closed[k-1]
-			a.closed = a.closed[:k-1]
-			a.open(u, true, 0)
-		}
+		a.reopen()
 	case "next":
 		pick((idx + 1) % n)
 	case "prev":
@@ -451,6 +447,15 @@ func (a *App) menu(cmd string) {
 			return
 		}
 		a.toUI("menu", cmd) // location, bookmark, find…, settings, ledger, sidebar, erase
+	}
+}
+
+// reopen brings back the last closed tab. Call with mu held.
+func (a *App) reopen() {
+	if k := len(a.closed); k > 0 {
+		u := a.closed[k-1]
+		a.closed = a.closed[:k-1]
+		a.open(u, true, 0)
 	}
 }
 
@@ -606,6 +611,8 @@ func (a *App) HandleUI(raw string) {
 		a.push()
 	case "nav":
 		a.command(t.ID, c.Text)
+	case "reopen":
+		a.reopen()
 	case "find":
 		a.Host.Find(t.ID, c.Text, c.On)
 	default:

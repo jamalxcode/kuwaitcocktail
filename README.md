@@ -57,6 +57,15 @@ Typing in the address bar suggests matching bookmarks and open tabs. Nothing is 
 
 The rest is automatic. A website you visit twice, at least 30 minutes apart, is bookmarked; one you then ignore for 90 days is removed. Most visited come first, and the same page is never saved twice, whatever its tracking parameters. Pages the AI opens, your search engine and stops under 4 seconds do not count as visits.
 
+## Bars and tabs
+
+- **Bookmark bar**, under the address bar. ⌘-click opens a bookmark in a new tab.
+- **Tools bar**, on the left: find, zoom, print, summarize with AI, reopen closed tab, privacy ledger, erase.
+
+Drag either bar by its dotted handle to the top, left, right or bottom. Settings also sets the side, or hides them.
+
+Each site has its own colour and letter, used on its tab and bookmarks. Real site icons are not fetched, because that would be an extra request. Tabs with equal titles also show the site, and a ghost marks *Visit once*.
+
 ## Privacy
 
 - **Nothing goes to the AI unannounced.** The first time the AI needs a site, you are asked; until you agree, not even a button label from it is sent. Content embedded from other sites is left out unless you agree to that site too. Pages the AI opens itself in new, signed-out tabs need one answer per task; your own tabs, and any page where someone typed a password, always need their own. Consent is per AI company: if a task moves to a model from another one, you are asked before the chat goes along. The **privacy ledger** (⇧⌘L) lists every request the browser sends, with its exact contents.
@@ -86,7 +95,7 @@ Websites you visit still see your IP address and make their own requests. The sh
 
 ## Shortcuts
 
-⌘T new tab · ⌘L address · ⌘E AI sidebar · ⌘. stop AI · ⌘D bookmark · ⌘F find · ⇧⌘T reopen tab · ⇧⌘L ledger · ⇧⌘⌫ erase everything
+⌘T new tab · ⌘L address · ⌘E AI sidebar · ⌘. stop AI · ⌘D bookmark · ⌘F find · ⇧⌘T reopen tab · ⇧⌘L ledger · ⇧⌘B bookmark bar · ⇧⌘K tools bar · ⇧⌘⌫ erase everything
 
 ## Code
 

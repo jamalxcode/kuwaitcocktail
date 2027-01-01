@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 )
 
@@ -32,6 +33,9 @@ const (
 	ApproveNone      = "none"      // full control
 )
 
+// Sides are where the bookmark and tools bars can be.
+var Sides = []string{"top", "left", "right", "bottom", "off"}
+
 type Favorite struct {
 	Title string `json:"title"`
 	URL   string `json:"url"`
@@ -50,7 +54,9 @@ type Settings struct {
 	FraudWarnings bool              `json:"fraudWarnings"`
 	CookieMinutes int               `json:"cookieMinutes"` // grace after leaving a site
 	SidebarWidth  int               `json:"sidebarWidth"`
-	TaskLimit     float64           `json:"taskLimit"` // ask after this many dollars per task; 0 never asks
+	TaskLimit     float64           `json:"taskLimit"`   // ask after this many dollars per task; 0 never asks
+	BookmarkBar   string            `json:"bookmarkBar"` // a side in Sides
+	ToolsBar      string            `json:"toolsBar"`
 	ReopenTabs    bool              `json:"reopenTabs"`
 	AutoBookmarks bool              `json:"autoBookmarks"` // save a website on its second visit
 	Favorites     []Favorite        `json:"favorites"`     // moved to the encrypted bookmarks; read once
@@ -61,6 +67,7 @@ func Defaults() Settings {
 		Model: "auto", Router: "anthropic/claude-haiku-5.5", Slots: map[string]string{},
 		Approval: ApproveSensitive, AskShare: true, ZDR: true, DenyTraining: true,
 		Search: "duckduckgo", BlockTrackers: true, CookieMinutes: 5, SidebarWidth: 400, AutoBookmarks: true, TaskLimit: 1,
+		BookmarkBar: "top", ToolsBar: "left",
 		Favorites: []Favorite{},
 	}
 	for _, sl := range Slots {
@@ -117,6 +124,12 @@ func (s *Settings) fix() {
 	}
 	if s.TaskLimit < 0 {
 		s.TaskLimit = d.TaskLimit
+	}
+	if !slices.Contains(Sides, s.BookmarkBar) {
+		s.BookmarkBar = d.BookmarkBar
+	}
+	if !slices.Contains(Sides, s.ToolsBar) {
+		s.ToolsBar = d.ToolsBar
 	}
 	s.SidebarWidth = min(max(s.SidebarWidth, 320), 720)
 	if s.Favorites == nil {

@@ -11,6 +11,8 @@
 - Address bar suggestions from bookmarks and open tabs.
 - Reopen tabs after quitting. Optional, encrypted.
 - Check for updates from Settings.
+- Bookmark bar under the address bar and a tools bar on the left. Drag either to any side, or hide it.
+- Tabs are easier to tell apart: site colours, a clear active tab, and the site name when titles match.
 
 ## 0.2.0 – 2027-01-01
 
