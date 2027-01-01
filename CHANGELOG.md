@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0 – 2027-01-01
+
+- New bookmark menu: Keep forever, Save for later, Visit once, Forget completely.
+- Websites visited twice are bookmarked automatically and removed after 90 unused days. Can be turned off per site or entirely.
+- Reminders bring a page back tomorrow, next week or on a date.
+- Find similar websites with the AI.
+- Home page shows bookmarks, most visited first, and pages saved for later.
+- Bookmarks are encrypted with the Secure Enclave. Existing favorites move over and are removed from the unencrypted settings file.
+
 ## 0.1.2 – 2027-01-01
 
 Security and privacy fixes. Everyone should update.

@@ -41,11 +41,17 @@ type Secrets interface {
 // Rect insets of the page area inside the window, in points.
 type Insets struct{ Top, Right, Bottom, Left float64 }
 
+// Rect is an area in points from the top left corner of the page area.
+type Rect struct{ X, Y, W, H float64 }
+
 type Host interface {
 	// Run shows the window and blocks on the OS event loop. Call from main().
 	Run(uiHTML string, blockRules string, onEvent func(Event))
 	EvalUI(js string)
 	SetInsets(Insets)
+	// SetPopover lets the UI beneath show through the page in one rounded area and
+	// sends all clicks on the page area to the UI. An empty Rect ends it.
+	SetPopover(Rect)
 	Quit()
 
 	// Containers are isolated in-memory cookie jars. Nothing in them reaches disk.

@@ -1,5 +1,5 @@
-// Package settings holds user preferences. Only preferences and favourites the
-// user explicitly saved are written to disk; the API key is encrypted separately (platform.Secrets).
+// Package settings holds user preferences. Only preferences
+// are written here; the API key and bookmarks are encrypted separately (platform.Secrets).
 package settings
 
 import (
@@ -50,14 +50,15 @@ type Settings struct {
 	FraudWarnings bool              `json:"fraudWarnings"`
 	CookieMinutes int               `json:"cookieMinutes"` // grace after leaving a site
 	SidebarWidth  int               `json:"sidebarWidth"`
-	Favorites     []Favorite        `json:"favorites"`
+	AutoBookmarks bool              `json:"autoBookmarks"` // save a website on its second visit
+	Favorites     []Favorite        `json:"favorites"`     // moved to the encrypted bookmarks; read once
 }
 
 func Defaults() Settings {
 	s := Settings{
 		Model: "auto", Router: "anthropic/claude-haiku-5.5", Slots: map[string]string{},
 		Approval: ApproveSensitive, AskShare: true, ZDR: true, DenyTraining: true,
-		Search: "duckduckgo", BlockTrackers: true, CookieMinutes: 5, SidebarWidth: 400,
+		Search: "duckduckgo", BlockTrackers: true, CookieMinutes: 5, SidebarWidth: 400, AutoBookmarks: true,
 		Favorites: []Favorite{},
 	}
 	for _, sl := range Slots {

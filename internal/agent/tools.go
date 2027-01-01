@@ -69,7 +69,7 @@ func toolSpecs(auto bool) []map[string]any {
 		spec("media", "Control a video or audio player.", param{"action", "string", "play, pause, mute, unmute or seek", true}, param{"ref", "string", "Player ref; defaults to the first", false}, param{"seconds", "number", "Position for seek", false}),
 		spec("handle_dialog", "Answer the alert, confirm or prompt dialog a page has opened.", param{"accept", "boolean", "OK or Cancel", true}, param{"text", "string", "Text for a prompt", false}),
 		spec("run_javascript", "Run JavaScript in the page and return its value. The user must approve; use only when other tools cannot do it.", param{"code", "string", "Function body; use return", true}, param{"why", "string", "One line for the user on what it does", true}),
-		spec("browser_control", "Change the browser itself.", param{"action", "string", "zoom_in, zoom_out, zoom_reset or favorite", true}),
+		spec("browser_control", "Change the browser itself.", param{"action", "string", "zoom_in, zoom_out, zoom_reset, bookmark or bookmark_for_later", true}),
 		spec("ask_user", "Ask the user something you need to continue, or to do something only they can (sign in, CAPTCHA, payment details). Waits for the reply.", param{"question", "string", "Question", true}, param{"options", "strings", "Short answers to offer", false}),
 	}
 	if auto {
@@ -453,8 +453,8 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 		switch act := str(args, "action"); act {
 		case "zoom_in", "zoom_out", "zoom_reset":
 			b.Command(t.ID, strings.ReplaceAll(act, "_", ""))
-		case "favorite":
-			if err := b.Favorite(t.ID); err != nil {
+		case "bookmark", "bookmark_for_later":
+			if err := b.Bookmark(t.ID, act == "bookmark_for_later"); err != nil {
 				return output{}, err
 			}
 		default:

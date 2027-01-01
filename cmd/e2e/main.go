@@ -385,14 +385,78 @@ func main() {
 		check(strings.HasPrefix(st.Get().Search, "bad=0,links=") && st.Get().Search >= "bad=0,links=5", "AI output renders as text and links only", st.Get().Search)
 		shot(host, 0, out+"/markdown.jpg")
 
+		// The bookmark menu, driven through the real interface. The page shown is the
+		// order confirmation on 127.0.0.1.
+		menu := func(js string) {
+			host.EvalUI("kc.menu('bookmark')")
+			time.Sleep(250 * time.Millisecond)
+			host.EvalUI("(() => { const b = t => [...document.querySelectorAll('#bm button')].find(x => x.textContent.includes(t)); " + js + " })()")
+			time.Sleep(300 * time.Millisecond)
+		}
+		kinds := func() (s string) {
+			l, never := app.Book.List()
+			for _, it := range l {
+				s += string(it.Kind) + " "
+			}
+			return s + strings.Join(never, ",")
+		}
+		check(kinds() == "", "one visit saves nothing", kinds())
+		menu("")
+		shot(host, 0, out+"/menu.jpg")
+		host.EvalUI("kc.menu('bookmark')")
+		menu("b('Keep forever').click()")
+		check(kinds() == "forever ", "keep forever", kinds())
+		menu("b('Save for later').click()")
+		check(kinds() == "later ", "save for later replaces it", kinds())
+		menu("b('Remind me').click(); b('Next week').click()")
+		l, _ := app.Book.List()
+		check(len(l) == 1 && l[0].Remind.After(time.Now().Add(6*24*time.Hour)), "remind next week", l)
+		menu("b('Coming back').click()")
+		shot(host, 0, out+"/menu-saved.jpg")
+		host.EvalUI("kc.menu('bookmark')")
+		menu("b('Never save').click()")
+		check(kinds() == "later 127.0.0.1", "never save automatically", kinds())
+		menu("b('Visit once').click()")
+		check(kinds() == "127.0.0.1", "visit once", kinds())
+		app.Book.Remind(shop.URL+"/popup", "Details", time.Now().Add(-time.Minute))
+		app.Book.Keep("https://www.kuna.net.kw/", "KUNA", "forever")
+		app.Book.Keep("https://example.com/a", "مقالة للقراءة لاحقا", "later")
+		ui("new")
+		ui("remind", "text", "https://none.example/", "value", "") // shows what is due
+		time.Sleep(500 * time.Millisecond)
+		shot(host, 0, out+"/home-bookmarks.jpg")
+		host.EvalUI("document.querySelector('#due button').click()")
+		time.Sleep(900 * time.Millisecond)
+		check(strings.Count(kinds(), "later") == 1, "a reminder opened is done", kinds())
+		menu("b('Forget completely').click()")
+		check(strings.Contains(kinds(), "127.0.0.1"), "forgetting asks first", kinds())
+		host.EvalUI("[...document.querySelectorAll('#bm button')].find(x => x.textContent.includes('Click again')).click()")
+		time.Sleep(600 * time.Millisecond)
+		open := 0
+		for _, t := range app.Agent.Browser.Tabs() {
+			if strings.Contains(t.URL, "127.0.0.1") {
+				open++
+			}
+		}
+		check(!strings.Contains(app.Book.Save(), "127.0.0.1") && open == 0, "forgotten completely", app.Book.Save(), open)
+		app.Book.Clear()
+		ui("go", "text", shop.URL)
+		time.Sleep(1200 * time.Millisecond)
+		box := 0
+		for i := 1; i < 12; i++ {
+			if s, _ := host.ContainerSites(ctx, i); contains(s, "127.0.0.1") {
+				box = i
+			}
+		}
+
 		// Cookies go once the site is left and the grace period has passed.
-		before, _ := host.ContainerSites(ctx, 1)
+		before, _ := host.ContainerSites(ctx, box)
 		ui("go", "text", frameURL)
 		time.Sleep(1200 * time.Millisecond)
 		app.Sweep(time.Now())
-		kept, _ := host.ContainerSites(ctx, 1)
+		kept, _ := host.ContainerSites(ctx, box)
 		app.Sweep(time.Now().Add(6 * time.Minute))
-		after, _ := host.ContainerSites(ctx, 1)
+		after, _ := host.ContainerSites(ctx, box)
 		check(contains(before, "127.0.0.1") && contains(kept, "127.0.0.1") && !contains(after, "127.0.0.1"), "site data removed after leaving", before, kept, after)
 
 		ui("new")
@@ -408,7 +472,7 @@ func main() {
 		}
 		app.Erase()
 		time.Sleep(400 * time.Millisecond)
-		left, _ := host.ContainerSites(ctx, 1)
+		left, _ := host.ContainerSites(ctx, box)
 		check(len(left) == 0 && len(app.Ledger.List()) == 0, "erase clears everything", left)
 		files, _ := filepath.Glob(dir + "/*")
 		for _, f := range files {

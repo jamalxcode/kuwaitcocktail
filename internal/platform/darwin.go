@@ -4,7 +4,7 @@ package platform
 
 /*
 #cgo CFLAGS: -fobjc-arc -mmacosx-version-min=14.5 -Wno-unguarded-availability-new
-#cgo LDFLAGS: -mmacosx-version-min=14.5 -framework Cocoa -framework WebKit
+#cgo LDFLAGS: -mmacosx-version-min=14.5 -framework Cocoa -framework WebKit -framework QuartzCore
 #include <stdlib.h>
 #include "cocoa.h"
 */
@@ -117,6 +117,9 @@ func (cocoa) Quit()            { C.kcQuit() }
 func (cocoa) EvalUI(js string) { with(js, func(c *C.char) { C.kcEvalUI(c) }) }
 func (cocoa) SetInsets(i Insets) {
 	C.kcInsets(C.double(i.Top), C.double(i.Right), C.double(i.Bottom), C.double(i.Left))
+}
+func (cocoa) SetPopover(r Rect) {
+	C.kcPopover(C.double(r.X), C.double(r.Y), C.double(r.W), C.double(r.H))
 }
 func (cocoa) OpenTab(t, c int, block, fraud bool) {
 	C.kcOpenTab(C.int(t), C.int(c), C.bool(block), C.bool(fraud))

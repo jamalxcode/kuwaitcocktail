@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jamalxcode/kuwaitcocktail/internal/agent"
+	"github.com/jamalxcode/kuwaitcocktail/internal/bookmarks"
 	"github.com/jamalxcode/kuwaitcocktail/internal/platform"
 	"github.com/jamalxcode/kuwaitcocktail/internal/privacy"
 	"github.com/jamalxcode/kuwaitcocktail/internal/settings"
@@ -31,8 +32,11 @@ type tab struct {
 	Secure   bool    `json:"secure"`
 	Err      string  `json:"err"`
 
+	Once bool `json:"once"` // forget everything when this tab closes
+
 	container   int // 0 until the first page is opened
 	dialog, msg string
+	visit
 }
 
 type App struct {
@@ -54,6 +58,8 @@ type App struct {
 	dirty     bool
 	noBlock   bool // the content blocker failed to start
 	OnUIReady func()
+	popover   bool // the bookmark menu is open over the page
+	marks
 }
 
 func New(h platform.Host, st *settings.Store, sec platform.Secrets, api string) *App {
@@ -63,6 +69,7 @@ func New(h platform.Host, st *settings.Store, sec platform.Secrets, api string) 
 	a.Ledger.OnChange = func() { a.toUI("ledger", a.Ledger.List()) }
 	a.tabs = []*tab{{ID: 1}}
 	a.active, a.nextTab = 1, 1
+	a.openBook()
 	return a
 }
 
@@ -70,6 +77,8 @@ func (a *App) Run() {
 	go func() {
 		for range time.Tick(20 * time.Second) {
 			a.Sweep(time.Now())
+			a.Book.Clean()
+			a.remind()
 		}
 	}()
 	a.Host.Run(ui.HTML(), blockRules(), a.onEvent)
@@ -96,8 +105,9 @@ func (a *App) push() {
 			tabs[i] = *t
 		}
 		act := a.active
+		mark := a.mark(a.get(act))
 		a.mu.Unlock()
-		a.toUI("tabs", map[string]any{"tabs": tabs, "active": act})
+		a.toUI("tabs", map[string]any{"tabs": tabs, "active": act, "mark": mark})
 	})
 }
 
@@ -138,7 +148,7 @@ func (a *App) navigate(t *tab, url string) {
 		// stays signed in; any other site starts with an empty cookie jar.
 		site := privacy.Site(url)
 		for _, o := range a.tabs {
-			if o.container != 0 && privacy.Site(o.URL) == site {
+			if o.container != 0 && o.Once == t.Once && privacy.Site(o.URL) == site {
 				t.container = o.container
 				break
 			}
@@ -155,9 +165,11 @@ func (a *App) navigate(t *tab, url string) {
 	a.show()
 }
 
-func (a *App) open(url string, front bool, after int) *tab {
+func (a *App) open(url string, front bool, after int) *tab { return a.openIn(url, front, after, false) }
+
+func (a *App) openIn(url string, front bool, after int, once bool) *tab {
 	a.nextTab++
-	t := &tab{ID: a.nextTab}
+	t := &tab{ID: a.nextTab, Once: once}
 	a.insert(t, after)
 	if front {
 		a.active = t.ID
@@ -185,13 +197,15 @@ func (a *App) closeTab(id int) {
 		a.tabs = append(a.tabs[:i:i], a.tabs[i+1:]...)
 		if t.container != 0 {
 			a.Host.CloseTab(id)
-			if t.URL != "" {
+			if t.URL != "" && !t.Once {
 				a.closed = append(a.closed, t.URL)
 				if len(a.closed) > 20 {
 					a.closed = a.closed[1:]
 				}
 			}
-			a.dropUnused(t.container)
+			if !a.dropUnused(t.container) && t.Once {
+				a.clean(t.container, t.sites)
+			}
 		}
 		if len(a.tabs) == 0 {
 			a.nextTab++
@@ -205,14 +219,16 @@ func (a *App) closeTab(id int) {
 	}
 }
 
-func (a *App) dropUnused(box int) {
+// dropUnused discards a cookie jar no tab uses and reports whether it did.
+func (a *App) dropUnused(box int) bool {
 	for _, t := range a.tabs {
 		if t.container == box {
-			return
+			return false
 		}
 	}
 	a.Host.DropContainer(box)
 	a.janitor.Forget(box)
+	return true
 }
 
 // Sweep removes cookies and storage of sites no tab is on any more.
@@ -259,6 +275,7 @@ func (a *App) Erase() {
 	a.show()
 	a.mu.Unlock()
 	a.Ledger.Clear()
+	a.Book.ForgetVisits()
 	a.toUI("erased", nil)
 }
 
@@ -284,11 +301,12 @@ func (a *App) onEvent(e platform.Event) {
 	if e.Kind == platform.EvPopup {
 		var p struct{ Opener, Container int }
 		json.Unmarshal([]byte(e.Data), &p)
-		if a.get(p.Opener) == nil { // opener closed in the meantime
+		from := a.get(p.Opener)
+		if from == nil { // opener closed in the meantime
 			a.Host.CloseTab(e.Tab)
 			return
 		}
-		a.insert(&tab{ID: e.Tab, container: p.Container, Loading: true}, p.Opener)
+		a.insert(&tab{ID: e.Tab, container: p.Container, Loading: true, Once: from.Once}, p.Opener)
 		a.active = e.Tab
 		a.show()
 		return
@@ -304,6 +322,7 @@ func (a *App) onEvent(e platform.Event) {
 		if t.URL == "" || t.Err != "" { // before the first response, keep showing the target
 			t.URL = old
 		}
+		a.track(t)
 		a.push()
 	case platform.EvCommit:
 		if t.Err != "" {
@@ -316,7 +335,7 @@ func (a *App) onEvent(e platform.Event) {
 			Front bool
 		}
 		json.Unmarshal([]byte(e.Data), &n)
-		a.open(n.URL, n.Front, t.ID)
+		a.openIn(n.URL, n.Front, t.ID, t.Once)
 	case platform.EvClosed:
 		a.closeTab(t.ID)
 	case platform.EvFail:
@@ -382,8 +401,6 @@ func (a *App) menu(cmd string) {
 		a.Agent.Stop()
 	case "back", "forward", "reload", "zoomin", "zoomout", "zoomreset", "print":
 		a.command(a.active, cmd)
-	case "bookmark":
-		a.favorite(a.active, true)
 	default:
 		if len(cmd) == 4 && strings.HasPrefix(cmd, "tab") {
 			if i := int(cmd[3] - '1'); i < n {
@@ -391,7 +408,7 @@ func (a *App) menu(cmd string) {
 			}
 			return
 		}
-		a.toUI("menu", cmd) // location, find…, settings, ledger, sidebar, erase
+		a.toUI("menu", cmd) // location, bookmark, find…, settings, ledger, sidebar, erase
 	}
 }
 
@@ -411,30 +428,6 @@ func (a *App) command(id int, cmd string) error {
 	}
 	a.Host.Command(id, cmd)
 	return nil
-}
-
-func (a *App) favorite(id int, toggle bool) error {
-	t := a.get(id)
-	if t == nil || t.URL == "" {
-		return errors.New("no page to save")
-	}
-	err := a.Store.Update(func(s *settings.Settings) {
-		for i, f := range s.Favorites {
-			if f.URL == t.URL {
-				if toggle {
-					s.Favorites = append(s.Favorites[:i], s.Favorites[i+1:]...)
-				}
-				return
-			}
-		}
-		title := t.Title
-		if title == "" {
-			title = privacy.Site(t.URL)
-		}
-		s.Favorites = append(s.Favorites, settings.Favorite{Title: title, URL: t.URL})
-	})
-	a.sendSettings()
-	return err
 }
 
 func (a *App) sendSettings() {
@@ -498,11 +491,17 @@ func (a *App) HandleUI(raw string) {
 	case "site":
 		go a.siteReport()
 		return
+	case "bookDelete": // also the way out when the saved file cannot be opened
+		a.deleteBook()
+		return
 	case "settings":
 		if err := a.Store.Update(func(s *settings.Settings) { json.Unmarshal(c.Value, s) }); err != nil {
 			a.toUI("notice", "Settings could not be saved: "+err.Error())
 		}
 		a.sendSettings()
+		if !a.Store.Get().AutoBookmarks {
+			a.Book.ForgetVisits()
+		}
 		return
 	}
 
@@ -515,11 +514,18 @@ func (a *App) HandleUI(raw string) {
 	switch c.Cmd {
 	case "ready":
 		a.show()
+		a.sendBook()
+		go a.remind()
 	case "layout":
 		var i platform.Insets
 		if json.Unmarshal(c.Value, &i) == nil {
 			a.Host.SetInsets(i)
 		}
+	case "popover": // an area of the page where the UI shows through
+		var r platform.Rect
+		json.Unmarshal(c.Value, &r)
+		a.popover = r.W > 0
+		a.Host.SetPopover(r)
 	case "overlay":
 		a.overlay = c.On
 		a.show()
@@ -553,8 +559,8 @@ func (a *App) HandleUI(raw string) {
 		a.command(t.ID, c.Text)
 	case "find":
 		a.Host.Find(t.ID, c.Text, c.On)
-	case "favorite":
-		a.favorite(t.ID, true)
+	default:
+		a.bookCommand(t, c.Cmd, c.Text, c.Value)
 	}
 }
 
@@ -649,16 +655,21 @@ func (c control) Command(id int, name string) error {
 	defer c.a.mu.Unlock()
 	return c.a.command(id, name)
 }
-func (c control) Favorite(id int) error {
+func (c control) Bookmark(id int, later bool) error {
 	c.a.mu.Lock()
 	defer c.a.mu.Unlock()
-	return c.a.favorite(id, false)
+	t := c.a.get(id)
+	if t == nil || privacy.Site(t.URL) == "" {
+		return errors.New("no page to save")
+	}
+	c.a.keep(t, map[bool]bookmarks.Kind{true: bookmarks.Later, false: bookmarks.Forever}[later])
+	return nil
 }
 func (c control) Visible(id int) bool {
 	c.a.mu.Lock()
 	defer c.a.mu.Unlock()
 	t := c.a.get(id)
-	return t != nil && c.a.active == id && !c.a.overlay && t.Err == "" && t.container != 0
+	return t != nil && c.a.active == id && !c.a.overlay && !c.a.popover && t.Err == "" && t.container != 0
 }
 func (c control) Dialog(id int) (string, string) {
 	c.a.mu.Lock()

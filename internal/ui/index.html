@@ -67,9 +67,25 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 .btn:hover { background: var(--line); }
 .btn.pri { background: light-dark(#0c3a45, #ff9142); color: light-dark(#fff, #1c0d02); }
 .btn.pri:hover { filter: brightness(1.1); } .btn.danger { color: var(--bad); }
-#favs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 26px 0; max-width: 640px; }
-#favs button { display: flex; align-items: center; gap: 8px; padding: 7px 12px; background: var(--hover); border-radius: 9px; max-width: 200px; }
-#favs button:hover { background: var(--line); } #favs span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#favs { margin: 26px 0; width: min(640px, 100%); } #favs h2 { font-size: 12px; font-weight: 600; color: var(--dim); margin: 18px 4px 7px; text-align: center; }
+#favs > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.chip { display: flex; align-items: center; background: var(--hover); border-radius: 9px; max-width: 230px; position: relative; }
+.chip:hover { background: var(--line); } .chip > button:first-child { display: flex; align-items: center; gap: 8px; padding: 7px 12px; min-width: 0; }
+.chip span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip .x { position: absolute; right: -6px; top: -6px; width: 18px; height: 18px; border-radius: 50%; background: var(--raise); box-shadow: 0 0 0 1px var(--line); display: grid; place-items: center; opacity: 0; }
+.chip:hover .x, .chip .x:focus-visible { opacity: 1; } .chip .x svg { width: 9px; height: 9px; }
+
+/* bookmark menu: floats over the page, which is cut out beneath it */
+#bm { --green: light-dark(#2f9e44, #69db7c); --blue: light-dark(#2f6fd0, #74a9ff); --violet: light-dark(#7c55c4, #b197fc); --red: light-dark(#cf3f38, #ff8f8a);
+  position: absolute; z-index: 6; width: 366px; background: var(--raise); border-radius: 14px; padding: 8px; overflow: auto; box-shadow: inset 0 0 0 1px var(--line); }
+#bm button { display: flex; align-items: center; gap: 13px; width: 100%; text-align: left; padding: 8px; border-radius: 12px; }
+#bm button:hover, #bm button.on { background: var(--hover); } #bm button > span { flex: 1; min-width: 0; }
+#bm b { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; } #bm small { display: block; font-size: 13px; color: var(--dim); }
+#bm i { width: 42px; height: 42px; border-radius: 11px; display: grid; place-items: center; flex: none; color: var(--c); background: color-mix(in srgb, var(--c) 10%, transparent); } #bm i svg { width: 19px; height: 19px; stroke-width: 1.4; }
+#bm hr { border: 0; border-top: 1px solid var(--line); margin: 7px 8px; } #bm .s { padding: 7px 8px; gap: 10px; border-radius: 8px; } #bm .s svg { margin: 0 13px; color: var(--dim); }
+#bm .days { display: flex; gap: 6px; padding: 2px 8px 8px 60px; flex-wrap: wrap; } #bm .days button { width: auto; padding: 5px 10px; border-radius: 8px; background: var(--hover); } #bm .days button:hover { background: var(--line); }
+#bm .days input { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 7px; } #bm p { margin: 4px 8px 8px; color: var(--dim); }
+#star.forever { color: light-dark(#2f9e44, #69db7c); } #star.forever svg, #star.auto svg { fill: currentColor; } #star.auto { color: var(--dim); } #star.later { color: light-dark(#2f6fd0, #74a9ff); } #star.once { color: light-dark(#7c55c4, #b197fc); }
 .fav { width: 16px; height: 16px; border-radius: 4px; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #fff; flex: none; }
 .note { color: var(--dim); max-width: 54ch; text-align: center; margin-top: auto; text-wrap: balance; }
 .center { min-height: 100%; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; padding: 30px; }
@@ -139,6 +155,12 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
   <symbol id="i-re" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2v3h-3"/></symbol><symbol id="i-x" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></symbol>
   <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol><symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 1.8 13 3.6v4c0 3-2 5.400-5 6.600C5 13 3 10.600 3 7.600v-4z"/></symbol>
   <symbol id="i-star" viewBox="0 0 16 16"><path d="m8 2 1.800 3.900 4.200.500-3.100 2.900.800 4.200L8 11.400l-3.700 2.100.800-4.200L2 6.400l4.200-.500z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8.300 4.500 8 8.300 6.300 10"/></symbol>
+  <symbol id="i-ghost" viewBox="0 0 16 16"><path d="M3 14V7a5 5 0 0 1 10 0v7l-1.700-1.300L9.700 14 8 12.700 6.300 14l-1.600-1.300zM6.400 7h.01M9.600 7h.01"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 16 16"><path d="M2.500 4.500h11M4 4.500l.700 9h6.600l.700-9M5.800 4.300C5.800 2.700 6.500 2 8 2s2.200.700 2.200 2.300M6.800 7.300v3.600M9.200 7.300v3.600"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 16 16"><path d="M3.500 11.500C4.500 10.500 4.500 9 4.500 7a3.500 3.500 0 0 1 7 0c0 2 0 3.500 1 4.500zM7 13.800h2"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 16 16"><path d="M8 2c.500 3.800 2.200 5.500 6 6-3.800.500-5.500 2.200-6 6-.500-3.800-2.200-5.500-6-6 3.800-.500 5.500-2.200 6-6z"/></symbol>
+  <symbol id="i-no" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m3.800 3.800 8.400 8.400"/></symbol><symbol id="i-ok" viewBox="0 0 16 16"><path d="m3 8.500 3.200 3.200L13 5"/></symbol>
   <symbol id="i-side" viewBox="0 0 16 16"><rect x="1.800" y="2.800" width="12.400" height="10.400" rx="2.200"/><path d="M10 3v10"/></symbol>
   <symbol id="i-gear" viewBox="0 0 16 16"><path d="M2 4.500h6M12 4.500h2M2 11.500h2M8 11.500h6"/><circle cx="10" cy="4.500" r="1.800"/><circle cx="6" cy="11.500" r="1.800"/></symbol>
   <symbol id="i-new" viewBox="0 0 16 16"><path d="M7 3H4.500A1.500 1.500 0 0 0 3 4.500v7A1.500 1.500 0 0 0 4.500 13h7a1.500 1.500 0 0 0 1.500-1.500V9M12.500 2.500l1 1L8 9l-1.800.800L7 8z"/></symbol>
@@ -153,7 +175,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
   <form id="addr">
     <button type="button" class="ib" id="shield" title="Site privacy" aria-label="Site privacy"><svg><use href="#i-shield"/></svg></button>
     <input id="url" placeholder="Search or enter address" aria-label="Address" autocomplete="off" spellcheck="false">
-    <button type="button" class="ib" id="star" title="Add to favorites (⌘D)" aria-label="Add to favorites"><svg><use href="#i-star"/></svg></button>
+    <button type="button" class="ib" id="star" title="Bookmark (⌘D)" aria-label="Bookmark" aria-haspopup="menu"><svg><use href="#i-star"/></svg></button>
     <button type="button" class="ib" id="reload" title="Reload (⌘R)" aria-label="Reload"><svg><use href="#i-re"/></svg></button>
     <div id="prog"></div>
   </form>
@@ -163,10 +185,13 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 <div class="tray" id="find" hidden><input placeholder="Find on page" aria-label="Find on page"><button class="ib" data-b="1" aria-label="Previous"><svg style="rotate:180deg"><use href="#i-down"/></svg></button><button class="ib" data-b="" aria-label="Next"><svg><use href="#i-down"/></svg></button><button class="btn" data-x>Done</button></div>
 <div class="tray" id="site" hidden><dl></dl><button class="btn" data-x>Done</button></div>
 
+<div class="tray" id="due" hidden><span class="ttl" style="flex:1"></span><button class="btn pri">Open</button><button class="btn">Tomorrow</button><button class="btn">Done</button></div>
+
+<div id="bm" role="menu" aria-label="Bookmark" hidden></div>
 <div id="glow" hidden></div>
 <main id="page">
   <div id="home"><img src="{{ICON}}" alt=""><form id="hform"><input placeholder="Search, enter an address, or ask the AI" aria-label="Search or ask" autocomplete="off" dir="auto"><button type="button" class="btn" id="hask">Ask AI</button></form><div id="favs"></div>
-    <p class="note">No history, no telemetry. Cookies live in memory and are removed after you leave a site.</p></div>
+    <p class="note">No history list, no telemetry. Bookmarks are encrypted on this Mac. Cookies live in memory and are removed after you leave a site.</p></div>
   <div id="fail" class="center" hidden><h2>This page didn’t load</h2><p></p><button class="btn pri">Try again</button></div>
   <div id="settings" class="doc" hidden></div>
   <div id="ledger" class="doc" hidden></div>
@@ -204,7 +229,7 @@ const fav = u => { const h = host(u); let n = 0; for (const c of h) n = (n * 31 
 const kb = n => n < 1000 ? n + ' B' : n < 1e6 ? Math.round(n / 1000) + ' KB' : (n / 1e6).toFixed(1) + ' MB';
 const usd = n => n ? '$' + (n < .01 ? n.toFixed(4) : n.toFixed(2)) : '';
 
-let tabs = [], active = 0, S = null, slots = [], key = { set: true }, models = null, modelErr = '', ledger = [], panel = '', busy = false, aiTab = 0, choice = null, sideOpen = true, width = 400, pickFor = '';
+let tabs = [], active = 0, S = null, slots = [], key = { set: true }, models = null, modelErr = '', ledger = [], panel = '', busy = false, aiTab = 0, choice = null, sideOpen = true, width = 400, pickFor = '', mark = null, book = { items: [], never: [] }, armed = false, dating = false;
 const cur = () => tabs.find(t => t.id === active) || { url: '', title: '' };
 
 // ---- layout: the web view sits exactly over #page
@@ -220,7 +245,7 @@ function layout() {
   $('#aside').classList.toggle('on', sideOpen);
   post('layout', { value: { Top: top, Right: right, Bottom: 6, Left: 6 } });
 }
-addEventListener('resize', layout);
+addEventListener('resize', () => { closeMenu(); layout(); });
 
 // ---- tabs & toolbar
 function drawTabs() {
@@ -249,7 +274,7 @@ function drawBar() {
   $('#back').disabled = !t.back && !(t.err && t.url); $('#fwd').disabled = !t.forward;
   $('#reload').firstChild.firstChild.setAttribute('href', t.loading ? '#i-x' : '#i-re');
   $('#reload').disabled = $('#star').disabled = $('#shield').disabled = !t.url;
-  $('#star').classList.toggle('on', !!S?.favorites.some(f => f.url === t.url));
+  const k = mark?.kind || ''; $('#star').className = 'ib ' + k; $('#star').querySelector('use').setAttribute('href', k === 'later' ? '#i-clock' : k === 'once' ? '#i-ghost' : '#i-star'); if (!$('#bm').hidden) drawMenu();
   const open = t.url && !t.secure && !t.loading && t.url.startsWith('http:');
   $('#shield').style.color = open ? 'var(--bad)' : ''; $('#shield').title = open ? 'Not encrypted' : 'Site privacy';
   Object.assign($('#prog').style, { width: (t.loading ? Math.max(8, t.progress * 100) : 100) + '%', opacity: t.loading ? 1 : 0 });
@@ -264,7 +289,7 @@ $('#newtab').onclick = () => { closePanels(); post('new'); focusUrl(); };
 $('#back').onclick = () => post('nav', { text: 'back' }); $('#fwd').onclick = () => post('nav', { text: 'forward' });
 $('#reload').onclick = () => post('nav', { text: cur().loading ? 'stop' : 'reload' });
 $('#fail button').onclick = () => post('nav', { text: 'reload' });
-$('#star').onclick = () => post('favorite');
+$('#star').onclick = () => $('#bm').hidden ? openMenu() : closeMenu();
 $('#aside').onclick = () => toggleSide(); $('#gear').onclick = () => show('settings');
 $('#addr').onsubmit = e => { e.preventDefault(); const v = $('#url').value; $('#url').blur(); closePanels(); post('go', { text: v }); post('nav', { text: 'focus' }); };
 $('#url').onfocus = () => { $('#url').value = cur().url; setTimeout(() => $('#url').select()); };
@@ -282,8 +307,56 @@ find.querySelectorAll('[data-b]').forEach(b => b.onclick = () => doFind(b.datase
 document.querySelectorAll('.tray [data-x]').forEach(b => b.onclick = () => { b.parentElement.hidden = true; layout(); });
 $('#shield').onclick = () => { if ($('#site').hidden) post('site'); else { $('#site').hidden = true; layout(); } };
 
+// ---- bookmarks
+const when = d => new Date(d).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+function openMenu() { if ($('#star').disabled || !mark) return; armed = dating = false; $('#bm').hidden = false; raw('focus'); drawMenu(); setTimeout(() => $('#bm button')?.focus(), 60); }
+function closeMenu() { if ($('#bm').hidden) return; $('#bm').hidden = true; post('popover', { value: {} }); post('nav', { text: 'focus' }); }
+function drawMenu() {
+  if (!mark) return closeMenu();
+  const m = $('#bm'), at = [...m.querySelectorAll('button')].indexOf(document.activeElement), k = mark.kind;
+  const act = (cmd, o, say) => () => { closeMenu(); post(cmd, o); if (say) toast(say); };
+  const big = (id, ic, c, t, s, f) => el('button' + (k === id ? '.on' : ''), { role: 'menuitem', onclick: f, style: `--c: var(--${c})` }, el('i', {}, icon(ic)), el('span', {}, el('b', {}, t), el('small', {}, k === id ? 'On. Choose again to undo' : s)), k === id ? icon('ok') : null);
+  const small = (ic, t, f, s) => el('button.s', { role: 'menuitem', onclick: f }, icon(ic), el('span', {}, t, s ? el('small', {}, s) : null));
+  const date = el('input', { type: 'date', 'aria-label': 'Date' });
+  const kids = [
+    k === 'auto' && el('p', {}, 'Saved automatically, because you came back.'),
+    big('forever', 'star', 'green', 'Keep forever', 'Always remember this website', act(k === 'forever' ? 'unsave' : 'forever')),
+    big('later', 'clock', 'blue', 'Save for later', 'I want to come back', act(k === 'later' ? 'unsave' : 'later', {}, k !== 'later' && 'On your home page until you open it again')),
+    big('once', 'ghost', 'violet', 'Visit once', 'Forget when I close this tab', act(k === 'once' ? 'unsave' : 'once')),
+    big('forget', 'trash', 'red', armed ? `Forget ${mark.site}?` : 'Forget completely', armed ? `Click again. Closes ${mark.tabs === 1 ? 'this tab' : mark.tabs + ' tabs'}, can’t be undone` : 'Remove everything saved about this website', () => { if (armed) act('forget')(); else { armed = true; drawMenu(); } }),
+    el('hr'),
+    small('bell', mark.remind ? 'Coming back ' + when(mark.remind) : 'Remind me', () => { dating = !dating; drawMenu(); }),
+    dating && el('div.days', {}, el('button', { onclick: act('remind', { value: 1 }) }, 'Tomorrow'), el('button', { onclick: act('remind', { value: 7 }) }, 'Next week'), date, el('button', { onclick: () => date.value ? act('remind', { value: date.value })() : date.focus() }, 'Set date'),
+      mark.remind ? el('button', { onclick: act('remind', { value: '' }) }, 'Cancel reminder') : null),
+    small('spark', 'Find similar websites', () => { closeMenu(); toggleSide(true); send(`Find 5 websites similar to ${mark.site}. For each, give a link and one line on how it differs. Check that they exist.`); }, 'Asks the AI'),
+    small('no', mark.never ? 'Allow saving automatically' : 'Never save automatically', act(mark.never ? 'always' : 'never')),
+  ].filter(Boolean);
+  if (date.value === '' && dating && m.querySelector('input')?.value) date.value = m.querySelector('input').value;
+  m.replaceChildren(...kids);
+  const p = $('#page').getBoundingClientRect(), s = $('#star').getBoundingClientRect(), w = 366;
+  const x = Math.max(6, Math.min(s.right - w, p.right - w - 6) - p.left);
+  Object.assign(m.style, { left: p.left + x + 'px', top: p.top + 5 + 'px', maxHeight: p.height - 11 + 'px' });
+  if (at >= 0) m.querySelectorAll('button')[at]?.focus();
+  post('popover', { value: { X: x, Y: 5, W: w, H: m.offsetHeight } });
+}
+$('#bm').onkeydown = e => {
+  const b = [...$('#bm').querySelectorAll('button')], i = b.indexOf(document.activeElement);
+  if (e.key === 'Escape') closeMenu(); else if (e.key === 'ArrowDown') b[(i + 1) % b.length].focus(); else if (e.key === 'ArrowUp') b[(i + b.length - 1) % b.length].focus(); else return;
+  e.preventDefault();
+};
+addEventListener('pointerdown', e => { if (!e.target.closest?.('#bm,#star')) closeMenu(); }, true);
+function drawFavs() {
+  const chip = b => el('div.chip', {}, el('button', { title: b.url + (b.kind === 'auto' ? `\nSaved automatically, ${b.visits} visits` : '') + (b.remind ? '\nComing back ' + when(b.remind) : ''), onclick: () => post('go', { text: b.url }) }, fav(b.url), el('span', {}, b.title)),
+    el('button.x', { 'aria-label': 'Remove ' + b.title, title: 'Remove', onclick: () => post('unsave', { text: b.url }) }, icon('x')));
+  const sec = (t, l) => l.length ? [t && el('h2', {}, t), el('div', {}, ...l.map(chip))] : [];
+  $('#favs').replaceChildren(...[...sec('', book.items.filter(b => b.kind !== 'later').slice(0, 40)), ...sec('For later', book.items.filter(b => b.kind === 'later'))].filter(Boolean));
+}
+let due = null;
+{ const [o, t, d] = $('#due').querySelectorAll('button');
+  o.onclick = () => { closePanels(); post('openDue', { text: due.url }); }; t.onclick = () => post('remind', { text: due.url, value: 1 }); d.onclick = () => post('remind', { text: due.url, value: '' }); }
+
 // ---- panels
-function show(p) { panel = panel === p ? '' : p; if (panel === 'settings') drawSettings(); if (panel === 'ledger') drawLedger(); post('overlay', { on: !!panel }); draw(); }
+function show(p) { closeMenu(); panel = panel === p ? '' : p; if (panel === 'settings') drawSettings(); if (panel === 'ledger') drawLedger(); post('overlay', { on: !!panel }); draw(); }
 function closePanels() { if (panel) show(panel); }
 const save = v => post('settings', { value: v });
 const sw = (name, on) => el('input.sw', { type: 'checkbox', checked: on, onchange: e => save({ [name]: e.target.checked }) });
@@ -318,11 +391,15 @@ function drawSettings() {
     row('Remove cookies after leaving a site', 'Cookies and site data are only ever kept in memory. The short wait lets sign-ins that pass through another site finish.', choose('cookieMinutes', [[1, 'After 1 minute'], [5, 'After 5 minutes'], [15, 'After 15 minutes'], [60, 'After 1 hour']], true)),
     row('Block trackers', 'Blocks known trackers and all third-party cookies. Applies to new tabs.', sw('blockTrackers', S.blockTrackers)),
     row('Fraudulent site warnings', 'Checks addresses against a list, which sends partial, hashed addresses to a safe-browsing service. Off means nothing is sent. Applies to new tabs.', sw('fraudWarnings', S.fraudWarnings)),
+    row('Bookmark websites I visit twice', 'To notice a second visit, the browser keeps an encrypted list of site names you visited once, for up to 90 days. Turning this off deletes that list.', sw('autoBookmarks', S.autoBookmarks)),
+    ...book.never.map(s => row(s, 'Never saved automatically', el('button.btn', { onclick: () => post('always', { text: s }) }, 'Allow again'))),
+    row('Delete all bookmarks', `${book.items.length} saved, encrypted on this Mac.`, el('button.btn.danger', { onclick: wipe }, 'Delete')),
     row('Search engine', '', choose('search', [['duckduckgo', 'DuckDuckGo'], ['brave', 'Brave Search'], ['startpage', 'Startpage'], ['kagi', 'Kagi'], ['google', 'Google'], ['bing', 'Bing']])),
-    row('Erase everything', 'Closes all tabs and forgets cookies, the chat and the ledger. Favorites and settings stay.', el('button.btn.danger', { onclick: erase }, 'Erase now')));
+    row('Erase everything', 'Closes all tabs and forgets cookies, the chat, the ledger and sites visited once. Bookmarks and settings stay.', el('button.btn.danger', { onclick: erase }, 'Erase now')));
   $('#page').scrollTop = at;
 }
-let eraseArmed = 0;
+let eraseArmed = 0, wipeArmed = 0;
+function wipe() { if (Date.now() - wipeArmed < 4000) { wipeArmed = 0; post('bookDelete'); } else { wipeArmed = Date.now(); toast('Press again to delete every bookmark and reminder'); } }
 function erase() { if (Date.now() - eraseArmed < 4000) { eraseArmed = 0; post('erase'); } else { eraseArmed = Date.now(); toast('Press again to close all tabs and erase this session'); } }
 function drawLedger() {
   const p = $('#ledger'), tot = ledger.reduce((a, e) => a + e.bytes, 0), cost = ledger.reduce((a, e) => a + e.cost, 0);
@@ -441,8 +518,10 @@ let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.hidd
 
 // ---- messages from Go
 window.kc = {
-  tabs(d) { const sw = d.active !== active; tabs = d.tabs; active = d.active; if (sw) { $('#site').hidden = $('#find').hidden = true; } draw(); },
-  settings(d) { const first = !S; S = d.s; slots = d.slots; if (first) width = S.sidebarWidth; $('#appr').value = S.approval; $('#favs').replaceChildren(...S.favorites.map(f => el('button', { title: f.url, onclick: () => post('go', { text: f.url }) }, fav(f.url), el('span', {}, f.title)))); drawModel(); if (panel === 'settings') drawSettings(); draw(); },
+  tabs(d) { const sw = d.active !== active; tabs = d.tabs; active = d.active; mark = d.mark; if (sw) { closeMenu(); $('#site').hidden = $('#find').hidden = true; } draw(); },
+  settings(d) { const first = !S; S = d.s; slots = d.slots; if (first) width = S.sidebarWidth; $('#appr').value = S.approval; drawModel(); if (panel === 'settings') drawSettings(); draw(); },
+  book(d) { book = d; drawFavs(); if (panel === 'settings') drawSettings(); },
+  due(d) { due = d; $('#due').hidden = !d; if (d) $('#due .ttl').textContent = `You asked to see “${d.title}” again`; closeMenu(); layout(); },
   key(d) { const was = key.set; key = d; if (d.set && !was) toast('Key saved. You’re ready to go.'); drawEmpty(); if (panel === 'settings') drawSettings(); else if (d.error && $('#empty').hidden) toast(d.error); },
   models(d) { models = d.error ? null : d.models; modelErr = d.error; drawModels(); drawModel(); if (panel === 'settings') drawSettings(); },
   ledger(l) { ledger = l || []; drawSent(); if (panel === 'ledger') drawLedger(); },
@@ -458,7 +537,7 @@ window.kc = {
   closePanels,
   erased() { clearChat(); closePanels(); toast('Erased'); },
   menu(c) {
-    if (c === 'location') focusUrl(); else if (c === 'settings' || c === 'ledger') show(c); else if (c === 'sidebar') toggleSide(); else if (c === 'erase') erase();
+    if (c === 'location') focusUrl(); else if (c === 'bookmark') $('#star').click(); else if (c === 'settings' || c === 'ledger') show(c); else if (c === 'sidebar') toggleSide(); else if (c === 'erase') erase();
     else if (c === 'find') { find.hidden = false; layout(); raw('focus'); setTimeout(() => fi.select(), 60); } else if (c === 'findnext') doFind(); else if (c === 'findprev') doFind(1);
   },
   agent(e) {

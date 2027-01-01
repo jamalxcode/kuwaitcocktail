@@ -5,6 +5,7 @@ void kcRun(const char *html, const char *pageJS, const char *rules);
 void kcQuit(void);
 void kcEvalUI(const char *js);
 void kcInsets(double top, double right, double bottom, double left);
+void kcPopover(double x, double y, double w, double h);
 void kcOpenTab(int tab, int container, bool block, bool fraud);
 void kcCloseTab(int tab);
 void kcShowTab(int tab);

@@ -37,6 +37,21 @@ The browser decides this from the actual control on the page, not from what the 
 
 This is a strong check, not a guarantee. A dishonest site can label a harmful button "Next" or hide an action behind an ordinary link. Use *every action* on sensitive accounts.
 
+## Bookmarks
+
+One button in the address bar (⌘D), four choices:
+
+| Choice | What happens |
+| --- | --- |
+| Keep forever | Stays until you remove it |
+| Save for later | Waits on the home page until you open it again |
+| Visit once | When the tab closes, its cookies and data go at once, the visit is not counted and the tab cannot be reopened |
+| Forget completely | Removes the site's bookmarks, visits, cookies and stored data, and closes its tabs. Asks first |
+
+Below them: **Remind me** (tomorrow, next week or a date; shown from 9:00 while the browser is open), **Find similar websites** (sends only the site's name and the request to the AI), and **Never save automatically**.
+
+The rest is automatic. A website you visit twice, at least 30 minutes apart, is bookmarked; one you then ignore for 90 days is removed. Most visited come first, and the same page is never saved twice, whatever its tracking parameters. Pages the AI opens, your search engine and stops under 4 seconds do not count as visits.
+
 ## Privacy
 
 - **Nothing goes to the AI unannounced.** The first time the AI needs a site, you are asked; until you agree, not even a button label from it is sent. Content embedded from other sites is left out unless you agree to that site too. Consent is per AI company: if a task moves to a model from another one, you are asked before the chat goes along. The **privacy ledger** (⇧⌘L) lists every request the browser sends, with its exact contents.
@@ -44,7 +59,8 @@ This is a strong check, not a guarantee. A dishonest site can label a harmful bu
 - **Passwords and card fields** are replaced with "secret, filled" before a page is read. Screenshots show what you see, so a card number visible on screen would be in one.
 - **Cookies** and all site data live in memory. They are removed a few minutes after no tab is on that site (1 to 60, default 5), when its tab closes, and at quit. Different sites opened in separate tabs get separate cookie jars. Third-party cookies and known trackers are blocked; if the blocker cannot start, pages are not opened.
 - **OpenRouter routing** asks for zero-data-retention providers that do not train on requests. Both are on by default.
-- **No history, telemetry, crash reports, search suggestions or favicon lookups.** On disk: your settings, favorites you save (`~/Library/Application Support/Kuwait Cocktail/settings.json`), downloads you accept, window size, WebKit's compiled block list, and the encrypted API key.
+- **Bookmarks** are encrypted on disk the same way as the API key. To notice a second visit, the file also lists the names of sites visited once and when, for up to 90 days; no page addresses or titles. *Settings → Bookmark websites I visit twice* turns this off and deletes the list; *Erase everything* deletes the list too. On a Mac without a Secure Enclave, bookmarks last only until you quit.
+- **No browsing history, telemetry, crash reports, search suggestions or favicon lookups.** On disk: your settings (`~/Library/Application Support/Kuwait Cocktail/settings.json`), encrypted bookmarks (`bookmarks.sealed`), downloads you accept, window size, WebKit's compiled block list, and the encrypted API key.
 - **Fraudulent-site warnings are off**, because they send partial hashed addresses to a safe-browsing service. Turn them on in Settings if you prefer that protection.
 
 ### How the API key is stored
@@ -61,7 +77,7 @@ Websites you visit still see your IP address and make their own requests. The sh
 
 ## Shortcuts
 
-⌘T new tab · ⌘L address · ⌘E AI sidebar · ⌘. stop AI · ⌘D favorite · ⌘F find · ⇧⌘T reopen tab · ⇧⌘L ledger · ⇧⌘⌫ erase everything
+⌘T new tab · ⌘L address · ⌘E AI sidebar · ⌘. stop AI · ⌘D bookmark · ⌘F find · ⇧⌘T reopen tab · ⇧⌘L ledger · ⇧⌘⌫ erase everything
 
 ## Code
 
@@ -72,6 +88,7 @@ Websites you visit still see your IP address and make their own requests. The sh
 | `internal/page/page.js` | Reads and operates pages from an isolated JavaScript world |
 | `internal/agent` | Model loop, tools, router, approval policy, OpenRouter client |
 | `internal/browser` | Tabs, cookie jars, commands from the UI |
+| `internal/bookmarks` | Bookmark rules: visits, clean-up, reminders |
 | `internal/privacy` | Ledger and cookie expiry |
 | `internal/ui` | The interface, one self-contained HTML file |
 
@@ -83,4 +100,5 @@ Implement `platform.Host` and `platform.Secrets` (see `platform.go`) in a `windo
 
 - One window; no extensions, no password autofill, no passkeys (Apple restricts those to approved browsers).
 - Uploading a file always opens the file picker for you; the AI cannot choose files.
+- *Forget completely* cannot remove a site from the back button of another open tab. The current chat and ledger may still mention it until you quit or erase.
 - Chats are not saved between launches.

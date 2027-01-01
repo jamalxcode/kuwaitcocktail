@@ -46,7 +46,7 @@ type Browser interface {
 	Key(tab int, key string, mods []string) bool
 	Dialog(tab int) (kind, message string)
 	AnswerDialog(tab int, accept bool, text string)
-	Favorite(tab int) error
+	Bookmark(tab int, later bool) error
 }
 
 // Event goes to the sidebar.

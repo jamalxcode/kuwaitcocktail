@@ -1,4 +1,5 @@
 #import <Cocoa/Cocoa.h>
+#import <QuartzCore/QuartzCore.h>
 #import <WebKit/WebKit.h>
 #import <objc/runtime.h>
 #include "cocoa.h"
@@ -24,6 +25,7 @@ static WKWebView *ui;
 static NSView *stage; // holds page views, above the UI
 static NSMutableDictionary<NSNumber *, Tab *> *tabs;
 static NSMutableDictionary<NSNumber *, WKWebsiteDataStore *> *stores;
+static BOOL popover; // the UI shows through part of the page and takes its clicks
 static NSString *pageJS, *rulesJSON;
 static WKContentRuleList *ruleList;
 static WKContentWorld *world;
@@ -52,6 +54,7 @@ static NSMutableSet *activeDownloads;
 @implementation Stage
 - (BOOL)isFlipped { return YES; }
 - (NSView *)hitTest:(NSPoint)p { // only swallow events when a page is showing
+  if (popover) return nil;
   NSView *v = [super hitTest:p];
   return v == self ? nil : v;
 }
@@ -452,7 +455,7 @@ static void buildMenu(void) {
   m = sub(bar, @"Go");
   item(m, @"Back", @"back", @"[", C);
   item(m, @"Forward", @"forward", @"]", C);
-  item(m, @"Add to Favorites", @"bookmark", @"d", C);
+  item(m, @"Bookmark Page…", @"bookmark", @"d", C);
   m = sub(bar, @"Window");
   [m addItemWithTitle:@"Minimize" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
   item(m, @"Next Tab", @"next", @"\t", Ct);
@@ -680,6 +683,24 @@ void kcScript(int tab, const char *body, int token) {
 }
 void kcFrames(int tab, int token) {
   onMain(^{ reply(token, J([tabs[@(tab)].frames.allKeys sortedArrayUsingSelector:@selector(compare:)] ?: @[]), nil); });
+}
+void kcPopover(double x, double y, double w, double h) {
+  onMain(^{
+    popover = w > 0;
+    if (!popover) {
+      stage.layer.mask = nil;
+      return;
+    }
+    CGMutablePathRef p = CGPathCreateMutable();
+    CGPathAddRect(p, NULL, stage.bounds);
+    CGPathAddRoundedRect(p, NULL, CGRectMake(x, y, w, h), 14, 14);
+    CAShapeLayer *m = [CAShapeLayer layer];
+    m.frame = stage.bounds;
+    m.path = p;
+    m.fillRule = kCAFillRuleEvenOdd;
+    CGPathRelease(p);
+    stage.layer.mask = m;
+  });
 }
 void kcShot(int tab, int token) {
   onMain(^{

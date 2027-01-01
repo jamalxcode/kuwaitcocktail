@@ -89,6 +89,17 @@ func TestVaultSealsAreUnique(t *testing.T) {
 	}
 }
 
+func TestVaultHoldsLargeValues(t *testing.T) { // bookmarks
+	v := open(t)
+	big := strings.Repeat("https://example.com/كويت ", 40000)
+	if err := v.Set("big", big); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := v.Get("big"); err != nil || got != big {
+		t.Fatal(err, len(got))
+	}
+}
+
 func TestVaultUpgradesOldFiles(t *testing.T) {
 	v := open(t)
 	b, _ := os.ReadFile(v.path("k"))
