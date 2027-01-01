@@ -44,6 +44,8 @@ Ask a question and the answer comes in the chat, with links when they help. It s
 
 **Spending limit.** When one task has cost $1 (change it in Settings), the AI pauses and asks whether to keep going. The cost is what OpenRouter reports after each step, so a task can pass the limit by one step. Claude models also get prompt caching, which makes repeated context cheaper.
 
+**AI bar.** The top of the panel shows your pinned AIs, then the eight used last, chat and specialized ones alike. Click one to switch; its star pins it. The list is in your settings; *Erase everything* removes all but the pinned ones.
+
 **Images, video, speech and more.** The tabs at the top of the model list choose the kind of AI. Each model other than a chat model has a form, made from what OpenRouter says it accepts, and its result appears in the panel. The home button in the panel goes back to choosing.
 
 | Tab | You fill in | You get |

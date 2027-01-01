@@ -174,6 +174,11 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 #side > header { display: flex; align-items: center; gap: 2px; padding: 7px 8px; border-bottom: 1px solid var(--line); }
 #model { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 5px 8px; text-align: left; font-weight: 600; }
 #model:hover { background: var(--hover); } #model span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #model small { color: var(--dim); font-weight: 400; }
+#ais { display: flex; gap: 5px; padding: 7px 9px; overflow-x: auto; flex: none; border-bottom: 1px solid var(--line); scrollbar-width: none; } #ais::-webkit-scrollbar { display: none; }
+.aic { display: flex; align-items: center; flex: none; max-width: 190px; border-radius: 9px; background: linear-gradient(light-dark(#fff, #2b525c), light-dark(#dfe7e8, #16343c)); box-shadow: inset 0 1px 0 light-dark(#fff, #ffffff3d), 0 0 0 .5px light-dark(#0c2a3145, #000a), 0 1px 2px #0003; font-size: 12.5px; }
+.aic button:first-child { padding: 4px 2px 4px 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .aic small { color: var(--dim); font-size: 11px; }
+.aic .pin { padding: 4px 7px 4px 3px; opacity: .35; } .aic .pin:hover, .aic .pin:focus-visible, .aic.pinned .pin { opacity: 1; } .aic .pin svg { width: 13px; height: 13px; }
+.aic.on { background: linear-gradient(#ffa04d, #f4650c 55%, #e25205); color: #2a0f00; font-weight: 600; } .aic.on small { color: #4a1c00; }
 #log { flex: 1; overflow-y: auto; padding: 14px 14px 8px; display: flex; flex-direction: column; gap: 10px; user-select: text; -webkit-user-select: text; cursor: auto; }
 .me { align-self: flex-end; max-width: 88%; background: light-dark(#d8e6e4, #1e4650); padding: 8px 12px; border-radius: 14px 14px 4px 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ai { overflow-wrap: anywhere; font-size: 13.5px; line-height: 1.55; }
@@ -311,6 +316,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 <div id="grip"></div>
 <aside id="side" aria-label="AI sidebar">
   <header><button class="ib" id="again" title="Start over: choose the kind of AI again" aria-label="Start over"><svg><use href="#i-house"/></svg></button><button id="model" title="Choose the AI model"><span></span><small></small><svg><use href="#i-down"/></svg></button><button class="ib" id="newchat" title="New chat" aria-label="New chat"><svg><use href="#i-new"/></svg></button></header>
+  <nav id="ais" aria-label="Your AIs"></nav>
   <div id="log" aria-live="polite"><div id="empty"></div></div>
   <form id="comp"><textarea rows="1" placeholder="Ask, or tell it what to do" aria-label="Message the AI" dir="auto"></textarea><div>
     <button type="button" class="ib" id="other" title="Use an AI for images, video, speech and more" aria-label="Other kinds of AI"><svg><use href="#i-spark"/></svg></button><select id="appr" aria-label="When to ask for approval"><option value="sensitive">Asks before big actions</option><option value="all">Asks before every action</option><option value="none">Full control, never asks</option></select>
@@ -784,8 +790,8 @@ $('#ktabs').onkeydown = e => {
   setKind(KINDS[(KINDS.findIndex(x => x[0] === pickKind) + d + KINDS.length) % KINDS.length][0]); $('#ktabs [aria-selected=true]').focus();
 };
 function pick(id) {
-  if (pickKind) { openForm(specials[pickKind].find(m => m.id === id)); $('#picker').hidden = true; return; }
-  if (!pickFor) closeForm();
+  if (pickKind) { const m = specials[pickKind].find(m => m.id === id); openForm(m); usedAI({ id, name: nameOf(m), kind: m.kind }); $('#picker').hidden = true; return; }
+  if (!pickFor) { closeForm(); usedAI(chatAI(id)); }
   if (!pickFor) save({ model: id }); else if (pickFor === 'router') save({ router: id }); else save({ slots: { ...S.slots, [pickFor]: id } });
   $('#picker').hidden = true;
 }
@@ -850,13 +856,41 @@ $('#mlist').onmouseleave = $('#mlist').onscroll = () => tip(null);
 $('#mlist').addEventListener('focusin', e => tip(e.target.closest('[data-id]')));
 $('#mlist').addEventListener('focusout', () => tip(null));
 function drawModel() {
-  const auto = S.model === 'auto';
+  const auto = S.model === 'auto'; drawAIs();
   $('#model span').textContent = spec ? spec.name : auto ? 'Auto' : modelName(S.model);
   const used = auto && choice?.model ? shortName(choice.model) : '';
   $('#model small').textContent = spec ? '' : used;
   // "Auto" until the router has picked a model, then the one doing the work.
   const now = auto ? (used ? 'Auto: ' + used : 'Auto') : shortName(S.model);
   $('#aside small').textContent = now; $('#aside').title = `Assistant, using ${now} (⌘E)`; $('#aside').classList.toggle('busy', busy);
+}
+
+// ---- the AIs at the top of the panel: pinned first, then the most recent
+const nameOf = m => m.name.replace(/^.*?: /, ''), sameAI = (a, b) => a.id === b.id && a.kind === b.kind;
+function usedAI(a) { // moves to the front of the recent ones; a pinned one stays where it is
+  const l = S.ais || [], old = l.find(x => sameAI(x, a)); if (old?.pin) return;
+  const rest = l.filter(x => !sameAI(x, a)); rest.splice(rest.filter(x => x.pin).length, 0, { ...a, pin: false }); S.ais = rest; save({ ais: rest }); drawAIs();
+}
+function pinAI(a) {
+  const l = (S.ais || []).filter(x => !sameAI(x, a)), n = l.filter(x => x.pin).length; l.splice(n, 0, { ...a, pin: !a.pin }); S.ais = l; save({ ais: l }); drawAIs();
+}
+let waiting = null; // a specialized AI whose list is still loading
+function switchAI(a) {
+  $('#picker').hidden = true; waiting = null;
+  if (!a.kind) { closeForm(); save({ model: a.id }); S.model = a.id; usedAI(a); drawModel(); ta.focus(); return; }
+  const m = specials[a.kind]?.find(m => m.id === a.id);
+  if (m) { openForm(m); usedAI(a); } else if (specials[a.kind]) toast('OpenRouter no longer offers ' + a.name);
+  else { waiting = a; toast('Loading ' + a.name); post('specials', { text: a.kind }); }
+}
+const chatAI = id => ({ id, name: id === 'auto' ? 'Auto' : shortName(id), kind: '', pin: false });
+function drawAIs() {
+  const now = spec ? { id: spec.id, kind: spec.kind } : { id: S.model, kind: '' }, l = S.ais?.length ? S.ais : [chatAI(S.model)], b = $('#ais'), x = b.scrollLeft;
+  b.replaceChildren(...l.map(a => {
+    const kind = a.kind ? kindOf(a.kind)?.[1] : '', on = sameAI(a, now);
+    return el('div.aic' + (on ? '.on' : '') + (a.pin ? '.pinned' : ''), {}, el('button', { title: [a.name, kind].filter(Boolean).join(', '), 'aria-pressed': on, onclick: () => switchAI(a) }, a.name, kind ? el('small', {}, ' ' + kind) : null),
+      el('button.pin', { title: a.pin ? 'Unpin' : 'Keep here', ariaLabel: (a.pin ? 'Unpin ' : 'Keep ') + a.name, onclick: () => pinAI(a) }, icon(a.pin ? 'star-on' : 'star')));
+  }));
+  b.scrollLeft = x;
 }
 
 // ---- specialized models
@@ -927,7 +961,7 @@ function make(m, values, allow) {
   const note = el('span', {}, 'Working…'), t0 = Date.now(), x = { m, step: '' };
   x.e = add(el('div.made', {}, el('small', {}, m.name), el('div.st.run', {}, el('i'), note), el('div.acts', {}, el('button.btn', { onclick: () => post('makeStop', { id }) }, 'Stop')), m.kind === 'video' ? el('small', {}, 'Takes a few minutes. You can go on using the chat. Stopping does not cancel the charge once OpenRouter has started.') : null));
   x.t = setInterval(() => note.textContent = `Working… ${Math.round((Date.now() - t0) / 1000)} s${x.step ? ', ' + x.step : ''}`, 1000);
-  made.set(id, x); log.scrollTop = log.scrollHeight; post('make', { id, text: m.id, value: { kind: m.kind, values, allow } });
+  usedAI({ id: m.id, name: nameOf(m), kind: m.kind }); made.set(id, x); log.scrollTop = log.scrollHeight; post('make', { id, text: m.id, value: { kind: m.kind, values, allow } });
 }
 function showMade(d) {
   const x = made.get(d.id); if (!x) return; clearInterval(x.t); const o = d.out, b = atEnd();
@@ -1010,7 +1044,7 @@ function md(src) {
   return out;
 }
 log.onclick = e => { const a = e.target.closest('a[data-u]'); if (a) post('open', { text: a.dataset.u }); };
-function send(t) { t = t.trim(); if (!t) return; if (!key.set) { drawEmpty(); toast('Add your OpenRouter key first'); return; } post('send', { text: t }); }
+function send(t) { t = t.trim(); if (!t) return; if (!key.set) { drawEmpty(); toast('Add your OpenRouter key first'); return; } if (S) usedAI(chatAI(S.model)); post('send', { text: t }); }
 const ta = $('#comp textarea');
 ta.oninput = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; drawSend(); };
 ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#comp').requestSubmit(); } };
@@ -1075,7 +1109,7 @@ window.kc = {
   due(d) { due = d; $('#due').hidden = !d; if (d) $('#due .ttl').textContent = `You asked to see “${d.title}” again`; closeMenu(); layout(); },
   key(d) { const was = key.set; key = d; drawSent(); if (d.set && !was) toast('Key saved. You’re ready to go.'); drawEmpty(); if (panel === 'settings') drawSettings(); else if (d.error && $('#empty').hidden) toast(d.error); },
   models(d) { models = d.error ? null : d.models; modelErr = d.error; drawModels(); drawModel(); if (panel === 'settings') drawSettings(); },
-  specials(d) { if (d.error) specErr[d.kind] = d.error; else specials[d.kind] = d.models; if (pickKind === d.kind) drawModels(); },
+  specials(d) { if (d.error) specErr[d.kind] = d.error; else specials[d.kind] = d.models; if (waiting?.kind === d.kind) { const a = waiting; waiting = null; if (d.error) toast(d.error); else switchAI(a); } if (pickKind === d.kind) drawModels(); },
   making(d) { const x = made.get(d.id); if (x) x.step = d.step; },
   made: showMade,
   ledger(l) { ledger = l || []; drawSent(); if (panel === 'ledger') drawLedger(); },

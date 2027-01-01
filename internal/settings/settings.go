@@ -41,7 +41,18 @@ type Favorite struct {
 	URL   string `json:"url"`
 }
 
+// AI is one in the bar at the top of the assistant panel: pinned, or used lately.
+type AI struct {
+	ID   string `json:"id"` // "auto" or a model ID
+	Name string `json:"name"`
+	Kind string `json:"kind"` // "" for a chat model
+	Pin  bool   `json:"pin"`
+}
+
+const recentAIs = 8
+
 type Settings struct {
+	AIs           []AI              `json:"ais"`   // pinned first, then the most recent
 	Model         string            `json:"model"` // "auto" or a model ID
 	Router        string            `json:"router"`
 	Slots         map[string]string `json:"slots"`
@@ -75,7 +86,7 @@ func Defaults() Settings {
 		Approval: ApproveSensitive, AskShare: true, HidePersonal: true, ZDR: true, DenyTraining: true,
 		Search: "duckduckgo", BlockTrackers: true, CookieMinutes: 5, SidebarWidth: 400, AutoBookmarks: true, TaskLimit: 1, AutoUpdate: true,
 		BookmarkBar: "top", ToolsBar: "left", TabBar: "bottom", TabLayout: "one",
-		Favorites: []Favorite{},
+		Favorites: []Favorite{}, AIs: []AI{},
 	}
 	for _, sl := range Slots {
 		s.Slots[sl.ID] = sl.Default
@@ -148,6 +159,20 @@ func (s *Settings) fix() {
 	if s.Favorites == nil {
 		s.Favorites = []Favorite{}
 	}
+	pins, recent, seen := []AI{}, []AI{}, map[string]bool{}
+	for _, a := range s.AIs {
+		if k := a.Kind + " " + a.ID; a.ID == "" || seen[k] {
+			continue
+		} else {
+			seen[k] = true
+		}
+		if a.Pin {
+			pins = append(pins, a)
+		} else if len(recent) < recentAIs {
+			recent = append(recent, a)
+		}
+	}
+	s.AIs = append(pins, recent...)
 }
 
 // Get returns a copy that is safe to keep.
@@ -160,6 +185,7 @@ func (st *Store) Get() Settings {
 		s.Slots[k] = v
 	}
 	s.Favorites = append([]Favorite{}, st.s.Favorites...)
+	s.AIs = append([]AI{}, st.s.AIs...)
 	return s
 }
 

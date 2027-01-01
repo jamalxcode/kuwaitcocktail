@@ -852,6 +852,8 @@ func main() {
 		time.Sleep(400 * time.Millisecond)
 		left, _ := host.ContainerSites(ctx, box)
 		check(len(left) == 0 && len(app.Ledger.List()) == 0, "erase clears everything", left)
+		ais := st.Get().AIs
+		check(len(ais) == 1 && ais[0].Pin, "erase forgets recent AIs and keeps pinned ones", ais)
 		files, _ := filepath.Glob(dir + "/*")
 		for _, f := range files {
 			b, _ := os.ReadFile(f)

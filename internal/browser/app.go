@@ -363,6 +363,10 @@ func (a *App) Erase() {
 	a.Ledger.Clear()
 	a.Book.ForgetVisits()
 	a.sendBook()
+	a.Store.Update(func(s *settings.Settings) { // pinned AIs are a setting, the rest a trace of use
+		s.AIs = slices.DeleteFunc(s.AIs, func(x settings.AI) bool { return !x.Pin })
+	})
+	a.sendSettings()
 	a.toUI("erased", nil)
 }
 

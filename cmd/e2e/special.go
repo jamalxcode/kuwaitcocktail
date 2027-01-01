@@ -207,6 +207,29 @@ func specialChecks(host platform.Host, peek func(string) string, out string) {
 	got = run("rerank")
 	check(strings.Contains(got, "The market has fresh zubaidi 0.94 The museum opens at nine 0.12"), "texts are put in order", got)
 
+	// The AIs just used are at the top of the panel, one click away.
+	bar := "[...document.querySelectorAll('.aic')].map(c => (c.matches('.pinned') ? '*' : '') + (c.matches('.on') ? '>' : '') + c.textContent).join('|')"
+	got = peek(bar)
+	check(strings.HasPrefix(got, ">Rerank 5 Pro Rerank|Embed 5 Fast Embeddings|Gemini Decision 2 Decision|Scribe v3 Transcription"), "the AI bar shows the most recent first", got)
+	chip := func(name, part string) {
+		host.EvalUI("[...document.querySelectorAll('.aic')].find(c => c.textContent.includes('" + name + "')).querySelector('" + part + "').click()")
+		time.Sleep(300 * time.Millisecond)
+	}
+	chip("Krea 2 Large", ".pin")
+	chip("Scribe v3", "button")
+	got = peek(bar)
+	check(strings.HasPrefix(got, "*Krea 2 Large Images|>Scribe v3 Transcription|Rerank 5 Pro Rerank"), "a pinned AI stays first", got)
+	shot(host, 0, out+"/ais.jpg")
+	host.EvalUI("delete specials.image") // as after a restart: the list loads first
+	chip("Krea 2 Large", "button")
+	time.Sleep(1200 * time.Millisecond)
+	got = peek("spec?.id + ' ' + $('#form').hidden")
+	check(got == "krea/krea-2-large false", "a click in the AI bar opens its form", got)
+	host.EvalUI("switchAI(chatAI('auto'))")
+	time.Sleep(300 * time.Millisecond)
+	got = peek("S.model + ' ' + $('#form').hidden + ' ' + " + bar)
+	check(strings.HasPrefix(got, "auto true *Krea 2 Large Images|>Auto|Scribe"), "and a chat model goes back to the chat", got)
+
 	host.EvalUI("$('#again').click()")
 	got = peek("[$('#form').hidden, $('#comp').hidden, $('#picker').hidden, $('#ktabs [aria-selected=true]').textContent, document.querySelectorAll('.made').length]")
 	check(got == "true,false,false,Text,7", "the home button goes back to choosing, and keeps the results", got)

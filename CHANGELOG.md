@@ -5,6 +5,7 @@
 - AI models that do other things than chat: images, video, speech, transcription, decisions, embeddings and rerank. Each has a form with the fields that model takes, and its result appears in the assistant panel, where you can play, save or edit it.
 - Tabs at the top of the model list choose the kind of AI.
 - A home button in the assistant panel goes back to choosing the kind of AI.
+- An AI bar at the top of the assistant panel shows the AIs you used last. One click switches; the star keeps one there.
 - A specialized model that may keep what you send is used only after you allow it, one request at a time.
 
 ## 0.6.1 – 2027-01-01
