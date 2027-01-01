@@ -209,6 +209,12 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 #picker input[type=search] { background: var(--raise); border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px; flex: 1; min-width: 0; user-select: text; -webkit-user-select: text; }
 #mlist { overflow: auto; flex: 1; } .m { display: block; width: 100%; text-align: left; padding: 8px 9px; } .m:hover:not(:disabled) { background: var(--hover); }
 .m small { color: var(--dim); display: block; } .m.on { color: var(--accent); }
+.mk { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 2px; padding: 6px 2px 7px 4px; border-top: 1px solid var(--line); line-height: 1.35; }
+.mk b { margin-right: 5px; font-weight: 650; } .mk b small { font-weight: 400; color: var(--dim); }
+.mk button { padding: 2px 6px; border-radius: 6px; font-size: 12.5px; } .mk button:hover, .mk button:focus-visible { background: var(--hover); }
+.mk button.no { color: var(--dim); opacity: .5; } .mk button.on { background: var(--accent); color: light-dark(#fff, #1c0d02); font-weight: 600; opacity: 1; }
+#mtip { position: absolute; left: 10px; right: 10px; z-index: 2; pointer-events: none; background: var(--raise); border-radius: 11px; padding: 10px 12px; box-shadow: 0 0 0 1px var(--line), 0 8px 24px #0005; font-size: 12.5px; line-height: 1.4; }
+#mtip b { display: block; font-size: 13.5px; } #mtip p { margin: 4px 0 0; } #mtip .d { color: var(--dim); }
 #toast { position: absolute; top: 8px; left: 50%; translate: -50%; background: light-dark(#0c3a45, #eaf3f1); color: light-dark(#fff, #0b1e24); padding: 7px 14px; border-radius: 9px; z-index: 9; max-width: 60vw; }
 </style>
 </head>
@@ -290,7 +296,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
     <select id="appr" aria-label="When to ask for approval"><option value="sensitive">Asks before big actions</option><option value="all">Asks before every action</option><option value="none">Full control, never asks</option></select>
     <button id="sendb" aria-label="Send"><svg><use href="#i-up"/></svg></button></div></form>
   <button id="sent" title="Open the privacy ledger"></button>
-  <div id="picker" hidden><div style="display:flex;gap:6px"><input type="search" placeholder="Find a model" aria-label="Find a model"><button class="btn" data-x>Done</button></div><div id="mlist"></div></div>
+  <div id="picker" hidden><div style="display:flex;gap:6px"><input type="search" placeholder="Find a model" aria-label="Find a model"><button class="btn" data-x>Done</button></div><div id="mlist"></div><div id="mtip" role="tooltip" hidden></div></div>
 </aside>
 <div id="toast" role="status" hidden></div>
 
@@ -741,17 +747,61 @@ function pick(id) {
   $('#picker').hidden = true;
 }
 function drawModels() {
+  tip(null);
   const q = $('#picker input').value.toLowerCase().split(/\s+/).filter(Boolean), now = !pickFor ? S.model : pickFor === 'router' ? S.router : S.slots[pickFor], L = [];
   if (!pickFor && !q.length) L.push(el('button.m' + (now === 'auto' ? '.on' : ''), { onclick: () => pick('auto') }, 'Auto', el('small', {}, 'The router picks the best model for each task')));
   if (!models) L.push(el('p', { style: 'padding:8px;color:var(--dim)' }, modelErr || 'Loading models from OpenRouter'), modelErr && el('button.btn', { onclick: () => { modelErr = ''; post('models'); drawModels(); } }, 'Try again'));
-  else for (const m of models) {
-    if (!q.every(w => (m.name + ' ' + m.id).toLowerCase().includes(w)) || (!m.tools && pickFor !== 'router')) continue;
-    const no = S.zdr && !m.zdr;
-    L.push(el('button.m' + (m.id === now ? '.on' : ''), { disabled: no, onclick: () => pick(m.id) }, m.name,
-      el('small', {}, [`$${+m.in.toFixed(2)} in, $${+m.out.toFixed(2)} out per M`, m.vision && 'sees images', m.zdr ? 'zero retention' : 'may retain data', no && 'blocked by your settings'].filter(Boolean).join(' · '))));
+  else {
+    const fit = models.filter(m => (m.tools || pickFor === 'router') && q.every(w => (m.name + ' ' + m.id + ' ' + m.good).toLowerCase().includes(w)));
+    for (const [who, l] of makers(fit)) L.push(el('div.mk', { role: 'group', 'aria-label': who }, el('b', {}, who, l.word && l.word !== who ? el('small', {}, ' ' + l.word) : null), ...l.map(({ m, s }) => {
+      const no = S.zdr && !m.zdr;
+      return el('button' + (m.id === now ? '.on' : '') + (no ? '.no' : ''), { 'data-id': m.id, 'aria-label': m.name, 'aria-disabled': no, onclick: () => no ? toast('Blocked by Zero data retention only, in Settings') : pick(m.id) }, s);
+    })));
+    if (!fit.length) L.push(el('p', { style: 'padding:8px;color:var(--dim)' }, 'No model matches.'));
   }
   $('#mlist').replaceChildren(...L.filter(Boolean));
 }
+// Names on a maker's line leave out what the line already says.
+const SHORT = [[/\((free|TEE|beta|thinking)\)/gi, '$1'], [/\bPreview\b/gi, 'prev'], [/\bLatest\b/gi, 'latest'], [/\bInstruct\b/gi, 'inst'], [/\bExperimental\b/gi, 'exp'], [/\bThinking\b/gi, 'think'], [/\bReasoning\b/gi, 'reason'], [/\bCustom Tools\b/gi, 'tools'], [/\bMultimodal\b/gi, 'multi'], [/\s+/g, ' ']];
+function makers(list) {
+  const key = m => m.id.replace(/^~/, '').split('/')[0], names = {}, out = new Map();
+  for (const m of models) { const i = m.name.indexOf(': '); if (i > 0) { const n = names[key(m)] ??= {}, k = m.name.slice(0, i); n[k] = (n[k] || 0) + 1; } }
+  for (const m of list) {
+    const k = key(m), who = names[k] ? Object.entries(names[k]).sort((a, b) => b[1] - a[1])[0][0] : k === 'openrouter' ? 'OpenRouter' : k[0].toUpperCase() + k.slice(1);
+    if (!out.has(who)) out.set(who, []);
+    out.get(who).push({ m, s: m.name.replace(/^[^:]*: /, '').replace(new RegExp('^' + who.replace(/[^\w ]/g, '.') + ' (?=.)'), '') });
+  }
+  for (const l of out.values()) { // a word most names start with is said once, beside the maker
+    const n = {}; for (const x of l) { const w = x.s.match(/^[A-Za-z]{3,}(?=[ \d-])/)?.[0]; if (w) n[w] = (n[w] || 0) + 1; }
+    const [w, c] = Object.entries(n).sort((a, b) => b[1] - a[1])[0] || [];
+    l.word = c > 2 && c > l.length / 2 ? w : '';
+    for (const x of l) {
+      if (l.word && x.s.startsWith(l.word)) x.s = x.s.slice(l.word.length).replace(/^[ -]+/, '') || x.s;
+      for (const [a, b] of SHORT) x.s = x.s.replace(a, b);
+    }
+    l.sort((a, b) => a.s.localeCompare(b.s, 'en', { numeric: true }));
+  }
+  return [...out].sort((a, b) => a[0].localeCompare(b[0]));
+}
+let tipT;
+function tip(b) {
+  clearTimeout(tipT); const t = $('#mtip'), m = b && models?.find(m => m.id === b.dataset.id);
+  if (!m) { t.hidden = true; return; }
+  tipT = setTimeout(() => {
+    if (!b.isConnected) return;
+    const n = m.context, size = n >= 1e6 ? +(n / 1e6).toFixed(1) + 'M' : Math.round(n / 1e3) + 'K';
+    t.replaceChildren(...[el('b', { dir: 'auto' }, m.name), m.good && el('p', {}, 'Good for ' + m.good + '.'), m.about && el('p.d', { dir: 'auto' }, m.about),
+      el('p', {}, [`$${+m.in.toFixed(2)} in, $${+m.out.toFixed(2)} out per million tokens`, m.vision ? 'sees images' : 'text only', n && `reads ${size} tokens`].filter(Boolean).join(' · ')),
+      el('p', {}, m.zdr ? 'Zero retention.' : S.zdr ? 'May retain data, so your settings block it.' : 'May retain data.')].filter(Boolean));
+    t.hidden = false;
+    const p = $('#picker').getBoundingClientRect(), r = b.getBoundingClientRect(), h = t.offsetHeight, below = r.bottom - p.top + 6;
+    t.style.top = (below + h < p.height - 6 ? below : Math.max(6, r.top - p.top - h - 6)) + 'px';
+  }, t.hidden ? 180 : 40);
+}
+$('#mlist').onmouseover = e => tip(e.target.closest('[data-id]'));
+$('#mlist').onmouseleave = $('#mlist').onscroll = () => tip(null);
+$('#mlist').addEventListener('focusin', e => tip(e.target.closest('[data-id]')));
+$('#mlist').addEventListener('focusout', () => tip(null));
 function drawModel() {
   const auto = S.model === 'auto';
   $('#model span').textContent = auto ? 'Auto' : modelName(S.model);

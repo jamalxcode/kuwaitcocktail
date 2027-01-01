@@ -218,6 +218,10 @@ func main() {
 	}
 	step := 0
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if d := os.Getenv("KC_MODELS"); d != "" && (r.URL.Path == "/models" || r.URL.Path == "/endpoints/zdr") { // saved copies of the real lists
+			http.ServeFile(w, r, filepath.Join(d, filepath.Base(r.URL.Path)+".json"))
+			return
+		}
 		switch r.URL.Path {
 		case "/models":
 			io.WriteString(w, `{"data":[{"id":"anthropic/claude-sonnet-5.6","name":"Sonnet","architecture":{"input_modalities":["text","image"],"output_modalities":["text"]},"supported_parameters":["tools"],"pricing":{"prompt":"0.000002","completion":"0.00001"}}]}`)
@@ -672,6 +676,28 @@ func main() {
 		host.EvalUI("window.was = $('#upd').onclick; $('#upd').onclick = () => { window.asked = 1; }; kc.menu('update'); $('#upd').onclick = was")
 		got = peek("window.asked")
 		check(got == "1", "the menu can check for updates", got)
+
+		// The model list: a line for each maker, and a callout under the pointer.
+		point := "document.querySelector('#mlist [data-id=\"anthropic/claude-sonnet-5.6\"]').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))"
+		host.EvalUI("openPicker('')")
+		time.Sleep(900 * time.Millisecond)
+		shot(host, 0, out+"/models.jpg")
+		host.EvalUI(point)
+		time.Sleep(400 * time.Millisecond)
+		shot(host, 0, out+"/models-tip.jpg")
+		host.EvalUI(`window.before = models; { const m = (id, name, zdr = true) => ({ id, name, zdr, tools: true, in: 1, out: 2, context: 200000, good: 'coding', about: 'About <b>' + name });
+			kc.models({ models: [m('anthropic/claude-opus-5.5', 'Anthropic: Claude Opus 5.5'), m('anthropic/claude-sonnet-5.6', 'Anthropic: Claude Sonnet 5.6'), m('~anthropic/claude-opus-latest', 'Anthropic: Claude Opus Latest', false), m('openrouter/auto', 'Auto Router')] }); }`)
+		got = peek("[...document.querySelectorAll('.mk')].map(e => [...e.childNodes].map(c => c.textContent).join(',')).join('|') + ' ' + document.querySelectorAll('.mk .no').length")
+		check(got == "Anthropic Claude,Opus 5.5,Opus latest,Sonnet 5.6|OpenRouter,Auto Router 1", "models are grouped by maker", got)
+		host.EvalUI(point)
+		time.Sleep(400 * time.Millisecond)
+		got = peek("mtip.hidden + ' ' + mtip.innerText.replace(/\\s+/g, ' ')")
+		check(strings.HasPrefix(got, "false Anthropic: Claude Sonnet 5.6 Good for coding. About <b>Anthropic"), "a callout names the model and its uses", got)
+		host.EvalUI("document.querySelector('.mk .no').click()")
+		time.Sleep(100 * time.Millisecond)
+		got = peek("$('#picker').hidden")
+		check(got == "false", "a blocked model cannot be chosen", got)
+		host.EvalUI("$('#picker [data-x]').click(); kc.models({ models: window.before || [] })")
 
 		// The magnifying glass searches the browser's own pages.
 		host.EvalUI("kc.menu('ledger'); kc.menu('find')")

@@ -45,6 +45,8 @@ type Model struct {
 	Vision  bool    `json:"vision"`
 	Tools   bool    `json:"tools"`
 	ZDR     bool    `json:"zdr"`
+	About   string  `json:"about"` // OpenRouter's description
+	Good    string  `json:"good"`  // what for
 }
 
 type ToolCall struct {
@@ -443,6 +445,7 @@ func (c *Client) Models(ctx context.Context) ([]Model, error) {
 		Data []struct {
 			ID      string `json:"id"`
 			Name    string `json:"name"`
+			About   string `json:"description"`
 			Context int    `json:"context_length"`
 			Arch    struct {
 				In  []string `json:"input_modalities"`
@@ -491,8 +494,9 @@ func (c *Client) Models(ctx context.Context) ([]Model, error) {
 		if strings.HasSuffix(m.ID, ":batch") || (len(m.Arch.Out) > 0 && !has(m.Arch.Out, "text")) {
 			continue
 		}
+		text, good := about(m.About)
 		out = append(out, Model{m.ID, m.Name, m.Context, price(m.Pricing.Prompt), price(m.Pricing.Completion),
-			has(m.Arch.In, "image"), has(m.Params, "tools"), z[m.ID]})
+			has(m.Arch.In, "image"), has(m.Params, "tools"), z[m.ID], text, good})
 	}
 	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
 	c.models = out

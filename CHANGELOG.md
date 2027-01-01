@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1 – 2027-01-01
+
+- The model list is much shorter: one line for each maker, with its models side by side under short names. Point at a model to see its full name, what it is good for, its price and whether it keeps data.
+
 ## 0.6.0 – 2027-01-01
 
 - The browser updates itself. The update button and menu download the new version, check the developer’s signature, and install it when you press Restart now. Before this, they only opened the download page.
