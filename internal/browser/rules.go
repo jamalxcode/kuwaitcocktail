@@ -1,44 +1,55 @@
 package browser
 
 import (
+	_ "embed"
 	"encoding/json"
 	"regexp"
+	"strings"
 )
 
-// Advertising and tracking hosts blocked when loaded by another site.
-var trackers = []string{
-	"2mdn.net", "3lift.com", "adform.net", "adjust.com", "adnxs.com", "adroll.com", "adsafeprotected.com", "adsrvr.org",
-	"adsymptotic.com", "advertising.com", "agkn.com", "amazon-adsystem.com", "amplitude.com", "app-measurement.com",
-	"appsflyer.com", "app.link", "bat.bing.com", "bidswitch.net", "bluekai.com", "bounceexchange.com", "branch.io", "braze.com",
-	"casalemedia.com", "chartbeat.com", "chartbeat.net", "clarity.ms", "clicktale.net", "connect.facebook.net", "contextweb.com",
-	"crazyegg.com", "criteo.com", "criteo.net", "crwdcntrl.net", "ct.pinterest.com", "demdex.net", "doubleclick.net",
-	"doubleverify.com", "everesttech.net", "exelator.com", "eyeota.net", "flashtalking.com", "fullstory.com",
-	"google-analytics.com", "googleadservices.com", "googlesyndication.com", "googletagmanager.com", "googletagservices.com",
-	"heapanalytics.com", "hotjar.com", "hotjar.io", "hs-analytics.net", "id5-sync.com", "indexww.com", "inspectlet.com",
-	"ipredictive.com", "krxd.net", "kissmetrics.com", "liadm.com", "lijit.com", "logrocket.io", "lr-ingest.io",
-	"luckyorange.com", "mathtag.com", "media.net", "mixpanel.com", "moatads.com", "mookie1.com", "mouseflow.com", "mxpnl.com",
-	"newrelic.com", "nr-data.net", "omtrdc.net", "onesignal.com", "openx.net", "optimizely.com", "outbrain.com",
-	"parsely.com", "permutive.com", "pubmatic.com", "px.ads.linkedin.com", "quantcount.com", "quantserve.com", "rlcdn.com",
-	"rubiconproject.com", "sc-static.net", "scorecardresearch.com", "segment.com", "segment.io", "semasio.net",
-	"sharethis.com", "sharethrough.com", "simpli.fi", "sitescout.com", "smartadserver.com", "snap.licdn.com",
-	"static.ads-twitter.com", "analytics.twitter.com", "ads-twitter.com", "analytics.tiktok.com", "taboola.com", "tapad.com",
-	"teads.tv", "tealiumiq.com", "tr.snapchat.com", "tremorhub.com", "turn.com", "undertone.com", "yieldmo.com", "zemanta.com",
-	"adcolony.com", "applovin.com", "chartboost.com", "inmobi.com", "mc.yandex.ru", "an.yandex.ru", "hubapi.com",
+// Advertising and tracking hosts and paths; see the file for source and licence.
+// Refresh it with: make blocklist.
+//
+//go:embed blocklist.txt
+var blocklist string
+
+const anyHost = `^https?://([^/:]+\.)?`
+
+// filter turns the EasyList pattern after "||" into a WebKit one. There "^" is a
+// separator and "*" is anything.
+func filter(p string) string {
+	p = regexp.QuoteMeta(p)
+	p = strings.ReplaceAll(p, `\*`, `.*`)
+	return anyHost + strings.ReplaceAll(p, `\^`, `[/:?&=]`)
 }
 
 // blockRules is a WebKit content rule list: no trackers, no third-party cookies.
 func blockRules() string {
 	type m = map[string]any
-	rules := []m{{
-		"trigger": m{"url-filter": ".*", "load-type": []string{"third-party"}},
-		"action":  m{"type": "block-cookies"},
-	}}
-	for _, h := range trackers {
-		rules = append(rules, m{
-			"trigger": m{"url-filter": `^https?://([^/:]+\.)?` + regexp.QuoteMeta(h) + `[/:?]`, "load-type": []string{"third-party"}},
-			"action":  m{"type": "block"},
-		})
+	third := []string{"third-party"}
+	var rules []m
+	for _, l := range strings.Split(blocklist, "\n") {
+		kind, rest, _ := strings.Cut(l, " ")
+		switch kind {
+		case "h":
+			rules = append(rules, m{"trigger": m{"url-filter": anyHost + regexp.QuoteMeta(rest) + `[/:?]`, "load-type": third}, "action": m{"type": "block"}})
+		case "p":
+			rules = append(rules, m{"trigger": m{"url-filter": filter(rest), "load-type": third}, "action": m{"type": "block"}})
+		case "x": // breakage known to the list's authors
+			p, sites, _ := strings.Cut(rest, " ")
+			t := m{"url-filter": filter(p)}
+			if sites != "" {
+				var on []string
+				for _, s := range strings.Split(sites, ",") {
+					on = append(on, "*"+s)
+				}
+				t["if-domain"] = on
+			}
+			rules = append(rules, m{"trigger": t, "action": m{"type": "ignore-previous-rules"}})
+		}
 	}
+	// Last, so that no exception lifts it.
+	rules = append(rules, m{"trigger": m{"url-filter": ".*", "load-type": third}, "action": m{"type": "block-cookies"}})
 	b, _ := json.Marshal(rules)
 	return string(b)
 }

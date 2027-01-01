@@ -13,6 +13,7 @@ make run        # build for this Mac and open it
 make dmg        # universal (Apple silicon + Intel) disk image
 make test       # unit tests
 make e2e        # drives real WebKit with a scripted AI; nothing leaves the machine
+make blocklist  # refresh the tracker list; needs a rebuild afterwards
 ```
 
 Output goes to `build/`. Builds are ad-hoc signed, so another Mac will need right-click → Open. Set `IDENTITY="Developer ID Application: …"` to sign properly.
@@ -24,6 +25,8 @@ On first launch, paste an OpenRouter key in the sidebar.
 Ask a question or give it a job. It can open, read, switch and close tabs, click, type, fill forms, choose options, scroll, use frames and pop-ups, answer page dialogs, control video, take screenshots and run scripts. Type while it works to redirect it; ⌘. stops it.
 
 **Choosing models.** In *Auto*, a small router model reads your request and passes it to the model you assigned to that kind of work: quick, browsing, research, deep thinking or vision. A working model can hand over midway when it gets stuck or needs to see the page. Or pin one model from the sidebar.
+
+**Spending limit.** When one task has cost $1 (change it in Settings), the AI pauses and asks whether to keep going. The cost is what OpenRouter reports after each step, so a task can pass the limit by one step. Claude models also get prompt caching, which makes repeated context cheaper.
 
 **Staying in charge.**
 
@@ -43,24 +46,30 @@ One button in the address bar (⌘D), four choices:
 
 | Choice | What happens |
 | --- | --- |
-| Keep forever | Stays until you remove it |
+| Keep forever | Stays until you remove it. The menu then also offers **Stay signed in here** |
 | Save for later | Waits on the home page until you open it again |
 | Visit once | When the tab closes, its cookies and data go at once, the visit is not counted and the tab cannot be reopened |
 | Forget completely | Removes the site's bookmarks, visits, cookies and stored data, and closes its tabs. Asks first |
 
 Below them: **Remind me** (tomorrow, next week or a date; shown from 9:00 while the browser is open), **Find similar websites** (sends only the site's name and the request to the AI), and **Never save automatically**.
 
+Typing in the address bar suggests matching bookmarks and open tabs. Nothing is looked up online.
+
 The rest is automatic. A website you visit twice, at least 30 minutes apart, is bookmarked; one you then ignore for 90 days is removed. Most visited come first, and the same page is never saved twice, whatever its tracking parameters. Pages the AI opens, your search engine and stops under 4 seconds do not count as visits.
 
 ## Privacy
 
-- **Nothing goes to the AI unannounced.** The first time the AI needs a site, you are asked; until you agree, not even a button label from it is sent. Content embedded from other sites is left out unless you agree to that site too. Consent is per AI company: if a task moves to a model from another one, you are asked before the chat goes along. The **privacy ledger** (⇧⌘L) lists every request the browser sends, with its exact contents.
+- **Nothing goes to the AI unannounced.** The first time the AI needs a site, you are asked; until you agree, not even a button label from it is sent. Content embedded from other sites is left out unless you agree to that site too. Pages the AI opens itself in new, signed-out tabs need one answer per task; your own tabs, and any page where someone typed a password, always need their own. Consent is per AI company: if a task moves to a model from another one, you are asked before the chat goes along. The **privacy ledger** (⇧⌘L) lists every request the browser sends, with its exact contents.
 - **Moving data between sites.** Once the chat holds content from one site, you are asked before the AI puts longer text into the address or fields of another site you did not name. Very small amounts can still slip under the limit.
-- **Passwords and card fields** are replaced with "secret, filled" before a page is read. Screenshots show what you see, so a card number visible on screen would be in one.
-- **Cookies** and all site data live in memory. They are removed a few minutes after no tab is on that site (1 to 60, default 5), when its tab closes, and at quit. Different sites opened in separate tabs get separate cookie jars. Third-party cookies and known trackers are blocked; if the blocker cannot start, pages are not opened.
+- **Passwords and card fields** are replaced with "secret, filled" before a page is read. Screenshots show what you see, so a card number visible on screen would be in one. Frames from sites you have not agreed to are covered with grey.
+- **Cookies** and all site data live in memory. They are removed a few minutes after no tab is on that site (1 to 60, default 5), when its tab closes, and at quit. Different sites opened in separate tabs get separate cookie jars. Third-party cookies and more than 60,000 tracker and ad hosts are blocked; the list is built in and never downloaded by the browser. If the blocker cannot start, pages are not opened.
+- **Staying signed in** is off everywhere until you choose it for a site. That site's cookies are then kept encrypted, like the API key, and used in all tabs except *Visit once*. Anyone using this Mac under your account is signed in too. *Settings* lists these sites; *Erase everything* signs you out of all of them.
+- **Reopening tabs** after quitting is off by default. When on, the addresses and titles of open tabs are kept encrypted. *Visit once* tabs are never included.
+- **The address bar** names the page on screen. While a page tries to load another site, its own address stays.
+- **Updates** are checked only when you press the button in Settings. That asks GitHub for this project's changelog and is listed in the ledger.
 - **OpenRouter routing** asks for zero-data-retention providers that do not train on requests. Both are on by default.
 - **Bookmarks** are encrypted on disk the same way as the API key. To notice a second visit, the file also lists the names of sites visited once and when, for up to 90 days; no page addresses or titles. *Settings → Bookmark websites I visit twice* turns this off and deletes the list; *Erase everything* deletes the list too. On a Mac without a Secure Enclave, bookmarks last only until you quit.
-- **No browsing history, telemetry, crash reports, search suggestions or favicon lookups.** On disk: your settings (`~/Library/Application Support/Kuwait Cocktail/settings.json`), encrypted bookmarks (`bookmarks.sealed`), downloads you accept, window size, WebKit's compiled block list, and the encrypted API key.
+- **No browsing history, telemetry, crash reports, search suggestions or favicon lookups.** On disk: your settings (`~/Library/Application Support/Kuwait Cocktail/settings.json`), encrypted bookmarks (`bookmarks.sealed`), sign-ins and tabs if you chose to keep them (`signins.sealed`, `tabs.sealed`), downloads you accept, window size, WebKit's compiled block list, and the encrypted API key.
 - **Fraudulent-site warnings are off**, because they send partial hashed addresses to a safe-browsing service. Turn them on in Settings if you prefer that protection.
 
 ### How the API key is stored
@@ -96,7 +105,14 @@ Websites you visit still see your IP address and make their own requests. The sh
 
 Implement `platform.Host` and `platform.Secrets` (see `platform.go`) in a `windows.go`; everything else is portable. Apple does not ship WebKit for Windows, so the practical engine there is WebView2 (Chromium), which has equivalents for isolated worlds, in-memory profiles, screenshots and input. `assets/Kuwait-Cocktail.ico` is ready for it.
 
+## Tracker list
+
+`internal/browser/blocklist.txt` is derived from [EasyList and EasyPrivacy](https://easylist.to) by The EasyList authors, used under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), and stays under that licence. It is as new as the build; `make blocklist` refreshes it.
+
 ## Known limits
+
+- Staying signed in covers cookies. A site that keeps its sign-in in local storage, or on another company's domain, will still ask again.
+- The browser can tell you about a new version but does not install it.
 
 - One window; no extensions, no password autofill, no passkeys (Apple restricts those to approved browsers).
 - Uploading a file always opens the file picker for you; the AI cannot choose files.

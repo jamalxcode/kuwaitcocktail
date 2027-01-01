@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -36,6 +37,8 @@ type tab struct {
 
 	container   int // 0 until the first page is opened
 	dialog, msg string
+	web         string // address of the web page on screen, which may still be the previous one
+	pending     bool   // URL is where the user or the AI is going, not yet where the tab is
 	visit
 }
 
@@ -60,6 +63,7 @@ type App struct {
 	OnUIReady func()
 	popover   bool // the bookmark menu is open over the page
 	marks
+	keeper
 }
 
 func New(h platform.Host, st *settings.Store, sec platform.Secrets, api string) *App {
@@ -70,6 +74,7 @@ func New(h platform.Host, st *settings.Store, sec platform.Secrets, api string) 
 	a.tabs = []*tab{{ID: 1}}
 	a.active, a.nextTab = 1, 1
 	a.openBook()
+	a.openKeeper()
 	return a
 }
 
@@ -100,6 +105,7 @@ func (a *App) push() {
 	time.AfterFunc(25*time.Millisecond, func() {
 		a.mu.Lock()
 		a.dirty = false
+		a.keepTabs()
 		tabs := make([]tab, len(a.tabs))
 		for i, t := range a.tabs {
 			tabs[i] = *t
@@ -114,6 +120,10 @@ func (a *App) push() {
 // show puts the right thing on screen. Call with mu held.
 func (a *App) show() {
 	t := a.get(a.active)
+	if t != nil && t.container == 0 && t.URL != "" && t.Err == "" { // reopened from last time
+		a.navigate(t, t.URL)
+		return
+	}
 	if t != nil && t.container != 0 && t.Err == "" && !a.overlay {
 		a.Host.ShowTab(t.ID)
 	} else {
@@ -143,6 +153,7 @@ func (a *App) navigate(t *tab, url string) {
 		a.show()
 		return
 	}
+	fresh := false
 	if t.container == 0 {
 		// A new tab on a site that is already open shares its session, so the user
 		// stays signed in; any other site starts with an empty cookie jar.
@@ -155,13 +166,17 @@ func (a *App) navigate(t *tab, url string) {
 		}
 		if t.container == 0 {
 			a.nextBox++
-			t.container = a.nextBox
+			t.container, fresh = a.nextBox, true
 		}
 		s := a.Store.Get()
 		a.Host.OpenTab(t.ID, t.container, s.BlockTrackers, s.FraudWarnings)
 	}
-	t.URL, t.Err, t.Loading, t.Title = url, "", true, ""
-	a.Host.Navigate(t.ID, url)
+	t.URL, t.Err, t.Loading, t.Title, t.pending = url, "", true, "", true
+	if fresh && !t.Once && len(a.stays) > 0 {
+		a.signIn(t, url) // then navigates
+	} else {
+		a.Host.Navigate(t.ID, url)
+	}
 	a.show()
 }
 
@@ -203,6 +218,9 @@ func (a *App) closeTab(id int) {
 					a.closed = a.closed[1:]
 				}
 			}
+			if !t.Once {
+				a.leaving(t)
+			}
 			if !a.dropUnused(t.container) && t.Once {
 				a.clean(t.container, t.sites)
 			}
@@ -226,8 +244,9 @@ func (a *App) dropUnused(box int) bool {
 			return false
 		}
 	}
-	a.Host.DropContainer(box)
 	a.janitor.Forget(box)
+	delete(a.public, box)
+	a.drop(box)
 	return true
 }
 
@@ -237,7 +256,7 @@ func (a *App) Sweep(now time.Time) {
 	open := map[int][]string{}
 	for _, t := range a.tabs {
 		if t.container != 0 {
-			open[t.container] = append(open[t.container], privacy.Site(t.URL))
+			open[t.container] = append(open[t.container], privacy.Site(t.URL), privacy.Site(t.web))
 		}
 	}
 	a.mu.Unlock()
@@ -247,11 +266,14 @@ func (a *App) Sweep(now time.Time) {
 		stored, err := a.Host.ContainerSites(ctx, box)
 		if err == nil {
 			a.mu.Lock()
-			gone := a.janitor.Expired(box, stored, sites, now, grace)
+			gone := slices.DeleteFunc(a.janitor.Expired(box, stored, sites, now, grace), func(s string) bool { return a.stays[privacy.Site(s)] != nil })
 			a.mu.Unlock()
 			if len(gone) > 0 {
 				a.Host.RemoveSites(ctx, box, gone)
 			}
+		}
+		for _, s := range sites {
+			a.capture(ctx, box, s)
 		}
 		cancel()
 	}
@@ -272,10 +294,15 @@ func (a *App) Erase() {
 	a.nextTab++
 	a.tabs, a.closed, a.janitor = []*tab{{ID: a.nextTab}}, nil, privacy.Janitor{}
 	a.active, a.overlay = a.nextTab, false
+	clear(a.stays)
+	clear(a.public)
+	clear(a.last)
+	a.saveStays()
 	a.show()
 	a.mu.Unlock()
 	a.Ledger.Clear()
 	a.Book.ForgetVisits()
+	a.sendBook()
 	a.toUI("erased", nil)
 }
 
@@ -306,7 +333,7 @@ func (a *App) onEvent(e platform.Event) {
 			a.Host.CloseTab(e.Tab)
 			return
 		}
-		a.insert(&tab{ID: e.Tab, container: p.Container, Loading: true, Once: from.Once}, p.Opener)
+		a.insert(&tab{ID: e.Tab, container: p.Container, Loading: true, Once: from.Once, web: from.web}, p.Opener)
 		a.active = e.Tab
 		a.show()
 		return
@@ -319,16 +346,31 @@ func (a *App) onEvent(e platform.Event) {
 	case platform.EvState:
 		old := t.URL
 		json.Unmarshal([]byte(e.Data), t)
-		if t.URL == "" || t.Err != "" { // before the first response, keep showing the target
+		if privacy.Site(t.URL) != "" {
+			t.web = t.URL
+		}
+		if t.URL == "" || t.Err != "" || t.pending { // keep showing where the user is going
 			t.URL = old
 		}
 		a.track(t)
 		a.push()
 	case platform.EvCommit:
+		t.pending, t.URL = false, e.Data
+		if privacy.Site(e.Data) != "" { // about:blank and blob: pages belong to the one before
+			t.web = e.Data
+		}
+		a.push()
 		if t.Err != "" {
 			t.Err = ""
 			a.show()
 		}
+	case platform.EvHalt: // stopped, or it became a download
+		if t.pending && t.web != "" && t.Err == "" {
+			t.pending, t.URL = false, t.web
+			a.push()
+		}
+	case platform.EvSignIn:
+		delete(a.public, t.container)
 	case platform.EvNewTab:
 		var n struct {
 			URL   string
@@ -341,7 +383,7 @@ func (a *App) onEvent(e platform.Event) {
 	case platform.EvFail:
 		var f struct{ URL, Error string }
 		json.Unmarshal([]byte(e.Data), &f)
-		t.Err, t.Loading = f.Error, false
+		t.Err, t.Loading, t.pending = f.Error, false, false
 		if f.URL != "" {
 			t.URL = f.URL
 		}
@@ -431,7 +473,7 @@ func (a *App) command(id int, cmd string) error {
 }
 
 func (a *App) sendSettings() {
-	a.toUI("settings", map[string]any{"s": a.Store.Get(), "slots": settings.Slots})
+	a.toUI("settings", map[string]any{"s": a.Store.Get(), "slots": settings.Slots, "version": Version})
 }
 
 // HandleUI runs a command from the trusted UI.
@@ -491,6 +533,9 @@ func (a *App) HandleUI(raw string) {
 	case "site":
 		go a.siteReport()
 		return
+	case "update":
+		go a.checkUpdate()
+		return
 	case "bookDelete": // also the way out when the saved file cannot be opened
 		a.deleteBook()
 		return
@@ -502,6 +547,9 @@ func (a *App) HandleUI(raw string) {
 		if !a.Store.Get().AutoBookmarks {
 			a.Book.ForgetVisits()
 		}
+		a.mu.Lock()
+		a.keepTabs()
+		a.mu.Unlock()
 		return
 	}
 
@@ -514,7 +562,7 @@ func (a *App) HandleUI(raw string) {
 	switch c.Cmd {
 	case "ready":
 		a.show()
-		a.sendBook()
+		go a.sendBook()
 		go a.remind()
 	case "layout":
 		var i platform.Insets
@@ -531,6 +579,7 @@ func (a *App) HandleUI(raw string) {
 		a.show()
 	case "go":
 		a.navigate(t, Resolve(c.Text, a.Store.Get().Search))
+		delete(a.public, t.container) // the user is using this tab now
 	case "open":
 		if l := strings.ToLower(c.Text); strings.HasPrefix(l, "https://") || strings.HasPrefix(l, "http://") {
 			a.open(c.Text, true, a.active)
@@ -586,6 +635,7 @@ func (a *App) setKey(k string) {
 func (a *App) siteReport() {
 	a.mu.Lock()
 	t := *a.get(a.active)
+	stay := a.stays[privacy.Site(t.URL)] != nil
 	a.mu.Unlock()
 	if t.container == 0 {
 		return
@@ -605,24 +655,39 @@ func (a *App) siteReport() {
 	if stored == nil {
 		stored = []string{}
 	}
-	a.toUI("site", map[string]any{"site": site, "third": third, "stored": stored, "minutes": a.Store.Get().CookieMinutes})
+	a.toUI("site", map[string]any{"site": site, "stay": stay, "third": third, "stored": stored, "minutes": a.Store.Get().CookieMinutes})
 }
 
 // control is the agent's view of the browser.
 type control struct{ a *App }
 
 func (c control) Tabs() (out []agent.Tab) {
+	a, block := c.a, c.a.Store.Get().BlockTrackers
 	c.a.mu.Lock()
 	defer c.a.mu.Unlock()
 	for _, t := range c.a.tabs {
-		out = append(out, agent.Tab{ID: t.ID, URL: t.URL, Title: t.Title, Loading: t.Loading, Active: t.ID == c.a.active})
+		url := t.URL
+		if t.web != "" && t.Err == "" { // what is really on screen decides about consent
+			url = t.web
+		}
+		// A kept sign-in could show in a frame if third-party cookies are allowed.
+		public := a.public[t.container] && a.stays[privacy.Site(url)] == nil && (block || len(a.stays) == 0)
+		out = append(out, agent.Tab{ID: t.ID, URL: url, Public: public, Title: t.Title, Loading: t.Loading, Active: t.ID == c.a.active})
 	}
 	return
 }
 func (c control) Open(url string) int {
 	c.a.mu.Lock()
 	defer c.a.mu.Unlock()
-	return c.a.open(url, true, c.a.active).ID
+	t := c.a.open(url, true, c.a.active)
+	alone := true // in a new cookie jar, so signed out everywhere
+	for _, o := range c.a.tabs {
+		alone = alone && (o == t || o.container != t.container)
+	}
+	if alone && t.container != 0 {
+		c.a.public[t.container] = true
+	}
+	return t.ID
 }
 func (c control) Activate(id int) error {
 	c.a.mu.Lock()
@@ -717,6 +782,11 @@ func (c control) Call(ctx context.Context, id, frame int, fn string, args, out a
 	failed := ""
 	if t != nil {
 		failed = t.Err
+		if t.container == 0 && t.URL != "" && failed == "" { // reopened from last time, not loaded yet
+			c.a.navigate(t, t.URL)
+			c.a.mu.Unlock()
+			return errors.New("that tab was asleep and is loading now; try again")
+		}
 	}
 	c.a.mu.Unlock()
 	if failed != "" {

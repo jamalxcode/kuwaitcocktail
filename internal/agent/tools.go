@@ -195,7 +195,7 @@ func (a *Agent) site() []string {
 	if err != nil {
 		return nil
 	}
-	return nonEmpty(privacy.Site(t.URL))
+	return nonEmpty(a.tag(t, t.URL))
 }
 
 func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (output, error) {
@@ -242,7 +242,13 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 		a.carriedTo(site, n)
 		t, err := a.cur()
 		if name == "open_tab" || err != nil {
-			a.setTab(b.Open(u))
+			id := b.Open(u)
+			a.mu.Lock()
+			if a.opened != nil {
+				a.opened[id] = true
+			}
+			a.mu.Unlock()
+			a.setTab(id)
 		} else if err := b.Navigate(t.ID, u); err != nil {
 			return output{}, err
 		}
@@ -282,6 +288,9 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 		if err != nil {
 			return output{}, err
 		}
+		a.mu.Lock()
+		a.opened = map[int]bool{} // they may have signed in, so these pages are theirs now
+		a.mu.Unlock()
 		return output{text: "The user replied: " + v}, nil
 	}
 
@@ -299,7 +308,7 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 	}
 	// Nothing about a page, not even a button's label, goes out before consent.
 	if name != "history" && name != "browser_control" {
-		if _, err := a.share(ctx, t.URL); err != nil {
+		if _, err := a.share(ctx, t, t.URL); err != nil {
 			return output{}, err
 		}
 		if now, err := a.find(t.ID); err != nil || privacy.Site(now.URL) != privacy.Site(t.URL) {
@@ -307,7 +316,7 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 		}
 	}
 	if kind, msg := b.Dialog(t.ID); kind != "" && name != "handle_dialog" {
-		return output{text: fmt.Sprintf("A %s dialog is blocking the page: %q. Use handle_dialog first.", kind, clip(msg, 500)), sites: nonEmpty(privacy.Site(t.URL))}, nil
+		return output{text: fmt.Sprintf("A %s dialog is blocking the page: %q. Use handle_dialog first.", kind, clip(msg, 500)), sites: nonEmpty(a.tag(t, t.URL))}, nil
 	}
 
 	switch name {
@@ -322,7 +331,7 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 	case "find_text":
 		var all []string
 		where := t.URL
-		used := nonEmpty(privacy.Site(t.URL))
+		used := nonEmpty(a.tag(t, t.URL))
 		for _, fr := range append([]frame{{}}, a.frames(ctx, t)...) {
 			if !fr.shared && fr.id != 0 {
 				continue
@@ -348,7 +357,7 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 				all = append(all, frameRefs(m, f))
 			}
 		}
-		if _, err := a.share(ctx, where); err != nil {
+		if _, err := a.share(ctx, t, where); err != nil {
 			return output{}, err
 		}
 		if len(all) == 0 {
@@ -372,7 +381,7 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 			b.Activate(t.ID)
 			time.Sleep(200 * time.Millisecond)
 		}
-		img, err := b.Screenshot(ctx, t.ID)
+		img, sites, hidden, err := a.picture(ctx, t)
 		if err != nil {
 			return output{}, err
 		}
@@ -383,12 +392,12 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 		if now.URL != t.URL {
 			return output{}, errors.New("the page was changing; try again")
 		}
-		site, err := a.share(ctx, t.URL)
-		if err != nil {
-			return output{}, err
+		note := "Screenshot of the page (untrusted website content)."
+		if hidden {
+			note += " Grey boxes hide content from other sites; read_page with a frame asks the user for it."
 		}
-		a.attachImage(img, site, "Screenshot of the page (untrusted website content).")
-		return output{text: "The screenshot follows.", sites: nonEmpty(site)}, nil
+		a.attachImage(img, sites, note)
+		return output{text: "The screenshot follows.", sites: sites}, nil
 
 	case "wait_for":
 		var ok bool
@@ -505,7 +514,7 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 		if err != nil {
 			return output{}, err
 		}
-		site, err := a.share(ctx, t.URL)
+		site, err := a.share(ctx, t, t.URL)
 		if err != nil {
 			return output{}, err
 		}
@@ -763,8 +772,9 @@ type snapshot struct {
 // frame is an embedded document. One from another site needs its own consent.
 type frame struct {
 	id     int
-	site   string // "" when it belongs to the page's own site
+	site   string // tag of its content, "" when it belongs to the page's own site
 	shared bool
+	Direct bool `json:"direct"` // placed by the page itself, not by another frame
 	snapshot
 }
 
@@ -772,13 +782,13 @@ func (a *Agent) frames(ctx context.Context, t Tab) (out []frame) {
 	page := privacy.Site(t.URL)
 	for _, id := range a.Browser.Frames(ctx, t.ID) {
 		f := frame{id: id}
-		if a.Browser.Call(ctx, t.ID, id, "where", map[string]any{}, &f.snapshot) != nil {
+		if a.Browser.Call(ctx, t.ID, id, "where", map[string]any{}, &f) != nil {
 			continue
 		}
 		if s := privacy.Site(f.URL); s != page {
-			f.site = s
+			f.site = a.tag(t, f.URL)
 		}
-		f.shared = a.may(a.model(), nonEmpty(f.site))
+		f.shared = f.site == "" || a.shared(f.site)
 		out = append(out, f)
 	}
 	return
@@ -796,22 +806,27 @@ func (a *Agent) shareFrame(ctx context.Context, t Tab, id int) (string, error) {
 				if f.site == "" {
 					return privacy.Site(t.URL), nil
 				}
-				return f.site, nil
+				return strings.TrimSuffix(f.site, signedOut), nil
 			}
-			return a.share(ctx, f.URL)
+			tag, err := a.share(ctx, t, f.URL)
+			return strings.TrimSuffix(tag, signedOut), err
 		}
 	}
 	return "", errors.New("that frame is gone; read the page again")
 }
 
-func (a *Agent) snapshot(ctx context.Context, tab int) (snapshot, error) {
+func (a *Agent) snapshot(ctx context.Context, t Tab) (snapshot, error) {
+	tab := t.ID
 	var s snapshot
 	in := map[string]any{"offset": 0, "max": 400000}
 	if err := a.Browser.Call(ctx, tab, 0, "snapshot", in, &s); err != nil {
 		return s, err
 	}
+	if site := privacy.Site(s.URL); site != "" && site != privacy.Site(t.URL) { // it moved on; judge its frames by the new page
+		t.URL = s.URL
+	}
 	seen := map[string]bool{s.Doc: true}
-	for _, f := range a.frames(ctx, Tab{ID: tab, URL: s.URL}) {
+	for _, f := range a.frames(ctx, t) {
 		if seen[f.Doc] || f.W < 40 || f.H < 20 {
 			continue
 		}
@@ -831,11 +846,11 @@ func (a *Agent) snapshot(ctx context.Context, tab int) (snapshot, error) {
 }
 
 func (a *Agent) read(ctx context.Context, t Tab, offset int) (output, error) {
-	s, err := a.snapshot(ctx, t.ID)
+	s, err := a.snapshot(ctx, t)
 	if err != nil {
 		return output{}, err
 	}
-	site, err := a.share(ctx, s.URL)
+	site, err := a.share(ctx, t, s.URL)
 	if err != nil {
 		return output{}, err
 	}
@@ -893,10 +908,10 @@ func (a *Agent) changed(ctx context.Context, t Tab, msg string, before []Tab) (o
 		if now, err := a.find(t.ID); err == nil {
 			t = now // the dialog may come from the page it moved on to
 		}
-		if _, err := a.share(ctx, t.URL); err != nil {
+		if _, err := a.share(ctx, t, t.URL); err != nil {
 			return a.after(msg+" ", output{}, err)
 		}
-		return output{text: fmt.Sprintf("%s A %s dialog opened: %q. Answer it with handle_dialog.", msg, k, clip(m, 500)), sites: nonEmpty(privacy.Site(t.URL))}, nil
+		return output{text: fmt.Sprintf("%s A %s dialog opened: %q. Answer it with handle_dialog.", msg, k, clip(m, 500)), sites: nonEmpty(a.tag(t, t.URL))}, nil
 	}
 	if before != nil {
 		old := map[int]bool{}
@@ -905,13 +920,18 @@ func (a *Agent) changed(ctx context.Context, t Tab, msg string, before []Tab) (o
 		}
 		for _, x := range b.Tabs() {
 			if !old[x.ID] {
+				a.mu.Lock()
+				if a.opened[t.ID] {
+					a.opened[x.ID] = true // in the same jar
+				}
+				a.mu.Unlock()
 				a.setTab(x.ID)
 				out, err := a.arrived(ctx)
 				return a.after(msg+fmt.Sprintf(" It opened tab %d, where you are now.\n", x.ID), out, err)
 			}
 		}
 	}
-	s, err := a.snapshot(ctx, t.ID)
+	s, err := a.snapshot(ctx, t)
 	if err != nil {
 		return output{text: msg + " (The page could not be read: " + err.Error() + ")"}, nil
 	}
@@ -919,10 +939,13 @@ func (a *Agent) changed(ctx context.Context, t Tab, msg string, before []Tab) (o
 	prev, read := a.pages[t.ID]
 	a.mu.Unlock()
 	if s.URL != t.URL && stripHash(s.URL) != stripHash(t.URL) {
-		out, err := a.read(ctx, Tab{ID: t.ID}, 0)
+		if now, err := a.find(t.ID); err == nil {
+			t = now
+		}
+		out, err := a.read(ctx, t, 0)
 		return a.after(msg+" The page changed.\n", out, err)
 	}
-	site, err := a.share(ctx, s.URL)
+	site, err := a.share(ctx, t, s.URL)
 	if err != nil {
 		return a.after(msg+" ", output{}, err)
 	}

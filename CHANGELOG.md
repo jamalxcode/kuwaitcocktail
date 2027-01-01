@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0 – 2027-01-01
+
+- Fixed: a page could show another site's address in the address bar while that site was still loading. AI consent now also follows the page really on screen.
+- Fixed: screenshots for the AI included frames from sites you had not agreed to share. They are now covered.
+- Spending limit per task, $1 by default. Prompt caching for Claude models.
+- Tracker blocking now uses EasyList and EasyPrivacy: more than 60,000 hosts instead of about 110.
+- Stay signed in on sites you choose, encrypted.
+- One question per task for pages the AI opens in new, signed-out tabs.
+- Address bar suggestions from bookmarks and open tabs.
+- Reopen tabs after quitting. Optional, encrypted.
+- Check for updates from Settings.
+
 ## 0.2.0 – 2027-01-01
 
 - New bookmark menu: Keep forever, Save for later, Visit once, Forget completely.

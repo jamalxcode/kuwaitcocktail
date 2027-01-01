@@ -17,8 +17,10 @@ type Event struct {
 
 const (
 	EvUI       = "ui"       // message from the trusted browser UI
-	EvState    = "state"    // url/title/loading/... changed
-	EvCommit   = "commit"   // main frame committed a new document
+	EvState    = "state"    // url/title/loading/... changed; url is the page on screen, never a pending one
+	EvCommit   = "commit"   // main frame shows a new document; Data is its address
+	EvHalt     = "halt"     // a navigation ended without a new document
+	EvSignIn   = "signin"   // something was typed into a password or code field
 	EvPopup    = "popup"    // page opened a window; Tab is the new, existing view
 	EvNewTab   = "newtab"   // user cmd-clicked a link
 	EvClosed   = "closed"   // page called window.close()
@@ -44,6 +46,17 @@ type Insets struct{ Top, Right, Bottom, Left float64 }
 // Rect is an area in points from the top left corner of the page area.
 type Rect struct{ X, Y, W, H float64 }
 
+type Cookie struct {
+	Name     string  `json:"name"`
+	Value    string  `json:"value"`
+	Domain   string  `json:"domain"`
+	Path     string  `json:"path"`
+	Expires  float64 `json:"expires"` // Unix seconds; 0 for a session cookie
+	Secure   bool    `json:"secure"`
+	HTTPOnly bool    `json:"httpOnly"`
+	SameSite string  `json:"sameSite"`
+}
+
 type Host interface {
 	// Run shows the window and blocks on the OS event loop. Call from main().
 	Run(uiHTML string, blockRules string, onEvent func(Event))
@@ -60,6 +73,8 @@ type Host interface {
 	ShowTab(tab int) // 0 shows none, revealing the UI beneath
 	DropContainer(container int)
 	ContainerSites(ctx context.Context, container int) ([]string, error)
+	Cookies(ctx context.Context, container int) ([]Cookie, error)
+	SetCookies(ctx context.Context, container int, drop, set []Cookie) error
 	RemoveSites(ctx context.Context, container int, sites []string) error
 
 	Navigate(tab int, url string)

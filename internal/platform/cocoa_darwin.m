@@ -69,6 +69,7 @@ static NSMutableSet *activeDownloads;
 @property(strong) NSMutableDictionary<NSNumber *, WKFrameInfo *> *frames;
 @property int nextFrame;
 @property int pending;
+@property(strong) NSURL *shown; // address of the document on screen
 @property(strong) NSAlert *alert;
 @property(strong) NSTextField *field;
 @property(copy) void (^finish)(BOOL ok, NSString *text);
@@ -139,9 +140,18 @@ static NSArray *watched(void) {
   [_wv removeFromSuperview];
 }
 
-- (void)observeValueForKeyPath:(NSString *)k ofObject:(id)o change:(NSDictionary *)c context:(void *)x {
+static BOOL sameOrigin(NSURL *a, NSURL *b) {
+  return a && b && [a.scheme isEqual:b.scheme] && (a.host == b.host || [a.host isEqual:b.host]) && (a.port == b.port || [a.port isEqual:b.port]);
+}
+
+- (void)observeValueForKeyPath:(NSString *)k ofObject:(id)o change:(NSDictionary *)c context:(void *)x { [self state]; }
+- (void)state {
+  // WebKit already reports the next address while the old page is still showing, which
+  // would let a page pose as another site. Only a commit may change the origin;
+  // within one (pushState, #anchors) the address may move freely.
+  if (sameOrigin(_wv.URL, _shown)) _shown = _wv.URL;
   emitJ("state", _ident, @{
-    @"url" : _wv.URL.absoluteString ?: @"",
+    @"url" : _shown.absoluteString ?: @"",
     @"title" : _wv.title ?: @"",
     @"loading" : @(_wv.loading),
     @"progress" : @(_wv.estimatedProgress),
@@ -152,7 +162,9 @@ static NSArray *watched(void) {
 }
 
 - (void)userContentController:(WKUserContentController *)c didReceiveScriptMessage:(WKScriptMessage *)m {
-  if (m.webView != _wv || m.frameInfo.mainFrame) return;
+  if (m.webView != _wv) return;
+  if ([m.body isEqual:@"signin"]) return emit("signin", _ident, @"");
+  if (m.frameInfo.mainFrame) return;
   if (_frames.count >= 200) [_frames removeAllObjects];
   _frames[@(++_nextFrame)] = m.frameInfo;
 }
@@ -208,10 +220,12 @@ static NSArray *watched(void) {
 
 - (void)webView:(WKWebView *)w didCommitNavigation:(WKNavigation *)n {
   [_frames removeAllObjects];
+  _shown = w.URL;
   emit("commit", _ident, w.URL.absoluteString);
+  [self state];
 }
 - (void)fail:(NSError *)e {
-  if (e.code == NSURLErrorCancelled || e.code == 102 || e.code == 204) return; // cancelled, became a download, plug-in
+  if (e.code == NSURLErrorCancelled || e.code == 102 || e.code == 204) return emit("halt", _ident, @""); // cancelled, became a download, plug-in
   emitJ("fail", _ident, @{
     @"url" : [e.userInfo[NSURLErrorFailingURLErrorKey] absoluteString] ?: @"",
     @"error" : e.localizedDescription ?: @"Unknown error"
@@ -241,6 +255,7 @@ static NSArray *watched(void) {
   [al beginSheetModalForWindow:win
              completionHandler:^(NSModalResponse r) {
                if (r != NSAlertFirstButtonReturn) return done(NSURLSessionAuthChallengeCancelAuthenticationChallenge, nil);
+               emit("signin", self.ident, @"");
                done(NSURLSessionAuthChallengeUseCredential,
                     [NSURLCredential credentialWithUser:user.stringValue
                                                password:pass.stringValue
@@ -467,7 +482,7 @@ static void buildMenu(void) {
   NSApp.mainMenu = bar;
 }
 
-void kcRun(const char *html, const char *js, const char *rules) {
+void kcRun(const char *html, const char *js, const char *rules, const char *rulesID) {
   @autoreleasepool {
     pageJS = S(js);
     rulesJSON = S(rules);
@@ -528,13 +543,22 @@ void kcRun(const char *html, const char *js, const char *rules) {
       [NSApp activateIgnoringOtherApps:YES];
     };
     // Compile the blocker before any page can load.
-    [WKContentRuleListStore.defaultStore compileContentRuleListForIdentifier:@"kc"
-                                                      encodedContentRuleList:rulesJSON
-                                                           completionHandler:^(WKContentRuleList *l, NSError *e) {
-                                                             ruleList = l;
-                                                             if (!l) emit("noblock", 0, e.localizedDescription);
-                                                             start();
-                                                           }];
+    // It takes a moment, so the result is kept until the rules change.
+    WKContentRuleListStore *store = WKContentRuleListStore.defaultStore;
+    NSString *ident = [NSString stringWithFormat:@"kc-%s", rulesID];
+    void (^ready)(WKContentRuleList *, NSError *) = ^(WKContentRuleList *l, NSError *e) {
+      ruleList = l;
+      if (!l) emit("noblock", 0, e.localizedDescription);
+      start();
+    };
+    [store lookUpContentRuleListForIdentifier:ident
+                            completionHandler:^(WKContentRuleList *l, NSError *e) {
+                              if (l) return ready(l, nil);
+                              [store getAvailableContentRuleListIdentifiers:^(NSArray<NSString *> *old) {
+                                for (NSString *o in old) [store removeContentRuleListForIdentifier:o completionHandler:^(NSError *x){}];
+                                [store compileContentRuleListForIdentifier:ident encodedContentRuleList:rulesJSON completionHandler:ready];
+                              }];
+                            }];
     [NSApp run];
   }
 }
@@ -611,6 +635,51 @@ void kcRemoveSites(int c, const char *js, int token) {
                 NSArray *gone = [r filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"displayName IN %@", sites]];
                 [ds removeDataOfTypes:all forDataRecords:gone completionHandler:^{ reply(token, @"", nil); }];
               }];
+  });
+}
+
+// Cookies of sites the user stays signed in to.
+static NSHTTPCookie *cookie(NSDictionary *d) {
+  NSMutableDictionary *p = [@{NSHTTPCookieName : d[@"name"], NSHTTPCookieValue : d[@"value"], NSHTTPCookieDomain : d[@"domain"], NSHTTPCookiePath : d[@"path"]} mutableCopy];
+  if ([d[@"expires"] doubleValue] > 0) p[NSHTTPCookieExpires] = [NSDate dateWithTimeIntervalSince1970:[d[@"expires"] doubleValue]];
+  if ([d[@"secure"] boolValue]) p[NSHTTPCookieSecure] = @"TRUE";
+  if ([d[@"httpOnly"] boolValue]) p[@"HttpOnly"] = @"TRUE";
+  if ([d[@"sameSite"] length]) p[NSHTTPCookieSameSitePolicy] = d[@"sameSite"];
+  return [NSHTTPCookie cookieWithProperties:p];
+}
+void kcCookies(int c, int token) {
+  onMain(^{
+    WKWebsiteDataStore *ds = stores[@(c)];
+    if (!ds) return reply(token, @"[]", nil);
+    [ds.httpCookieStore getAllCookies:^(NSArray<NSHTTPCookie *> *l) {
+      NSMutableArray *out = [NSMutableArray new];
+      for (NSHTTPCookie *k in l)
+        [out addObject:@{@"name" : k.name, @"value" : k.value, @"domain" : k.domain, @"path" : k.path ?: @"/", @"expires" : @(k.expiresDate.timeIntervalSince1970),
+                         @"secure" : @(k.secure), @"httpOnly" : @(k.HTTPOnly), @"sameSite" : k.sameSitePolicy ?: @""}];
+      reply(token, J(out), nil);
+    }];
+  });
+}
+void kcSetCookies(int c, const char *drop, const char *set, int token) {
+  NSArray *d = [NSJSONSerialization JSONObjectWithData:[S(drop) dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+  NSArray *s = [NSJSONSerialization JSONObjectWithData:[S(set) dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+  onMain(^{
+    WKWebsiteDataStore *ds = stores[@(c)];
+    if (!ds) return reply(token, @"", nil);
+    dispatch_group_t g = dispatch_group_create();
+    for (NSDictionary *x in d) {
+      NSHTTPCookie *k = cookie(x);
+      if (!k) continue;
+      dispatch_group_enter(g);
+      [ds.httpCookieStore deleteCookie:k completionHandler:^{ dispatch_group_leave(g); }];
+    }
+    for (NSDictionary *x in s) {
+      NSHTTPCookie *k = cookie(x);
+      if (!k) continue;
+      dispatch_group_enter(g);
+      [ds.httpCookieStore setCookie:k completionHandler:^{ dispatch_group_leave(g); }];
+    }
+    dispatch_group_notify(g, dispatch_get_main_queue(), ^{ reply(token, @"", nil); });
   });
 }
 

@@ -21,8 +21,8 @@ import (
 
 const DefaultAPI = "https://openrouter.ai/api/v1"
 
-// Client talks to OpenRouter. It is the only code in the browser that opens
-// network connections of its own, and everything it sends goes in the ledger.
+// Client talks to OpenRouter. Everything it sends goes in the ledger. Besides it,
+// only the update check the user starts opens a connection of its own.
 type Client struct {
 	API    string
 	HasKey func() bool
@@ -76,6 +76,7 @@ type Request struct {
 	MaxTok   int              `json:"max_tokens,omitempty"`
 	Provider map[string]any   `json:"provider,omitempty"`
 	Usage    map[string]any   `json:"usage,omitempty"`
+	Cache    map[string]any   `json:"cache_control,omitempty"`
 
 	purpose string
 }
@@ -85,6 +86,7 @@ type Result struct {
 	Calls     []ToolCall
 	Reasoning []map[string]any
 	Finish    string
+	Cost      float64 // dollars
 }
 
 var errNoKey = errors.New("Add your OpenRouter API key in Settings to use the AI.")
@@ -165,6 +167,7 @@ func (c *Client) Chat(ctx context.Context, r Request, onText func(string)) (Resu
 	}
 	sort.Strings(list)
 
+	total := 0.0
 	for try := 0; ; try++ {
 		key, err := c.Key()
 		if err != nil {
@@ -188,6 +191,8 @@ func (c *Client) Chat(ctx context.Context, r Request, onText func(string)) (Resu
 			status = err.Error()
 		}
 		c.Ledger.Finish(id, status, tok, cost)
+		total += cost
+		res.Cost = total
 		var ae *APIError
 		retry := errors.As(err, &ae) && (ae.Code == 429 || ae.Code >= 500)
 		if err == nil || !retry || emitted || try == 2 || ctx.Err() != nil {

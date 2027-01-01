@@ -2,6 +2,7 @@ package browser
 
 import (
 	"encoding/json"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -21,11 +22,40 @@ func TestResolve(t *testing.T) {
 }
 
 func TestRules(t *testing.T) {
-	var r []map[string]any
-	if err := json.Unmarshal([]byte(blockRules()), &r); err != nil || len(r) != len(trackers)+1 {
+	var r []struct {
+		Trigger map[string]any    `json:"trigger"`
+		Action  map[string]string `json:"action"`
+	}
+	raw := blockRules()
+	if err := json.Unmarshal([]byte(raw), &r); err != nil || len(r) < 50000 || len(r) > 150000 { // WebKit's limit
 		t.Fatal(err, len(r))
 	}
-	if !strings.Contains(blockRules(), "block-cookies") {
-		t.Fatal("third-party cookies must be blocked")
+	if r[len(r)-1].Action["type"] != "block-cookies" {
+		t.Fatal("no exception may lift the cookie rule")
+	}
+	host := func(f string) string { // plain text, to compile only filters that could match
+		f = strings.ReplaceAll(strings.TrimPrefix(f, anyHost), `\`, "")
+		if i := strings.IndexAny(f, "/[*"); i >= 0 {
+			f = f[:i]
+		}
+		return strings.TrimSuffix(f, ".")
+	}
+	blocked := func(u string) bool {
+		for _, x := range r {
+			if f := x.Trigger["url-filter"].(string); x.Action["type"] == "block" && strings.Contains(u, host(f)) && regexp.MustCompile(f).MatchString(u) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, u := range []string{"https://cdn.permutive.app/x.js", "https://www.google-analytics.com/collect", "https://ad.doubleclick.net/x", "https://cdn.piano.io/tracker/a"} {
+		if !blocked(u) {
+			t.Error("not blocked:", u)
+		}
+	}
+	for _, u := range []string{"https://cdn.jsdelivr.net/npm/vue", "https://fonts.gstatic.com/a", "https://notdoubleclick.net/"} {
+		if blocked(u) {
+			t.Error("blocked:", u)
+		}
 	}
 }

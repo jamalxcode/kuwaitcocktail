@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 	"time"
 
 	"github.com/jamalxcode/kuwaitcocktail/internal/bookmarks"
+	"github.com/jamalxcode/kuwaitcocktail/internal/platform"
 	"github.com/jamalxcode/kuwaitcocktail/internal/privacy"
 	"github.com/jamalxcode/kuwaitcocktail/internal/settings"
 )
@@ -91,7 +93,10 @@ func (a *App) sendBook() {
 	if items == nil {
 		items = []bookmarks.Item{}
 	}
-	a.toUI("book", map[string]any{"items": items, "never": never})
+	a.mu.Lock()
+	stay := slices.Sorted(maps.Keys(a.stays))
+	a.mu.Unlock()
+	a.toUI("book", map[string]any{"items": items, "never": never, "stay": append([]string{}, stay...)})
 }
 
 func (a *App) deleteBook() {
@@ -110,7 +115,7 @@ func (a *App) mark(t *tab) map[string]any {
 	if t.Once {
 		k = "once"
 	}
-	m := map[string]any{"kind": k, "never": never, "site": privacy.Site(t.URL), "tabs": len(a.on(privacy.Site(t.URL)))}
+	m := map[string]any{"stay": a.stays[privacy.Site(t.URL)] != nil, "kind": k, "never": never, "site": privacy.Site(t.URL), "tabs": len(a.on(privacy.Site(t.URL)))}
 	if !remind.IsZero() {
 		m["remind"] = remind
 	}
@@ -135,8 +140,16 @@ func (a *App) track(t *tab) {
 	if !slices.Contains(t.sites, site) {
 		t.sites = append(t.sites, site)
 	}
-	if t.Loading {
+	if t.Loading || t.pending {
 		return
+	}
+	if !t.Once && a.stays[site] != nil {
+		box := t.container
+		time.AfterFunc(1500*time.Millisecond, func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			a.capture(ctx, box, site)
+		})
 	}
 	// What the AI opens for a task says nothing about what the user likes.
 	busy, tab := a.Agent.Busy()
@@ -201,6 +214,28 @@ func (a *App) bookCommand(t *tab, cmd, text string, value json.RawMessage) {
 		t.undo = nil
 	case "forget":
 		a.forget(privacy.Site(t.URL))
+	case "stay":
+		site := privacy.Site(t.URL)
+		t.Once = false
+		if k, _, _ := a.Book.Status(t.URL); k != bookmarks.Forever {
+			a.keep(t, bookmarks.Forever)
+		}
+		a.stays[site] = []platform.Cookie{}
+		box := t.container
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			a.capture(ctx, box, site)
+			a.sendBook()
+		}()
+	case "unstay": // the sign-in goes the usual way, a few minutes after leaving
+		if text == "" {
+			text = privacy.Site(t.URL)
+		}
+		delete(a.stays, text)
+		clear(a.public) // jars may still hold that sign-in
+		a.saveStays()
+		go a.sendBook()
 	case "never", "always":
 		site := text
 		if site == "" {
@@ -281,6 +316,11 @@ func (a *App) remind() {
 func (a *App) forget(site string) {
 	if site == "" {
 		return
+	}
+	if a.stays[site] != nil {
+		delete(a.stays, site)
+		clear(a.public)
+		a.saveStays()
 	}
 	boxes := map[int]bool{}
 	for _, t := range a.tabs {

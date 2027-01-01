@@ -142,6 +142,10 @@
   watch();
 
   addEventListener('click', () => { clickSeen = true; }, true);
+  // After a sign-in, a page the AI opened is no longer what anyone could see.
+  const signin = () => webkit.messageHandlers.kc.postMessage('signin');
+  addEventListener('input', e => { const t = e.composedPath()[0]; if (t?.tagName === 'INPUT' && isSecret(t)) signin(); }, true);
+  addEventListener('submit', e => { if ([...(e.target.elements || [])].some(x => x.tagName === 'INPUT' && isSecret(x) && x.value)) signin(); }, true);
 
   const setNative = (el, v) => {
     const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement : HTMLInputElement;
@@ -179,7 +183,7 @@
         w: innerWidth, h: innerHeight,
       };
     },
-    where: () => ({ doc, url: location.href, title: document.title, w: innerWidth, h: innerHeight }),
+    where: () => ({ direct: parent === top, doc, url: location.href, title: document.title, w: innerWidth, h: innerHeight }),
     selection: () => ({ url: location.href, text: String(getSelection()) }),
     info: ({ ref }) => describe(get(ref)),
     focused() { const a = deepActive(); return a && a !== document.body ? describe(a) : null; },
@@ -313,6 +317,26 @@
         await new Promise(r => setTimeout(r, 200));
       }
       return false;
+    },
+    // Where frames of other origins are, so screenshots can leave them out. `top`
+    // counts frames directly on the page; any we cannot see are in closed shadow trees.
+    covers() {
+      const rects = [];
+      let count = 0;
+      const scan = (root, dx, dy, d) => {
+        for (const el of root.querySelectorAll('*')) {
+          if (el.shadowRoot) scan(el.shadowRoot, dx, dy, d);
+          if (!/^(IFRAME|FRAME|OBJECT|EMBED)$/.test(el.tagName)) continue;
+          if (!d) count++;
+          const r = el.getBoundingClientRect();
+          let inner = null;
+          try { inner = el.contentDocument; } catch { }
+          if (inner?.documentElement) scan(inner, dx + r.x + el.clientLeft, dy + r.y + el.clientTop, d + 1);
+          else if (r.width && r.height) rects.push([dx + r.x, dy + r.y, r.width, r.height]);
+        }
+      };
+      scan(document, 0, 0, 0);
+      return { rects, top: count };
     },
     hosts() {
       const o = {};

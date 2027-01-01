@@ -12,9 +12,11 @@ import "C"
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"runtime"
 	"strings"
 	"sync"
@@ -109,7 +111,11 @@ func (cocoa) Run(ui, rules string, on func(Event)) {
 		}
 	}()
 	with(ui, func(u *C.char) {
-		with(page.JS, func(p *C.char) { with(rules, func(r *C.char) { C.kcRun(u, p, r) }) })
+		with(page.JS, func(p *C.char) {
+			with(rules, func(r *C.char) {
+				with(fmt.Sprintf("%x", sha256.Sum256([]byte(rules)))[:16], func(id *C.char) { C.kcRun(u, p, r, id) })
+			})
+		})
 	})
 }
 
@@ -142,6 +148,21 @@ func (cocoa) RemoveSites(ctx context.Context, c int, sites []string) error {
 	return err
 }
 
+func (cocoa) Cookies(ctx context.Context, c int) (out []Cookie, err error) {
+	s, err := await(ctx, func(t C.int) { C.kcCookies(C.int(c), t) })
+	if err == nil {
+		err = json.Unmarshal([]byte(s), &out)
+	}
+	return
+}
+func (cocoa) SetCookies(ctx context.Context, c int, drop, set []Cookie) error {
+	d, _ := json.Marshal(append([]Cookie{}, drop...))
+	s, _ := json.Marshal(append([]Cookie{}, set...))
+	_, err := await(ctx, func(t C.int) {
+		with(string(d), func(d *C.char) { with(string(s), func(s *C.char) { C.kcSetCookies(C.int(c), d, s, t) }) })
+	})
+	return err
+}
 func (cocoa) Navigate(t int, u string) { with(u, func(c *C.char) { C.kcNavigate(C.int(t), c) }) }
 func (cocoa) Command(t int, n string)  { with(n, func(c *C.char) { C.kcCommand(C.int(t), c) }) }
 func (cocoa) Find(t int, s string, back bool) {

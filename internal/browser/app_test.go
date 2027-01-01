@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -22,12 +23,14 @@ type host struct {
 	platform.Host
 	opened  int
 	removed chan string
+	jar     map[int][]platform.Cookie
+	gone    []string
 }
 
 func (h *host) EvalUI(string)                {}
 func (h *host) ShowTab(int)                  {}
 func (h *host) OpenTab(int, int, bool, bool) { h.opened++ }
-func (h *host) Navigate(int, string)         {}
+func (h *host) Navigate(_ int, u string)     { boxMu.Lock(); h.gone = append(h.gone, u); boxMu.Unlock() }
 
 type noKey struct{}
 
@@ -75,6 +78,20 @@ func (b box) err() error {
 	return nil
 }
 
+func (h *host) Cookies(_ context.Context, c int) ([]platform.Cookie, error) {
+	boxMu.Lock()
+	defer boxMu.Unlock()
+	return append([]platform.Cookie{}, h.jar[c]...), nil
+}
+func (h *host) SetCookies(_ context.Context, c int, drop, set []platform.Cookie) error {
+	boxMu.Lock()
+	defer boxMu.Unlock()
+	if h.jar == nil {
+		h.jar = map[int][]platform.Cookie{}
+	}
+	h.jar[c] = append(slices.DeleteFunc(h.jar[c], func(k platform.Cookie) bool { return slices.Contains(drop, k) }), set...)
+	return nil
+}
 func (h *host) CloseTab(int)             {}
 func (h *host) DropContainer(int)        {}
 func (h *host) SetPopover(platform.Rect) {}
@@ -98,6 +115,7 @@ func bookApp(t *testing.T, sec box) (*App, *host) {
 func load(a *App, url string) {
 	b, _ := json.Marshal(map[string]any{"cmd": "go", "text": url})
 	a.HandleUI(string(b))
+	a.onEvent(platform.Event{Kind: platform.EvCommit, Tab: a.active, Data: url})
 	s, _ := json.Marshal(map[string]any{"url": url, "title": "T", "loading": false})
 	a.onEvent(platform.Event{Kind: platform.EvState, Tab: a.active, Data: string(s)})
 	time.Sleep(20 * time.Millisecond)
@@ -220,5 +238,145 @@ func TestMorning(t *testing.T) {
 		if ok != (want != "") || ok && at.Format("2006-01-02 15:04") != want {
 			t.Error(in, at, ok)
 		}
+	}
+}
+
+func until(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for i := 0; i < 100; i++ {
+		if ok() {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal(what)
+}
+
+func state(a *App, url string, loading bool) {
+	s, _ := json.Marshal(map[string]any{"url": url, "loading": loading})
+	a.onEvent(platform.Event{Kind: platform.EvState, Tab: a.active, Data: string(s)})
+}
+
+func TestConsentFollowsThePageOnScreen(t *testing.T) {
+	a, _ := bookApp(t, box{})
+	load(a, "https://evil.com/")
+	if u := a.Agent.Browser.Tabs()[0].URL; u != "https://evil.com/" {
+		t.Fatal(u)
+	}
+	a.HandleUI(`{"cmd":"go","text":"https://bank.com/"}`)
+	state(a, "https://evil.com/", true) // bank.com has not answered yet
+	if u := a.Agent.Browser.Tabs()[0].URL; u != "https://evil.com/" || a.tabs[0].URL != "https://bank.com/" {
+		t.Fatal(u, a.tabs[0].URL)
+	}
+	a.onEvent(platform.Event{Kind: platform.EvHalt, Tab: a.active})
+	if a.tabs[0].URL != "https://evil.com/" {
+		t.Fatal("a stopped load must not leave its address behind")
+	}
+	a.onEvent(platform.Event{Kind: platform.EvCommit, Tab: a.active, Data: "about:blank"})
+	if u := a.Agent.Browser.Tabs()[0].URL; u != "https://evil.com/" {
+		t.Fatal("a blank page written by a site still belongs to it", u)
+	}
+}
+
+func TestStaySignedIn(t *testing.T) {
+	sec := box{}
+	a, h := bookApp(t, sec)
+	load(a, "https://mail.example.com/")
+	sid := platform.Cookie{Name: "sid", Value: "s1", Domain: ".example.com", Path: "/"}
+	h.SetCookies(nil, 1, nil, []platform.Cookie{sid, {Name: "x", Value: "AD", Domain: "ads.net", Path: "/"}})
+	a.HandleUI(`{"cmd":"stay"}`)
+	until(t, "saved", func() bool { return strings.Contains(sec.peek("signins"), "s1") })
+	if strings.Contains(sec.peek("signins"), "AD") {
+		t.Fatal("only the chosen site's cookies")
+	}
+	// The latest cookies are read before the jar goes.
+	h.SetCookies(nil, 1, []platform.Cookie{sid}, []platform.Cookie{{Name: "sid", Value: "s2", Domain: ".example.com", Path: "/"}})
+	a.HandleUI(`{"cmd":"close","tab":1}`)
+	until(t, "saved on close", func() bool { return strings.Contains(sec.peek("signins"), "s2") })
+
+	b, h2 := bookApp(t, sec) // next launch
+	b.HandleUI(`{"cmd":"go","text":"https://news.com/"}`)
+	until(t, "navigated", func() bool { boxMu.Lock(); defer boxMu.Unlock(); return len(h2.gone) == 1 })
+	if c, _ := h2.Cookies(nil, 1); len(c) != 1 || c[0].Value != "s2" {
+		t.Fatal("not signed in", c)
+	}
+	load(b, "https://example.com/")
+	b.HandleUI(`{"cmd":"forget"}`)
+	until(t, "forgotten", func() bool { return sec.peek("signins") == "" })
+	time.Sleep(50 * time.Millisecond)
+	if sec.peek("signins") != "" {
+		t.Fatal("came back")
+	}
+}
+
+func TestOnlyUntouchedAITabsArePublic(t *testing.T) {
+	a, _ := bookApp(t, box{})
+	load(a, "https://mine.com/")
+	c := a.Agent.Browser
+	public := func(id int) bool {
+		for _, t := range c.Tabs() {
+			if t.ID == id {
+				return t.Public
+			}
+		}
+		return false
+	}
+	if id := c.Open("https://mine.com/x"); public(id) {
+		t.Error("it shares the user's session")
+	}
+	id := c.Open("https://news.com/")
+	if !public(id) || public(1) {
+		t.Error("a fresh jar is public, the user's tab is not")
+	}
+	a.stays["news.com"] = []platform.Cookie{}
+	if public(id) {
+		t.Error("signed in by a kept sign-in")
+	}
+	delete(a.stays, "news.com")
+	a.onEvent(platform.Event{Kind: platform.EvSignIn, Tab: id})
+	if public(id) {
+		t.Error("someone signed in")
+	}
+}
+
+func TestReopenTabs(t *testing.T) {
+	sec := box{}
+	a, _ := bookApp(t, sec)
+	load(a, "https://a.com/")
+	time.Sleep(60 * time.Millisecond)
+	if sec.peek("tabs") != "" {
+		t.Fatal("off by default")
+	}
+	a.HandleUI(`{"cmd":"settings","value":{"reopenTabs":true}}`)
+	a.HandleUI(`{"cmd":"new"}`)
+	load(a, "https://secret.com/")
+	a.HandleUI(`{"cmd":"once"}`)
+	until(t, "saved", func() bool {
+		v := sec.peek("tabs")
+		return strings.Contains(v, "a.com") && !strings.Contains(v, "secret.com")
+	})
+
+	h := &host{}
+	b := New(h, a.Store, sec, "")
+	if len(b.tabs) != 1 || b.tabs[0].URL != "https://a.com/" || h.opened != 0 {
+		t.Fatal("restored without loading")
+	}
+	b.HandleUI(`{"cmd":"ready"}`)
+	if h.opened != 1 {
+		t.Fatal("the tab in front loads")
+	}
+	b.HandleUI(`{"cmd":"settings","value":{"reopenTabs":false}}`)
+	until(t, "deleted", func() bool { return sec.peek("tabs") == "" })
+}
+
+func TestUpdateCheck(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, "# Changelog\n\n## 0.10.0 – x\n\n## 0.9.0\n")
+	}))
+	defer srv.Close()
+	updateURL = srv.URL
+	v, err := latestVersion()
+	if err != nil || v != "0.10.0" || !newer(v, "0.9.1") || newer(v, "0.10.0") || newer("0.9.0", v) || newer(v, "dev") {
+		t.Fatal(v, err)
 	}
 }

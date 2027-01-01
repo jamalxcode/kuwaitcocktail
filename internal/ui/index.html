@@ -75,6 +75,9 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 .chip .x { position: absolute; right: -6px; top: -6px; width: 18px; height: 18px; border-radius: 50%; background: var(--raise); box-shadow: 0 0 0 1px var(--line); display: grid; place-items: center; opacity: 0; }
 .chip:hover .x, .chip .x:focus-visible { opacity: 1; } .chip .x svg { width: 9px; height: 9px; }
 
+#sug { position: absolute; z-index: 6; background: var(--raise); border-radius: 14px; padding: 6px; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+#sug button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 7px 10px; border-radius: 9px; } #sug button.on, #sug button:hover { background: var(--hover); }
+#sug span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #sug .fav { overflow: visible; } #sug small { color: var(--dim); margin-left: auto; white-space: nowrap; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
 /* bookmark menu: floats over the page, which is cut out beneath it */
 #bm { --green: light-dark(#2f9e44, #69db7c); --blue: light-dark(#2f6fd0, #74a9ff); --violet: light-dark(#7c55c4, #b197fc); --red: light-dark(#cf3f38, #ff8f8a);
   position: absolute; z-index: 6; width: 366px; background: var(--raise); border-radius: 14px; padding: 8px; overflow: auto; box-shadow: inset 0 0 0 1px var(--line); }
@@ -158,6 +161,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
   <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8.300 4.500 8 8.300 6.300 10"/></symbol>
   <symbol id="i-ghost" viewBox="0 0 16 16"><path d="M3 14V7a5 5 0 0 1 10 0v7l-1.700-1.300L9.700 14 8 12.700 6.300 14l-1.600-1.300zM6.400 7h.01M9.600 7h.01"/></symbol>
   <symbol id="i-trash" viewBox="0 0 16 16"><path d="M2.500 4.500h11M4 4.500l.700 9h6.600l.700-9M5.800 4.300C5.800 2.700 6.500 2 8 2s2.200.700 2.200 2.300M6.800 7.300v3.600M9.200 7.300v3.600"/></symbol>
+  <symbol id="i-key" viewBox="0 0 16 16"><circle cx="5.500" cy="10.500" r="3"/><path d="m7.700 8.300 5.300-5.300M10.500 5.500l2 2"/></symbol>
   <symbol id="i-bell" viewBox="0 0 16 16"><path d="M3.500 11.500C4.500 10.500 4.500 9 4.500 7a3.500 3.500 0 0 1 7 0c0 2 0 3.500 1 4.500zM7 13.800h2"/></symbol>
   <symbol id="i-spark" viewBox="0 0 16 16"><path d="M8 2c.500 3.800 2.200 5.500 6 6-3.800.500-5.500 2.200-6 6-.500-3.800-2.200-5.500-6-6 3.800-.500 5.500-2.200 6-6z"/></symbol>
   <symbol id="i-no" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m3.800 3.800 8.400 8.400"/></symbol><symbol id="i-ok" viewBox="0 0 16 16"><path d="m3 8.500 3.200 3.200L13 5"/></symbol>
@@ -187,6 +191,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 
 <div class="tray" id="due" hidden><span class="ttl" style="flex:1"></span><button class="btn pri">Open</button><button class="btn">Tomorrow</button><button class="btn">Done</button></div>
 
+<div id="sug" role="listbox" aria-label="Suggestions" hidden></div>
 <div id="bm" role="menu" aria-label="Bookmark" hidden></div>
 <div id="glow" hidden></div>
 <main id="page">
@@ -245,7 +250,7 @@ function layout() {
   $('#aside').classList.toggle('on', sideOpen);
   post('layout', { value: { Top: top, Right: right, Bottom: 6, Left: 6 } });
 }
-addEventListener('resize', () => { closeMenu(); layout(); });
+addEventListener('resize', () => { closeMenu(); closeSug(); layout(); });
 
 // ---- tabs & toolbar
 function drawTabs() {
@@ -293,7 +298,36 @@ $('#star').onclick = () => $('#bm').hidden ? openMenu() : closeMenu();
 $('#aside').onclick = () => toggleSide(); $('#gear').onclick = () => show('settings');
 $('#addr').onsubmit = e => { e.preventDefault(); const v = $('#url').value; $('#url').blur(); closePanels(); post('go', { text: v }); post('nav', { text: 'focus' }); };
 $('#url').onfocus = () => { $('#url').value = cur().url; setTimeout(() => $('#url').select()); };
-$('#url').onblur = drawBar; $('#url').onkeydown = e => { if (e.key === 'Escape') $('#url').blur(); };
+$('#url').onblur = () => { closeSug(); drawBar(); };
+// Suggestions come from bookmarks and open tabs only; nothing is looked up.
+let sug = [], at = -1;
+function closeSug() { if ($('#sug').hidden) return; $('#sug').hidden = true; sug = []; at = -1; post('popover', { value: {} }); }
+function suggest() {
+  const q = $('#url').value.trim().toLowerCase().split(/\s+/).filter(Boolean), seen = new Set(), bare = u => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+  sug = []; at = -1;
+  const add = (o, text) => { const k = bare(o.url); if (sug.length < 7 && !seen.has(k) && q.every(w => text.includes(w))) { seen.add(k); sug.push(o); } };
+  if (q.length) {
+    for (const b of book.items) if (bare(b.url).startsWith(q[0])) add({ url: b.url, title: b.title }, (b.title + ' ' + bare(b.url)).toLowerCase());
+    for (const t of tabs) if (t.id !== active && t.url) add({ url: t.url, title: t.title || host(t.url), tab: t.id }, (t.title + ' ' + bare(t.url)).toLowerCase());
+    for (const b of book.items) add({ url: b.url, title: b.title }, (b.title + ' ' + bare(b.url)).toLowerCase());
+  }
+  if (!sug.length) return closeSug();
+  $('#sug').hidden = false; drawSug();
+}
+function drawSug() {
+  const m = $('#sug'), p = $('#page').getBoundingClientRect(), b = $('#addr').getBoundingClientRect();
+  m.replaceChildren(...sug.map((s, i) => el('button' + (i === at ? '.on' : ''), { role: 'option', tabIndex: -1, 'aria-selected': i === at, onpointerdown: e => { e.preventDefault(); take(s); } }, fav(s.url), el('span', { dir: 'auto' }, s.title), el('small', {}, s.tab ? 'Open tab' : host(s.url)))));
+  const x = Math.max(6, b.left - p.left), w = Math.min(b.width, p.width - x - 6);
+  Object.assign(m.style, { left: p.left + x + 'px', top: p.top + 5 + 'px', width: w + 'px' });
+  post('popover', { value: { X: x, Y: 5, W: w, H: m.offsetHeight } });
+}
+function take(s) { closeSug(); $('#url').blur(); closePanels(); if (s.tab) post('activate', { tab: s.tab }); else { post('go', { text: s.url }); post('nav', { text: 'focus' }); } }
+$('#url').oninput = suggest;
+$('#url').onkeydown = e => {
+  if (e.key === 'Escape') { if ($('#sug').hidden) $('#url').blur(); else closeSug(); }
+  else if (sug.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); at = (at + (e.key === 'ArrowDown' ? 1 : sug.length + (at < 0 ? 0 : -1))) % sug.length; drawSug(); }
+  else if (e.key === 'Enter' && sug[at]) { e.preventDefault(); take(sug[at]); }
+};
 const focusUrl = () => { raw('focus'); setTimeout(() => { $('#url').focus(); $('#url').select(); }, 60); };
 $('#hform').onsubmit = e => { e.preventDefault(); const i = $('#hform input'); if (i.value.trim()) post('go', { text: i.value }); i.value = ''; };
 $('#hask').onclick = () => { const i = $('#hform input'); toggleSide(true); i.value.trim() ? send(i.value) : $('#comp textarea').focus(); i.value = ''; };
@@ -320,7 +354,7 @@ function drawMenu() {
   const date = el('input', { type: 'date', 'aria-label': 'Date' });
   const kids = [
     k === 'auto' && el('p', {}, 'Saved automatically, because you came back.'),
-    big('forever', 'star', 'green', 'Keep forever', 'Always remember this website', act(k === 'forever' ? 'unsave' : 'forever')),
+    big('forever', 'star', 'green', 'Keep forever', 'Always remember this website', act(k === 'forever' ? 'unsave' : 'forever', {}, k !== 'forever' && 'Kept. This menu can now also keep you signed in here')),
     big('later', 'clock', 'blue', 'Save for later', 'I want to come back', act(k === 'later' ? 'unsave' : 'later', {}, k !== 'later' && 'On your home page until you open it again')),
     big('once', 'ghost', 'violet', 'Visit once', 'Forget when I close this tab', act(k === 'once' ? 'unsave' : 'once')),
     big('forget', 'trash', 'red', armed ? `Forget ${mark.site}?` : 'Forget completely', armed ? `Click again. Closes ${mark.tabs === 1 ? 'this tab' : mark.tabs + ' tabs'}, can’t be undone` : 'Remove everything saved about this website', () => { if (armed) act('forget')(); else { armed = true; drawMenu(); } }),
@@ -328,6 +362,7 @@ function drawMenu() {
     small('bell', mark.remind ? 'Coming back ' + when(mark.remind) : 'Remind me', () => { dating = !dating; drawMenu(); }),
     dating && el('div.days', {}, el('button', { onclick: act('remind', { value: 1 }) }, 'Tomorrow'), el('button', { onclick: act('remind', { value: 7 }) }, 'Next week'), date, el('button', { onclick: () => date.value ? act('remind', { value: date.value })() : date.focus() }, 'Set date'),
       mark.remind ? el('button', { onclick: act('remind', { value: '' }) }, 'Cancel reminder') : null),
+    mark.kind === 'forever' || mark.stay ? small('key', mark.stay ? 'Stop staying signed in' : 'Stay signed in here', act(mark.stay ? 'unstay' : 'stay', {}, mark.stay ? 'You’ll be signed out a few minutes after leaving' : 'Your sign-in here is now kept, encrypted on this Mac'), mark.stay ? null : 'Keeps this site’s cookies, encrypted') : null,
     small('spark', 'Find similar websites', () => { closeMenu(); toggleSide(true); send(`Find 5 websites similar to ${mark.site}. For each, give a link and one line on how it differs. Check that they exist.`); }, 'Asks the AI'),
     small('no', mark.never ? 'Allow saving automatically' : 'Never save automatically', act(mark.never ? 'always' : 'never')),
   ].filter(Boolean);
@@ -387,18 +422,23 @@ function drawSettings() {
     row('Ask before sharing a site', 'The AI must get your OK for each site, and for each AI company, before content is sent. Everything sent is in the privacy ledger either way.', sw('askShare', S.askShare)),
     row('Zero data retention only', 'Use only providers that keep nothing after answering. Some models are unavailable.', sw('zdr', S.zdr)),
     row('No training on your data', 'Skip providers that may store or train on requests.', sw('denyTraining', S.denyTraining)),
+    row('Spending limit', 'The AI pauses and asks when one task has cost this much.', choose('taskLimit', [[.25, '$0.25 per task'], [.5, '$0.50 per task'], [1, '$1 per task'], [3, '$3 per task'], [10, '$10 per task'], [0, 'No limit']], true)),
     el('h2', {}, 'Browsing privacy'),
     row('Remove cookies after leaving a site', 'Cookies and site data are only ever kept in memory. The short wait lets sign-ins that pass through another site finish.', choose('cookieMinutes', [[1, 'After 1 minute'], [5, 'After 5 minutes'], [15, 'After 15 minutes'], [60, 'After 1 hour']], true)),
-    row('Block trackers', 'Blocks known trackers and all third-party cookies. Applies to new tabs.', sw('blockTrackers', S.blockTrackers)),
+    ...(book.stay || []).map(s => row(s, 'You stay signed in here. Its cookies are encrypted on this Mac.', el('button.btn', { onclick: () => post('unstay', { text: s }) }, 'Stop'))),
+    row('Reopen tabs after quitting', 'Keeps the addresses and titles of open tabs, encrypted. Visit once tabs are never kept. Turning this off deletes the list.', sw('reopenTabs', S.reopenTabs)),
+    row('Block trackers', 'Blocks more than 60,000 known trackers and ad hosts, and all third-party cookies. Applies to new tabs.', sw('blockTrackers', S.blockTrackers)),
     row('Fraudulent site warnings', 'Checks addresses against a list, which sends partial, hashed addresses to a safe-browsing service. Off means nothing is sent. Applies to new tabs.', sw('fraudWarnings', S.fraudWarnings)),
     row('Bookmark websites I visit twice', 'To notice a second visit, the browser keeps an encrypted list of site names you visited once, for up to 90 days. Turning this off deletes that list.', sw('autoBookmarks', S.autoBookmarks)),
     ...book.never.map(s => row(s, 'Never saved automatically', el('button.btn', { onclick: () => post('always', { text: s }) }, 'Allow again'))),
     row('Delete all bookmarks', `${book.items.length} saved, encrypted on this Mac.`, el('button.btn.danger', { onclick: wipe }, 'Delete')),
     row('Search engine', '', choose('search', [['duckduckgo', 'DuckDuckGo'], ['brave', 'Brave Search'], ['startpage', 'Startpage'], ['kagi', 'Kagi'], ['google', 'Google'], ['bing', 'Bing']])),
-    row('Erase everything', 'Closes all tabs and forgets cookies, the chat, the ledger and sites visited once. Bookmarks and settings stay.', el('button.btn.danger', { onclick: erase }, 'Erase now')));
+    row('Erase everything', 'Closes all tabs and forgets cookies, the chat, the ledger, sites visited once and every kept sign-in. Bookmarks and settings stay.', el('button.btn.danger', { onclick: erase }, 'Erase now')),
+    el('h2', {}, 'About'),
+    row('Kuwait Cocktail ' + version, upd || 'The browser never checks by itself. Checking asks GitHub for the newest version number.', upd && newVer ? el('button.btn.pri', { onclick: () => { closePanels(); post('open', { text: 'https://github.com/jamalxcode/kuwaitcocktail' }); } }, 'Open GitHub') : el('button.btn', { onclick: () => { toast('Asking GitHub'); post('update'); } }, 'Check for updates')));
   $('#page').scrollTop = at;
 }
-let eraseArmed = 0, wipeArmed = 0;
+let version = '', upd = '', newVer = false, eraseArmed = 0, wipeArmed = 0;
 function wipe() { if (Date.now() - wipeArmed < 4000) { wipeArmed = 0; post('bookDelete'); } else { wipeArmed = Date.now(); toast('Press again to delete every bookmark and reminder'); } }
 function erase() { if (Date.now() - eraseArmed < 4000) { eraseArmed = 0; post('erase'); } else { eraseArmed = Date.now(); toast('Press again to close all tabs and erase this session'); } }
 function drawLedger() {
@@ -518,9 +558,10 @@ let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.hidd
 
 // ---- messages from Go
 window.kc = {
-  tabs(d) { const sw = d.active !== active; tabs = d.tabs; active = d.active; mark = d.mark; if (sw) { closeMenu(); $('#site').hidden = $('#find').hidden = true; } draw(); },
-  settings(d) { const first = !S; S = d.s; slots = d.slots; if (first) width = S.sidebarWidth; $('#appr').value = S.approval; drawModel(); if (panel === 'settings') drawSettings(); draw(); },
+  tabs(d) { const sw = d.active !== active; tabs = d.tabs; active = d.active; mark = d.mark; if (sw) { closeMenu(); closeSug(); $('#site').hidden = $('#find').hidden = true; } draw(); },
+  settings(d) { const first = !S; S = d.s; slots = d.slots; version = d.version; if (first) width = S.sidebarWidth; $('#appr').value = S.approval; drawModel(); if (panel === 'settings') drawSettings(); draw(); },
   book(d) { book = d; drawFavs(); if (panel === 'settings') drawSettings(); },
+  update(d) { newVer = d.newer; upd = d.error ? 'Could not check: ' + d.error : d.newer ? `Version ${d.latest} is available.` : 'You have the newest version.'; if (panel === 'settings') drawSettings(); else toast(upd); },
   due(d) { due = d; $('#due').hidden = !d; if (d) $('#due .ttl').textContent = `You asked to see “${d.title}” again`; closeMenu(); layout(); },
   key(d) { const was = key.set; key = d; if (d.set && !was) toast('Key saved. You’re ready to go.'); drawEmpty(); if (panel === 'settings') drawSettings(); else if (d.error && $('#empty').hidden) toast(d.error); },
   models(d) { models = d.error ? null : d.models; modelErr = d.error; drawModels(); drawModel(); if (panel === 'settings') drawSettings(); },
@@ -529,7 +570,7 @@ window.kc = {
   site(d) {
     const th = Object.entries(d.third).sort((a, b) => b[1] - a[1]);
     $('#site dl').replaceChildren(el('dt', {}, 'This site'), el('dd', {}, d.site), el('dt', {}, 'Also contacted'), el('dd', {}, th.length ? th.map(([h, n]) => `${h} (${n})`).join(', ') : 'No other sites'),
-      el('dt', {}, 'Data in memory'), el('dd', {}, d.stored.length ? `${d.stored.join(', ')}. Removed ${d.minutes} min after you leave, or when the tab closes.` : 'None'));
+      el('dt', {}, 'Data in memory'), el('dd', {}, d.stored.length ? `${d.stored.join(', ')}. ${d.stay ? 'You stay signed in here, so it is kept encrypted.' : `Removed ${d.minutes} min after you leave, or when the tab closes.`}` : 'None'));
     $('#site').hidden = false; layout();
   },
   download(d) { toast(d.ok ? `Downloaded ${d.name}` : `Download failed: ${d.error}`); },

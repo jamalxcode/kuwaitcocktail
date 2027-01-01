@@ -21,6 +21,7 @@ import (
 
 // Tab as the agent sees it.
 type Tab struct {
+	Public  bool // opened by the AI in a fresh cookie jar where nobody has signed in
 	ID      int
 	URL     string
 	Title   string
@@ -75,6 +76,10 @@ type Agent struct {
 	cancel  context.CancelFunc
 	msgs    []Message
 	inbox   []string
+	opened  map[int]bool    // tabs the AI opened during this task
+	public  map[string]int  // vendor → may it read those without asking per site: 1 yes, 2 no
+	spent   float64         // dollars this task has cost
+	limit   float64         // ask the user when spent reaches this
 	grants  map[string]bool // vendor+site → shared for this chat
 	denied  map[string]bool // vendor+site → refused during this task
 	allowed map[string]bool // site → unknown actions allowed during this task
@@ -99,6 +104,8 @@ How to work
 - If something fails, try another way: scroll, find_text, a screenshot, a different route. Don't repeat a failing action.
 - Use a screenshot when the outline is not enough (maps, canvas, images, visual layout); click_at uses its pixel coordinates.
 - Before finishing, check that the result actually happened. Never claim something you did not verify.
+- Look things up with open_tab rather than navigate: new tabs are signed out, so the user is asked less.
+- Grey boxes in a screenshot hide content from other sites that is not shared with you.
 - Close tabs you opened only for lookups once you are done, except ones the user will want.
 
 Safety
@@ -148,6 +155,8 @@ func (a *Agent) Send(text string) {
 	ctx, cancel := context.WithCancel(context.Background())
 	a.busy, a.cancel = true, cancel
 	a.denied, a.allowed = map[string]bool{}, map[string]bool{}
+	a.opened, a.public = map[int]bool{}, map[string]int{}
+	a.spent, a.limit = 0, 0
 	if a.carried == nil {
 		a.carried = map[string]int{}
 	}
@@ -275,13 +284,102 @@ func (a *Agent) may(model string, sites []string) bool {
 }
 
 // share gets consent before a site's content is sent to the AI.
-func (a *Agent) share(ctx context.Context, url string) (string, error) {
+// It returns the name under which the content is tracked.
+func (a *Agent) share(ctx context.Context, t Tab, url string) (string, error) {
+	site, tag := privacy.Site(url), a.tag(t, url)
+	if site == "" {
+		site = privacy.Site(t.URL) // about:blank and the like belong to the page before
+	}
+	if site == "" || a.shared(tag) {
+		return tag, nil
+	}
+	v := vendor(a.model())
+	a.mu.Lock()
+	asked := a.public[v] != 0
+	a.mu.Unlock()
+	if tag != site && !asked {
+		ans, err := a.ask(ctx, Event{Kind: "share", Text: "Let the AI read the pages it opens for this task?",
+			Detail:  "It starts with " + site + ". These pages open in separate, signed-out tabs, so they show what anyone could see. They are sent through OpenRouter to " + v + ". Your own tabs still need your OK.",
+			Options: []string{"Share", "Ask for each site"}})
+		if err != nil {
+			return "", err
+		}
+		a.mu.Lock()
+		a.public[v] = map[bool]int{true: 1, false: 2}[ans == "Share"]
+		a.mu.Unlock()
+		if a.shared(tag) {
+			return tag, nil
+		}
+	}
+	return tag, a.consent(ctx, tag, "Share "+site+" with the AI?",
+		"Pages you open there, as text or screenshots, will be sent through OpenRouter to "+vendor(a.model())+". Password and card fields are never included. Content from other sites embedded in the page is left out.")
+}
+
+const signedOut = " (signed out)"
+
+// tag names a page's content. What the AI fetched from a site signed out is kept
+// apart from the same site in the user's own tabs, so consent for one never covers
+// the other.
+func (a *Agent) tag(t Tab, url string) string {
 	site := privacy.Site(url)
 	if site == "" {
-		return "", nil
+		url, site = t.URL, privacy.Site(t.URL)
 	}
-	return site, a.consent(ctx, site, "Share "+site+" with the AI?",
-		"Pages you open there, as text or screenshots, will be sent through OpenRouter to "+vendor(a.model())+". Password and card fields are never included. Content from other sites embedded in the page is left out.")
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if site != "" && t.Public && a.opened[t.ID] && !privacy.Local(url) && !privacy.Local(t.URL) {
+		return site + signedOut
+	}
+	return site
+}
+
+// shared reports whether tagged content may go to the current model, counting the
+// user's one answer for all pages the AI opens.
+func (a *Agent) shared(tag string) bool {
+	m := a.model()
+	if a.may(m, nonEmpty(tag)) {
+		return true
+	}
+	a.mu.Lock()
+	yes := a.public[vendor(m)] == 1
+	a.mu.Unlock()
+	if strings.HasSuffix(tag, signedOut) && yes {
+		a.grant(m, []string{tag})
+		return true
+	}
+	return false
+}
+
+func (a *Agent) spend(cost float64) {
+	a.mu.Lock()
+	a.spent += cost
+	a.mu.Unlock()
+}
+
+// budget asks before a task goes on past the user's limit.
+func (a *Agent) budget(ctx context.Context) error {
+	step := a.Settings().TaskLimit
+	a.mu.Lock()
+	if a.limit == 0 {
+		a.limit = step
+	}
+	spent, limit := a.spent, a.limit
+	a.mu.Unlock()
+	if step == 0 || spent < limit {
+		return nil
+	}
+	v, err := a.ask(ctx, Event{Kind: "approve", Text: fmt.Sprintf("This task has cost $%.2f. Keep going?", spent),
+		Detail: fmt.Sprintf("You are asked again after another $%.2f. Change the limit in Settings.", step), Options: []string{"Keep going", "Stop here"}})
+	if err != nil {
+		return err
+	}
+	if v != "Keep going" {
+		return fmt.Errorf("Stopped at $%.2f, as you asked. Say “continue” to go on.", spent)
+	}
+	a.mu.Lock()
+	a.limit = a.spent + step
+	a.mu.Unlock()
+	return nil
 }
 
 func (a *Agent) model() string {
@@ -414,7 +512,7 @@ func (a *Agent) carry(site string, n int) verdict {
 	defer a.mu.Unlock()
 	foreign := false
 	for _, s := range sitesOf(a.msgs) {
-		foreign = foreign || s != site
+		foreign = foreign || strings.TrimSuffix(s, signedOut) != site
 	}
 	if !foreign || a.named(site) || n <= carryOnce && a.carried[site]+n <= carryTotal {
 		return free
@@ -508,15 +606,22 @@ func (a *Agent) run(ctx context.Context, task string) (err error) {
 		for _, t := range a.inbox {
 			a.msgs = append(a.msgs, Message{Role: "user", Content: t})
 		}
+		if len(a.inbox) > 0 { // the user may have signed in somewhere meanwhile
+			a.opened = map[int]bool{}
+		}
 		a.inbox = nil
 		cur := a.current
 		a.mu.Unlock()
 
+		if err := a.budget(ctx); err != nil {
+			return err
+		}
 		msgID := a.id()
 		req := a.request(cur.Model, step)
 		res, err := a.Client.Chat(ctx, req, func(s string) {
 			a.emit(Event{Type: "text", ID: msgID, Text: s})
 		})
+		a.spend(res.Cost)
 		if err != nil {
 			var ae *APIError
 			// In auto mode a model that is unavailable is replaced, once each.
@@ -624,16 +729,19 @@ func (a *Agent) request(model string, step int) Request {
 	a.mu.Lock()
 	msgs := append([]Message{}, a.msgs...)
 	a.mu.Unlock()
-	pages, images := 0, 0
+	pages, images, total := 0, 0, map[string]int{}
+	for _, m := range msgs {
+		total[m.bulk]++
+	}
 	for i := len(msgs) - 1; i >= 0; i-- {
 		m := &msgs[i]
 		switch m.bulk {
 		case "page":
-			if pages++; pages > 4 {
+			if pages++; pages > keep(total["page"], 2, 4) {
 				m.Content, m.sites = "(older page content dropped; read the page again if needed)", nil
 			}
 		case "image":
-			if images++; images > 1 {
+			if images++; images > keep(total["image"], 1, 2) {
 				m.Content, m.sites = "(older screenshot dropped)", nil
 			}
 		}
@@ -649,13 +757,30 @@ func (a *Agent) request(model string, step int) Request {
 		}
 	}
 	sys := systemPrompt + "\n\nToday is " + time.Now().Format("Monday, 2 January 2006") + ". The user's search engine: " + SearchURL(s.Search, "QUERY")
+	var system any = sys
+	var cache map[string]any
+	if strings.HasPrefix(model, "anthropic/") { // others cache by themselves
+		cache = map[string]any{"type": "ephemeral"}
+		system = []map[string]any{{"type": "text", "text": sys, "cache_control": cache}}
+	}
 	return Request{
 		Model:    model,
-		Messages: append([]Message{{Role: "system", Content: sys}}, msgs...),
+		Cache:    cache,
+		Messages: append([]Message{{Role: "system", Content: system}}, msgs...),
 		Tools:    toolSpecs(s.Model == "auto"),
 		Provider: provider(s),
 		purpose:  fmt.Sprintf("AI step %d", step),
 	}
+}
+
+// keep says how many recent items of n stay in the request: at least low, dropping
+// old ones group by group. Dropping one each step would change the start of every
+// request, and providers only discount text that is the same from the start.
+func keep(n, low, group int) int {
+	if n <= low {
+		return n
+	}
+	return n - (n-low)/group*group
 }
 
 // SearchURL builds a results page address for the chosen engine.
@@ -671,8 +796,8 @@ func SearchURL(engine, q string) string {
 	return base + queryEscape(q)
 }
 
-func (a *Agent) attachImage(jpeg []byte, site, note string) {
-	a.images = append(a.images, Message{Role: "user", bulk: "image", sites: nonEmpty(site), Content: []map[string]any{
+func (a *Agent) attachImage(jpeg []byte, sites []string, note string) {
+	a.images = append(a.images, Message{Role: "user", bulk: "image", sites: sites, Content: []map[string]any{
 		{"type": "text", "text": note},
 		{"type": "image_url", "image_url": map[string]any{"url": "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(jpeg)}},
 	}})

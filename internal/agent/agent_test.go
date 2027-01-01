@@ -1,9 +1,14 @@
 package agent
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/jpeg"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -84,9 +89,13 @@ type fake struct {
 	Browser
 	url, dialog, frameURL string
 	label                 string
+	public                bool
+	rects                 [][4]float64
 }
 
-func (f *fake) Tabs() []Tab { return []Tab{{ID: 1, URL: f.url, Title: "TITLE", Active: true}} }
+func (f *fake) Tabs() []Tab {
+	return []Tab{{ID: 1, URL: f.url, Title: "TITLE", Active: true, Public: f.public}}
+}
 func (f *fake) Dialog(int) (string, string) {
 	if f.dialog != "" {
 		return "confirm", f.dialog
@@ -99,6 +108,13 @@ func (f *fake) Frames(context.Context, int) []int {
 	}
 	return nil
 }
+func (f *fake) Screenshot(context.Context, int) ([]byte, error) {
+	m := image.NewRGBA(image.Rect(0, 0, 60, 60))
+	draw.Draw(m, m.Bounds(), image.NewUniform(color.RGBA{255, 0, 0, 255}), image.Point{}, draw.Src)
+	var b bytes.Buffer
+	err := jpeg.Encode(&b, m, nil)
+	return b.Bytes(), err
+}
 func (f *fake) Settle(context.Context, int)    {}
 func (f *fake) Visible(int) bool               { return false }
 func (f *fake) Navigate(_ int, u string) error { f.url = u; return nil }
@@ -107,7 +123,7 @@ func (f *fake) Call(_ context.Context, _, frame int, fn string, _, out any) erro
 	if frame == 2 {
 		u, text = f.frameURL, "FRAME-TEXT"
 	}
-	r, _ := json.Marshal(map[string]any{"doc": fmt.Sprint("d", frame), "url": u, "text": text, "w": 500, "h": 500, "role": "button", "name": f.label, "matches": []string{text}})
+	r, _ := json.Marshal(map[string]any{"doc": fmt.Sprint("d", frame), "url": u, "text": text, "w": 500, "h": 500, "role": "button", "name": f.label, "matches": []string{text}, "direct": true, "rects": f.rects, "top": len(f.rects)})
 	if out == nil {
 		return nil
 	}
@@ -321,14 +337,110 @@ func TestRedirectsAreRefused(t *testing.T) {
 
 func TestOldContentIsDropped(t *testing.T) {
 	a := &Agent{Settings: settings.Defaults, grants: map[string]bool{"m a.com": true}}
-	for i := 0; i < 6; i++ {
+	dropped := []int{}
+	for i := 0; i < 11; i++ {
 		a.msgs = append(a.msgs, Message{Role: "tool", Content: fmt.Sprint("page", i), bulk: "page", sites: []string{"a.com"}})
+		n := 0
+		for _, m := range a.request("m", 1).Messages[1:] {
+			if m.sites == nil {
+				n++
+			}
+		}
+		dropped = append(dropped, n)
+		if m := a.request("m", 1).Messages; m[len(m)-1].Content != fmt.Sprint("page", i) {
+			t.Error("the newest must stay")
+		}
 	}
-	r := a.request("m", 1)
-	if r.Messages[1].sites != nil || r.Messages[1].Content == "page0" || r.Messages[6].Content != "page5" {
-		t.Error("stubbing")
+	// In groups, so the start of the request stays the same for the provider's cache.
+	if fmt.Sprint(dropped) != "[0 0 0 0 0 4 4 4 4 8 8]" {
+		t.Error(dropped)
 	}
 	if a.msgs[0].Content != "page0" {
 		t.Error("history must not be modified")
+	}
+}
+
+func TestCachingIsRequestedWhereNeeded(t *testing.T) {
+	a := &Agent{Settings: settings.Defaults}
+	c, _ := json.Marshal(a.request("anthropic/x", 1))
+	g, _ := json.Marshal(a.request("google/x", 1))
+	if strings.Count(string(c), `"cache_control":{"type":"ephemeral"}`) != 2 || strings.Contains(string(g), "cache_control") {
+		t.Error("cache_control")
+	}
+}
+
+func TestSpendingLimit(t *testing.T) {
+	a, asks := rig(&fake{}, func(e Event) string { return e.Options[0] })
+	ctx := context.Background()
+	for i := 0; i < 5; i++ { // $2.50 with a $1 limit
+		if err := a.budget(ctx); err != nil {
+			t.Fatal(err)
+		}
+		a.spend(0.5)
+	}
+	if len(*asks) != 2 {
+		t.Error("asked", len(*asks))
+	}
+	b, _ := rig(&fake{}, func(e Event) string { return e.Options[1] })
+	b.limit = 1
+	b.spend(1.2)
+	if err := b.budget(ctx); err == nil {
+		t.Error("must stop")
+	}
+}
+
+func TestPagesTheAIOpensAreAskedAboutOnce(t *testing.T) {
+	f := &fake{url: "https://a.com/", public: true, frameURL: "https://embed.com/"}
+	a, asks := rig(f, func(e Event) string { return e.Options[0] })
+	a.opened, a.public = map[int]bool{1: true}, map[string]int{}
+	ctx := context.Background()
+	for _, u := range []string{"https://a.com/", "https://b.com/", "https://c.com/"} {
+		f.url = u
+		if out := a.step(ctx, "read_page", nil); !strings.Contains(out.text, "FRAME-TEXT") {
+			t.Error(out.text)
+		}
+	}
+	if len(*asks) != 1 {
+		t.Error("asked", len(*asks))
+	}
+	f.url = "http://192.168.0.1/"
+	a.step(ctx, "read_page", nil)
+	if len(*asks) < 2 {
+		t.Error("the user's own network is never public")
+	}
+	// The same site in the user's own session is a different matter.
+	n := len(*asks)
+	f.url, f.public = "https://a.com/", false
+	a.step(ctx, "read_page", nil)
+	if len(*asks) != n+1 || (*asks)[n].Text != "Share a.com with the AI?" {
+		t.Error("consent for the signed-out page covered the signed-in one")
+	}
+}
+
+func TestScreenshotsLeaveOutUnsharedFrames(t *testing.T) {
+	f := &fake{url: "https://shop.com/", frameURL: "https://bank.com/", rects: [][4]float64{{20, 20, 30, 30}}}
+	a, _ := rig(f, nil)
+	a.grant("one/m", []string{"shop.com"})
+	ctx, tab := context.Background(), f.Tabs()[0]
+	red := func(b []byte, x, y int) bool {
+		i, err := jpeg.Decode(bytes.NewReader(b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, g, _, _ := i.At(x, y).RGBA()
+		return r > 50000 && g < 15000
+	}
+	img, sites, hidden, err := a.picture(ctx, tab)
+	if err != nil || !hidden || red(img, 35, 35) || !red(img, 5, 5) || strings.Contains(fmt.Sprint(sites), "bank") {
+		t.Error("the bank's frame is visible", err, hidden, sites)
+	}
+	f.rects = nil // somewhere we cannot see
+	if _, _, _, err := a.picture(ctx, tab); err == nil {
+		t.Error("must refuse when a frame cannot be located")
+	}
+	a.grant("one/m", []string{"bank.com"})
+	img, sites, _, err = a.picture(ctx, tab)
+	if err != nil || !red(img, 35, 35) || !strings.Contains(fmt.Sprint(sites), "bank.com") {
+		t.Error("shared frames are shown and recorded", err, sites)
 	}
 }

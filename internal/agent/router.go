@@ -45,6 +45,7 @@ func (a *Agent) route(ctx context.Context, task, stuck string) Choice {
 		Provider: provider(s),
 		purpose:  "Choose a model",
 	}, nil)
+	a.spend(res.Cost)
 	if err == nil {
 		if c, ok := parseChoice(res.Text, s); ok {
 			return c

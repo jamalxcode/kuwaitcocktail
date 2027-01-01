@@ -71,9 +71,20 @@ func ref(page, label string) string {
 
 type memory map[string]string
 
-func (m memory) Has(k string) bool            { return m[k] != "" }
-func (m memory) Get(k string) (string, error) { return m[k], nil }
-func (m memory) Set(k, v string) error        { m[k] = v; return nil }
+var memMu sync.Mutex
+
+func (m memory) Has(k string) bool { v, _ := m.Get(k); return v != "" }
+func (m memory) Get(k string) (string, error) {
+	memMu.Lock()
+	defer memMu.Unlock()
+	return m[k], nil
+}
+func (m memory) Set(k, v string) error {
+	memMu.Lock()
+	defer memMu.Unlock()
+	m[k] = v
+	return nil
+}
 
 // live opens real sites (no AI) and saves what the agent would read and see.
 func live(urls []string, out string) {
@@ -116,6 +127,12 @@ func main() {
 		return
 	}
 	frame := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/slow" {
+			select {
+			case <-time.After(5 * time.Second):
+			case <-r.Context().Done():
+			}
+		}
 		w.Header().Set("Content-Type", "text/html")
 		io.WriteString(w, `<title>inner</title><button onclick="this.textContent='Frame clicked'">Frame button</button>`)
 	}))
@@ -129,6 +146,15 @@ func main() {
 			order = r.Form.Encode()
 			mu.Unlock()
 			io.WriteString(w, "<title>Thanks</title><h1>Order received</h1>")
+		case "/evil": // tries to pose as the site it sends the tab to
+			fmt.Fprintf(w, "<title>evil</title><h1>FAKE LOGIN</h1><script>setTimeout(()=>location='%s/slow',200)</script>", frameURL)
+		case "/member":
+			if c, err := r.Cookie("login"); err == nil {
+				io.WriteString(w, "<title>m</title>Welcome "+c.Value)
+			} else {
+				http.SetCookie(w, &http.Cookie{Name: "login", Value: "jaber", HttpOnly: true, Path: "/"})
+				io.WriteString(w, "<title>m</title>Signed in")
+			}
 		case "/popup":
 			io.WriteString(w, "<title>Details</title><h1>Popup details</h1>")
 		default:
@@ -444,6 +470,87 @@ func main() {
 		time.Sleep(1200 * time.Millisecond)
 		box := 0
 		for i := 1; i < 12; i++ {
+			if s, _ := host.ContainerSites(ctx, i); contains(s, "127.0.0.1") {
+				box = i
+			}
+		}
+
+		// An address may only name the page that is on screen.
+		text := func(id int) string {
+			var s struct{ Text string }
+			app.Agent.Browser.Call(ctx, id, 0, "snapshot", map[string]any{}, &s)
+			return s.Text
+		}
+		front := func() (t agent.Tab) {
+			for _, x := range app.Agent.Browser.Tabs() {
+				if x.Active {
+					t = x
+				}
+			}
+			return
+		}
+		ui("new")
+		ui("go", "text", shop.URL+"/evil")
+		time.Sleep(1300 * time.Millisecond)
+		t := front()
+		check(strings.Contains(text(t.ID), "FAKE LOGIN") && strings.Contains(t.URL, "/evil"), "a page cannot borrow another site's address", t.URL)
+		shot(host, 0, out+"/address.jpg")
+		ui("close", "tab", t.ID)
+
+		// Frames of other sites are located for covering.
+		ui("new")
+		ui("go", "text", shop.URL)
+		time.Sleep(1200 * time.Millisecond)
+		var cov struct {
+			Rects [][4]float64
+			Top   int
+		}
+		app.Agent.Browser.Call(ctx, front().ID, 0, "covers", map[string]any{}, &cov)
+		check(cov.Top == 1 && len(cov.Rects) == 1 && cov.Rects[0][2] > 390, "frames of other sites are located", cov)
+
+		// A kept sign-in outlives its cookie jar; others do not.
+		member := func() string {
+			ui("new")
+			ui("go", "text", shop.URL+"/member")
+			time.Sleep(900 * time.Millisecond)
+			return text(front().ID)
+		}
+		closeAll := func() {
+			for _, t := range app.Agent.Browser.Tabs() {
+				ui("close", "tab", t.ID)
+			}
+			time.Sleep(400 * time.Millisecond)
+		}
+		closeAll()
+		member()
+		closeAll()
+		check(strings.Contains(member(), "Signed in"), "signed out once the tab closes")
+		ui("stay")
+		time.Sleep(300 * time.Millisecond)
+		menu("")
+		shot(host, 0, out+"/menu-stay.jpg")
+		closeAll()
+		check(strings.Contains(member(), "Welcome jaber"), "stays signed in where chosen")
+		app.Sweep(time.Now().Add(time.Hour))
+		ui("unstay")
+		closeAll()
+		check(strings.Contains(member(), "Signed in"), "signed out again after turning it off")
+		app.Book.Clear()
+
+		// Suggestions come from bookmarks and tabs.
+		app.Book.Keep("https://www.kuna.net.kw/", "Kuwait News Agency", "forever")
+		app.Book.Keep("https://news.ycombinator.com/", "Hacker News", "forever")
+		time.Sleep(200 * time.Millisecond)
+		host.EvalUI("url.focus(); url.value = 'news'; url.dispatchEvent(new Event('input'))")
+		time.Sleep(300 * time.Millisecond)
+		shot(host, 0, out+"/suggest.jpg")
+		host.EvalUI("save({ search: 'sug=' + [...document.querySelectorAll('#sug button')].length }); closeSug(); url.blur()")
+		time.Sleep(200 * time.Millisecond)
+		check(st.Get().Search == "sug=2", "address suggestions", st.Get().Search)
+		app.Book.Clear()
+		ui("go", "text", shop.URL)
+		time.Sleep(900 * time.Millisecond)
+		for i := 1; i < 30; i++ {
 			if s, _ := host.ContainerSites(ctx, i); contains(s, "127.0.0.1") {
 				box = i
 			}

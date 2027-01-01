@@ -1,7 +1,7 @@
 #pragma once
 #include <stdbool.h>
 
-void kcRun(const char *html, const char *pageJS, const char *rules);
+void kcRun(const char *html, const char *pageJS, const char *rules, const char *rulesID);
 void kcQuit(void);
 void kcEvalUI(const char *js);
 void kcInsets(double top, double right, double bottom, double left);
@@ -12,6 +12,8 @@ void kcShowTab(int tab);
 void kcDropContainer(int c);
 void kcContainerSites(int c, int token);
 void kcRemoveSites(int c, const char *sitesJSON, int token);
+void kcCookies(int c, int token);
+void kcSetCookies(int c, const char *dropJSON, const char *setJSON, int token);
 void kcNavigate(int tab, const char *url);
 void kcCommand(int tab, const char *name);
 void kcFind(int tab, const char *text, bool backwards);
