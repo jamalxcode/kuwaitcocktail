@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1 – 2027-01-01
+
+- The Kuwait Cocktail menu has Check for Updates.
+
 ## 0.5.0 – 2027-01-01
 
 - A new look: every icon is a real 3D object in colour, and buttons and switches look like things you can press. The tools bar icons are twice as big.

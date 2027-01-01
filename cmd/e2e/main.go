@@ -654,6 +654,11 @@ func main() {
 		check(got == "4 true", "plan is shown, and hidden details come back in answers", got)
 		host.EvalUI("document.querySelector('.card:not(.done)')?.remove()")
 
+		// The menu's update item does what the button does (stubbed: nothing is sent).
+		host.EvalUI("window.was = $('#upd').onclick; $('#upd').onclick = () => { window.asked = 1; }; kc.menu('update'); $('#upd').onclick = was")
+		got = peek("window.asked")
+		check(got == "1", "the menu can check for updates", got)
+
 		// The magnifying glass searches the browser's own pages.
 		host.EvalUI("kc.menu('ledger'); kc.menu('find')")
 		time.Sleep(300 * time.Millisecond)

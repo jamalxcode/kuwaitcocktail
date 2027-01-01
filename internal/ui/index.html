@@ -829,7 +829,7 @@ window.kc = {
   erased() { clearChat(); closePanels(); toast('Erased'); },
   menu(c) {
     const bar = BARS.find(b => b.key === c); if (bar) return save({ [c]: S[c] === 'off' ? bar.home : 'off' });
-    if (c === 'location') focusUrl(); else if (c === 'bookmark') $('#star').click(); else if (c === 'settings' || c === 'ledger' || c === 'remote') show(c); else if (c === 'sidebar') toggleSide(); else if (c === 'erase') erase();
+    if (c === 'location') focusUrl(); else if (c === 'update') $('#upd').click(); else if (c === 'bookmark') $('#star').click(); else if (c === 'settings' || c === 'ledger' || c === 'remote') show(c); else if (c === 'sidebar') toggleSide(); else if (c === 'erase') erase();
     else if (c === 'find') { find.hidden = false; layout(); raw('focus'); setTimeout(() => { fi.focus(); fi.select(); }, 60); } else if (c === 'findnext') doFind(); else if (c === 'findprev') doFind(1);
   },
   agent(e) {

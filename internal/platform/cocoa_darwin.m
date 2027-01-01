@@ -466,6 +466,7 @@ static void buildMenu(void) {
   NSEventModifierFlags C = NSEventModifierFlagCommand, Sh = NSEventModifierFlagShift, Ct = NSEventModifierFlagControl;
   NSMenu *bar = [NSMenu new], *m = sub(bar, @"Kuwait Cocktail");
   [m addItemWithTitle:@"About Kuwait Cocktail" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
+  item(m, @"Check for Updates…", @"update", @"", 0);
   [m addItem:NSMenuItem.separatorItem];
   item(m, @"Settings…", @"settings", @",", C);
   item(m, @"Privacy Ledger", @"ledger", @"l", C | Sh);
