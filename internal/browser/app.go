@@ -71,7 +71,9 @@ type App struct {
 	keeper
 	terminals
 	scores
-	tried time.Time // last automatic update check; used by the ticker only
+	fetching bool      // an update is being downloaded or installed
+	ready    *download // and can be installed
+	tried    time.Time // last automatic update check; used by the ticker only
 }
 
 func New(h platform.Host, st *settings.Store, sec platform.Secrets, api string) *App {
@@ -607,6 +609,12 @@ func (a *App) HandleUI(raw string) {
 		return
 	case "update":
 		go a.checkUpdate(false)
+		return
+	case "updateGet":
+		go a.fetchUpdate()
+		return
+	case "updateInstall":
+		go a.installUpdate()
 		return
 	case "rate":
 		a.mu.Lock()

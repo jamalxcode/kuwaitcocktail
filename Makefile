@@ -1,5 +1,5 @@
 # Local builds only. Needs Go 1.26+ and the Xcode command line tools.
-VERSION  := 0.5.2
+VERSION  := 0.6.0
 APP      := build/Kuwait Cocktail.app
 MIN      := 14.5
 IDENTITY ?= -
@@ -10,7 +10,7 @@ GO_LD := -s -w -X github.com/jamalxcode/kuwaitcocktail/internal/browser.Version=
 
 VAULT := internal/platform/vault/libkcvault.a
 
-.PHONY: app universal run test e2e dmg clean blocklist
+.PHONY: app universal run test e2e dmg release clean blocklist
 
 app: ## App for this Mac
 	@$(MAKE) bundle ARCHS=$(shell go env GOARCH)
@@ -49,6 +49,9 @@ dmg: universal
 	@cp -R "$(APP)" build/dmg/ && ln -s /Applications build/dmg/Applications
 	@hdiutil create -quiet -volname "Kuwait Cocktail" -srcfolder build/dmg -format UDZO "build/Kuwait-Cocktail-$(VERSION).dmg"
 	@rm -rf build/dmg; echo "Built build/Kuwait-Cocktail-$(VERSION).dmg"
+
+release: dmg ## Disk image plus the signature that lets the browser install it
+	@go run ./cmd/sign "build/Kuwait-Cocktail-$(VERSION).dmg" $(VERSION)
 
 blocklist: ## Refresh the tracker list (downloads EasyList and EasyPrivacy)
 	go run ./cmd/blocklist

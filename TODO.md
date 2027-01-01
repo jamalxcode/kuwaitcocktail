@@ -15,7 +15,6 @@ Open work, most useful first within each group. Finished work is in the [changel
 ## Later
 
 - [ ] Sign and notarize the app, so macOS opens it without a warning. Needs a paid Apple Developer account.
-- [ ] Install updates from inside the app. Depends on signing.
 - [ ] Keep local storage too for sites where the user stays signed in.
 - [ ] Rearrange bookmarks and group them in folders.
 - [ ] Choose which tools appear in the tools bar.

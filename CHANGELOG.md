@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0 – 2027-01-01
+
+- The browser updates itself. The update button and menu download the new version, check the developer’s signature, and install it when you press Restart now. Before this, they only opened the download page.
+
 ## 0.5.2 – 2027-01-01
 
 - Terminal tabs use the font, colours and cursor of your default profile in the Mac’s Terminal app, so prompt symbols show as they do there.

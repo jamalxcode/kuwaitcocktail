@@ -85,6 +85,9 @@ type Host interface {
 	SetPopover(Rect)
 	SetTabs(titles []string, active int) // for the Window menu
 	Quit()
+	// Install replaces the running app with the one in a disk image that was already
+	// checked, and arranges for it to start when this process ends.
+	Install(image, version string) error
 
 	// Terminal runs a program in a pseudo-terminal; no arguments means the user's shell.
 	Terminal(argv []string) (Terminal, error)

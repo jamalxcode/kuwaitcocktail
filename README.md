@@ -14,7 +14,7 @@ Get the `.dmg` from [the latest release](https://github.com/jamalxcode/kuwaitcoc
 
 The app is not signed by a registered Apple developer, so macOS refuses to open it the first time. Go to *System Settings → Privacy & Security*, scroll down and press *Open Anyway*.
 
-To update, quit the app and replace it with the new one. Your key, bookmarks and settings stay.
+To update, press the update button in the tools bar or choose *Check for Updates…* in the app menu, then *Restart now*. Your key, bookmarks and settings stay. Versions before 0.6.0 cannot update themselves: quit the app and replace it with the new one.
 
 ## Build and run
 
@@ -104,7 +104,7 @@ Each site has its own colour and letter, used on its tab and bookmarks. Real sit
 - **Staying signed in** is off everywhere until you choose it for a site. That site's cookies are then kept encrypted, like the API key, and used in all tabs except *Visit once*. Anyone using this Mac under your account is signed in too. *Settings* lists these sites; *Erase everything* signs you out of all of them.
 - **Reopening tabs** after quitting is off by default. When on, the addresses and titles of open tabs are kept encrypted. *Visit once* tabs are never included.
 - **The address bar** names the page on screen. While a page tries to load another site, its own address stays.
-- **Updates.** Once a day the browser asks GitHub for this project's changelog and lights up the update button in the tools bar if there is a newer version; pressing it then opens the download page. Each check is listed in the ledger and sends nothing about you beyond your IP address. *Settings → Look for updates every day* turns it off; the button still checks when pressed.
+- **Updates.** Once a day the browser asks GitHub for this project's changelog and lights up the update button in the tools bar if there is a newer version. Pressing it downloads that version from GitHub, checks the developer's signature, and installs it when you press *Restart now*. Nothing is downloaded or installed until you press. Each request is listed in the ledger and sends nothing about you beyond your IP address. *Settings → Look for updates every day* turns the daily check off; the button still works.
 - **OpenRouter routing** asks for zero-data-retention providers that do not train on requests. Both are on by default.
 - **Bookmarks** are encrypted on disk the same way as the API key. To notice a second visit, the file also lists the names of sites visited once and when, for up to 90 days; no page addresses or titles. *Settings → Bookmark websites I visit twice* turns this off and deletes the list; *Erase everything* deletes the list too. On a Mac without a Secure Enclave, bookmarks last only until you quit.
 - **No browsing history, telemetry, crash reports, search suggestions or favicon lookups.** On disk: your settings (`~/Library/Application Support/Kuwait Cocktail/settings.json`), encrypted bookmarks (`bookmarks.sealed`), sign-ins and tabs if you chose to keep them (`signins.sealed`, `tabs.sealed`), saved computers and model results (`computers.sealed`, `results.sealed`), downloads you accept, window size, WebKit's compiled block list, and the encrypted API key.
@@ -145,7 +145,9 @@ Implement `platform.Host` and `platform.Secrets` (see `platform.go`) in a `windo
 
 ### Making a release
 
-Set `VERSION` in the `Makefile`, add the version to `CHANGELOG.md`, then run `make test e2e dmg`. Push the code and attach the `.dmg` to a GitHub release tagged `v` plus the version. The update button reads the newest version from `CHANGELOG.md` on `main`, so publish the release at the same time.
+Set `VERSION` in the `Makefile`, add the version to `CHANGELOG.md`, then run `make test e2e release`. Push the code and attach both the `.dmg` and the `.dmg.sig` to a GitHub release tagged `v` plus the version. The update button reads the newest version from `CHANGELOG.md` on `main`, so publish the release at the same time.
+
+`make release` signs the disk image with the private key in `~/.config/kuwaitcocktail/update.key`, which is never in this repository. Keep a backup: if it is lost, existing copies cannot accept another update and must be replaced by hand. A fork needs its own key (`go run ./cmd/sign -new`) in `internal/browser/install.go`.
 
 ## Tracker list
 
@@ -162,7 +164,6 @@ All icons in the browser are 3D scenes rendered on a Mac with `swift assets/icon
 ## Known limits
 
 - Staying signed in covers cookies. A site that keeps its sign-in in local storage, or on another company's domain, will still ask again.
-- The browser can tell you about a new version but does not install it.
 - One window; no extensions, no password autofill, no passkeys (Apple restricts those to approved browsers).
 - Uploading a file always opens the file picker for you; the AI cannot choose files.
 - *Forget completely* cannot remove a site from the back button of another open tab. The current chat and ledger may still mention it until you quit or erase.

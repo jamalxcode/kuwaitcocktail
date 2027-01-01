@@ -76,8 +76,8 @@ The list is compiled into the app, so the browser never downloads one, which wou
 ### One question about money
 The task pauses at a limit the user sets. Old pages are dropped from the chat in groups rather than one at a time, because providers only discount text that is the same from the start.
 
-### Updates are announced, not installed
-Once a day the browser reads the changelog in this repository and lights up a button. Installing automatically would need a signing identity to prove where an update came from; without one it would be a way in for attackers. This daily check is the only request the browser makes by itself, and it can be turned off.
+### Updates are signed with our own key
+Once a day the browser reads the changelog in this repository and lights up a button. Pressing it downloads the release, checks an Ed25519 signature over the version and the file, and swaps the app when the user agrees to restart; if anything fails, the old app stays. The public key is built in and the private key stays on the developer's Mac, so control of the repository alone is not enough to send out a false update. The daily check is the only request the browser makes by itself, and it can be turned off. **Cost:** losing the private key ends automatic updates for existing copies.
 
 ## Testing
 

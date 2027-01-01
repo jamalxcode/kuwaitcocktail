@@ -252,6 +252,8 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 
 <div class="tray" id="due" hidden><span class="ttl" style="flex:1"></span><button class="btn pri">Open</button><button class="btn">Tomorrow</button><button class="btn">Done</button></div>
 
+<div class="tray" id="inst" hidden><span class="ttl" style="flex:1"></span><button class="btn pri"></button><button class="btn">Later</button></div>
+
 <nav class="dock" id="marks" aria-label="Bookmark bar" hidden></nav>
 <nav class="dock" id="tools" aria-label="Tools bar" hidden></nav>
 <div id="sug" role="listbox" aria-label="Suggestions" hidden></div>
@@ -595,12 +597,12 @@ function drawSettings() {
     row('Search engine', '', choose('search', [['duckduckgo', 'DuckDuckGo'], ['brave', 'Brave Search'], ['startpage', 'Startpage'], ['kagi', 'Kagi'], ['google', 'Google'], ['bing', 'Bing']])),
     row('Erase everything', 'Closes all tabs and forgets cookies, the chat, the ledger, sites visited once and every kept sign-in. Bookmarks and settings stay.', el('button.btn.danger', { onclick: erase }, 'Erase now')),
     el('h2', {}, 'About'),
-    row('Kuwait Cocktail ' + version, upd || 'Checking asks GitHub for the newest version number.', upd && newVer ? el('button.btn.pri', { onclick: getUpdate }, 'Download') : el('button.btn', { onclick: askUpdate }, 'Check for updates')),
+    row('Kuwait Cocktail ' + version, upd || 'Checking asks GitHub for the newest version number.', upd && newVer ? el('button.btn.pri', { onclick: getUpdate }, 'Update') : el('button.btn', { onclick: askUpdate }, 'Check for updates')),
     row('Look for updates every day', 'Once a day, asks GitHub for the newest version number, and lights up the update button if there is one. Listed in the ledger.', sw('autoUpdate', S.autoUpdate))].filter(Boolean));
   $('#page').scrollTop = at;
 }
 const askUpdate = () => { toast('Asking GitHub'); post('update'); };
-const getUpdate = () => { closePanels(); post('open', { text: 'https://github.com/jamalxcode/kuwaitcocktail/releases/latest' }); };
+const getUpdate = () => post('updateGet');
 $('#upd').onclick = () => newVer ? getUpdate() : askUpdate();
 let version = '', upd = '', newVer = false, eraseArmed = 0, wipeArmed = 0;
 function wipe() { if (Date.now() - wipeArmed < 4000) { wipeArmed = 0; post('bookDelete'); } else { wipeArmed = Date.now(); toast('Press again to delete every bookmark and reminder'); } }
@@ -828,10 +830,18 @@ window.kc = {
     add(c);
   },
   money(d) { money = { ...d, at: ledger.reduce((a, e) => a + e.cost, 0) }; drawSent(); },
+  install(d) {
+    const t = $('#inst'), [go, later] = t.querySelectorAll('button'), pct = d.percent != null; t.hidden = false;
+    t.querySelector('span').textContent = d.error ? 'Could not update: ' + d.error : d.ready ? `Version ${d.version} is ready. Restarting takes a few seconds${S?.reopenTabs ? '' : ' and closes your tabs'}.` : `Downloading version ${d.version}… ${d.percent}%`;
+    go.hidden = pct; go.textContent = d.error ? 'Open download page' : 'Restart now'; later.textContent = d.error ? 'Close' : pct ? 'Hide' : 'Later';
+    go.onclick = () => { if (d.error) { t.hidden = true; layout(); post('open', { text: 'https://github.com/jamalxcode/kuwaitcocktail/releases/latest' }); } else { go.hidden = later.hidden = true; t.querySelector('span').textContent = 'Installing…'; post('updateInstall'); } };
+    later.hidden = false; later.onclick = () => { t.hidden = true; layout(); }; layout();
+  },
   update(d) {
     if (!d.error) newVer = d.newer; // a failed check does not put the light out
     if (!d.quiet || d.newer) upd = d.error ? 'Could not check: ' + d.error : d.newer ? `Version ${d.latest} is available.` : 'You have the newest version.';
-    const b = $('#upd'); b.classList.toggle('new', newVer); if (!d.error) b.title = b.ariaLabel = newVer ? `Version ${d.latest} is available. Click to download` : 'Check for updates';
+    const b = $('#upd'); b.classList.toggle('new', newVer); if (!d.error) b.title = b.ariaLabel = newVer ? `Version ${d.latest} is available. Click to update` : 'Check for updates';
+    if (!d.quiet && newVer && !d.error) getUpdate(); // they asked, so get it
     if (panel === 'settings') drawSettings(); else if (!d.quiet) toast(upd);
   },
   due(d) { due = d; $('#due').hidden = !d; if (d) $('#due .ttl').textContent = `You asked to see “${d.title}” again`; closeMenu(); layout(); },

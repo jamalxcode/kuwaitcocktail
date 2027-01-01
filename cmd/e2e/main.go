@@ -614,7 +614,7 @@ func main() {
 		host.EvalUI(`kc.update({ latest: '9.9.9', newer: true, quiet: true }); kc.update({ latest: '', newer: false, error: 'offline', quiet: true }); save({ search: document.querySelector('#upd').className + ' ' + document.querySelector('#upd').parentElement.id + document.querySelector('#upd').title })`)
 		time.Sleep(400 * time.Millisecond)
 		shot(host, 0, out+"/update.jpg")
-		check(st.Get().Search == "ib new toolsVersion 9.9.9 is available. Click to download", "update button lights up", st.Get().Search)
+		check(st.Get().Search == "ib new toolsVersion 9.9.9 is available. Click to update", "update button lights up", st.Get().Search)
 		host.EvalUI(`kc.update({ latest: '0.0.1', newer: false, quiet: true }); save({ search: document.querySelector('#upd').className })`)
 		time.Sleep(150 * time.Millisecond)
 		check(st.Get().Search == "ib", "update button goes dark again", st.Get().Search)
