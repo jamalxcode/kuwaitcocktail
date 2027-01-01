@@ -580,17 +580,30 @@ func main() {
 		}
 		fits := func(name string) {
 			// No bar may overlap the page, the sidebar or the other bar.
-			host.EvalUI(`(() => { const r = ['#marks','#tools','#page','#side','#bar'].map(s => document.querySelector(s)).filter(e => !e.hidden).map(e => e.getBoundingClientRect());
+			host.EvalUI(`(() => { const r = ['#marks','#tools','#page','#side','#bar','#strip'].map(s => document.querySelector(s)).filter(e => !e.hidden).map(e => e.getBoundingClientRect());
 				let n = 0; r.forEach((a, i) => r.slice(i + 1).forEach(b => { if (a.left < b.right - .5 && b.left < a.right - .5 && a.top < b.bottom - .5 && b.top < a.bottom - .5) n++; }));
 				save({ search: 'overlaps=' + n + ',shown=' + r.length }) })()`)
 			time.Sleep(150 * time.Millisecond)
-			check(st.Get().Search == "overlaps=0,shown=5", "bars fit: "+name, st.Get().Search)
+			check(st.Get().Search == "overlaps=0,shown=6", "bars fit: "+name, st.Get().Search)
 			shot(host, 0, out+"/bars-"+name+".jpg")
 		}
 		app.Book.Keep("https://www.kuna.net.kw/", "Kuwait News Agency", "forever")
 		app.Book.Keep("https://news.ycombinator.com/", "Hacker News", "forever")
 		time.Sleep(250 * time.Millisecond)
 		fits("default")
+		check(st.Get().TabBar == "bottom", "tabs start at the bottom", st.Get().TabBar)
+		host.EvalUI("document.querySelector('#where').click()")
+		time.Sleep(250 * time.Millisecond)
+		check(st.Get().TabBar == "top", "button moves the tabs to the top", st.Get().TabBar)
+		fits("tabs-top")
+		host.EvalUI("document.querySelector('#where').click()")
+		time.Sleep(250 * time.Millisecond)
+		for _, side := range []string{"right", "left"} {
+			host.EvalUI("document.querySelector('#flip').click()")
+			time.Sleep(250 * time.Millisecond)
+			check(st.Get().ToolsBar == side, "button moves the tools bar "+side, st.Get().ToolsBar)
+			fits("flip-" + side)
+		}
 		drag("tools", "innerWidth - 5", "innerHeight / 2")
 		check(st.Get().ToolsBar == "right", "tools bar dragged right", st.Get().ToolsBar)
 		fits("tools-right")

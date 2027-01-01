@@ -59,6 +59,7 @@ type Settings struct {
 	TaskLimit     float64           `json:"taskLimit"`   // ask after this many dollars per task; 0 never asks
 	BookmarkBar   string            `json:"bookmarkBar"` // a side in Sides
 	ToolsBar      string            `json:"toolsBar"`
+	TabBar        string            `json:"tabBar"`     // top or bottom
 	AutoUpdate    bool              `json:"autoUpdate"` // look for a new version once a day
 	LastCheck     int64             `json:"lastCheck"`  // Unix time
 	Latest        string            `json:"latest"`     // newest version seen
@@ -72,7 +73,7 @@ func Defaults() Settings {
 		Model: "auto", Router: "anthropic/claude-haiku-5.5", Slots: map[string]string{},
 		Approval: ApproveSensitive, AskShare: true, HidePersonal: true, ZDR: true, DenyTraining: true,
 		Search: "duckduckgo", BlockTrackers: true, CookieMinutes: 5, SidebarWidth: 400, AutoBookmarks: true, TaskLimit: 1, AutoUpdate: true,
-		BookmarkBar: "top", ToolsBar: "left",
+		BookmarkBar: "top", ToolsBar: "left", TabBar: "bottom",
 		Favorites: []Favorite{},
 	}
 	for _, sl := range Slots {
@@ -135,6 +136,9 @@ func (s *Settings) fix() {
 	}
 	if !slices.Contains(Sides, s.ToolsBar) {
 		s.ToolsBar = d.ToolsBar
+	}
+	if s.TabBar != "top" && s.TabBar != "bottom" {
+		s.TabBar = d.TabBar
 	}
 	s.SidebarWidth = min(max(s.SidebarWidth, 320), 720)
 	if s.Favorites == nil {

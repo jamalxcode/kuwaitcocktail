@@ -88,7 +88,7 @@ The rest is automatic. A website you visit twice, at least 30 minutes apart, is 
 ## Bars and tabs
 
 - **Bookmark bar**, under the address bar. ⌘-click opens a bookmark in a new tab.
-- **Tools bar**, on the left: find, zoom, print, summarize with AI, terminal, remote computers, reopen closed tab, privacy ledger, erase, updates.
+- **Tools bar**, on the left: find, zoom, print, summarize with AI, terminal, remote computers, reopen closed tab, privacy ledger, erase, tools bar on the left or right, tabs at the bottom or top, updates.
 
 Drag either bar by its dotted handle to the top, left, right or bottom. Settings also sets the side, or hides them.
 

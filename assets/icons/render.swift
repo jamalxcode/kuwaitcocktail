@@ -116,6 +116,22 @@ func make(_ name: String) -> (SCNNode, V) {
         })
         n.addChildNode(d)
         return (n, V(0.12, -0.38, 0))
+    case "tabs-low", "tabs-top": // where the tabs are now
+        n.addChildNode(display(2.7, 2.1, picture(540, 420) { r in
+            NSGradient(colors: [rgb(0xdfe9ec), rgb(0xffffff)])!.draw(in: r, angle: 90)
+            let y: CGFloat = name == "tabs-low" ? 0 : 290
+            rgb(0x2b4a55).setFill(); NSRect(x: 0, y: y, width: 540, height: 130).fill()
+            for (i, c) in [0xff7a1a, 0x35c3ff, 0x5dd98b].enumerated() { rgb(c).setFill(); NSBezierPath(roundedRect: NSRect(x: 28 + CGFloat(i) * 166, y: y + 28, width: 150, height: 74), xRadius: 18, yRadius: 18).fill() }
+        }))
+        return (n, V(0.12, -0.38, 0))
+    case "side-left", "side-right": // where the tools bar is now
+        n.addChildNode(display(2.7, 2.1, picture(540, 420) { r in
+            NSGradient(colors: [rgb(0xdfe9ec), rgb(0xffffff)])!.draw(in: r, angle: 90)
+            let x: CGFloat = name == "side-left" ? 0 : 400
+            rgb(0x2b4a55).setFill(); NSRect(x: x, y: 0, width: 140, height: 420).fill()
+            for (i, c) in [0xff7a1a, 0x35c3ff, 0x5dd98b].enumerated() { rgb(c).setFill(); NSBezierPath(ovalIn: NSRect(x: x + 30, y: 300 - CGFloat(i) * 130, width: 80, height: 80)).fill() }
+        }))
+        return (n, V(0.12, -0.38, 0))
     case "remote":
         let d = display(2.3, 1.55, picture(460, 310) { r in
             NSGradient(colors: [rgb(0x0b57d0), rgb(0x35c3ff)])!.draw(in: r, angle: 60)
@@ -277,7 +293,7 @@ let studio = NSImage(size: NSSize(width: 1024, height: 512), flipped: false) { r
 }
 
 let out = CommandLine.arguments[1], big = 512
-let bar = ["find", "out", "in", "print", "spark", "term", "remote", "undo", "list", "trash", "update"]
+let bar = ["find", "out", "in", "print", "spark", "term", "remote", "undo", "list", "trash", "update", "tabs-low", "tabs-top", "side-left", "side-right"]
 let small = ["back", "fwd", "down", "up", "x", "plus", "ok", "stop", "re", "shield", "shield-bad", "star", "star-on", "clock", "ghost", "key", "bell", "no", "gear", "new", "chat"]
 let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
 for name in bar + small {

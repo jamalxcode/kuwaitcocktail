@@ -51,6 +51,8 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 .tab.load .fav { background: none !important; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; font-size: 0; }
 .tab.ai { outline: 2px solid var(--accent); outline-offset: -2px; }
 @keyframes spin { to { transform: rotate(1turn); } }
+/* tabs along the bottom: the toolbar then holds the window buttons */
+.low #strip { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 8px; } .low #bar { height: 45px; padding: 0 10px 3px 88px; }
 .grow { flex: 1; align-self: stretch; min-width: 24px; }
 
 /* toolbar */
@@ -323,11 +325,14 @@ const cur = () => tabs.find(t => t.id === active) || { url: '', title: '' };
 
 // ---- layout: the web view sits exactly over #page
 function layout() {
-  const top = [...document.querySelectorAll('#strip,#bar,.tray')].reduce((h, e) => h + (e.hidden ? 0 : e.offsetHeight + parseFloat(getComputedStyle(e).marginBottom)), 0);
+  const low = S?.tabBar !== 'top', w = $('#where'), say = low ? 'Move tabs to the top' : 'Move tabs to the bottom';
+  const f = $('#flip'), lft = S?.toolsBar === 'left'; f.title = f.ariaLabel = lft ? 'Move this bar to the right' : 'Move this bar to the left'; f.querySelector('use').setAttribute('href', lft ? '#i-side-left' : '#i-side-right');
+  document.body.classList.toggle('low', low); w.title = w.ariaLabel = say; w.querySelector('use').setAttribute('href', low ? '#i-tabs-low' : '#i-tabs-top');
+  const top = [...document.querySelectorAll(low ? '#bar,.tray' : '#strip,#bar,.tray')].reduce((h, e) => h + (e.hidden ? 0 : e.offsetHeight + parseFloat(getComputedStyle(e).marginBottom)), 0);
   // The update button lives in the tools bar, or in the toolbar while that is hidden.
   const u = $('#upd'), home = S?.toolsBar === 'off' ? $('#bar') : $('#tools');
   if (u.parentElement !== home) { if (home.id === 'bar') $('#gear').before(u); else home.append(u); }
-  const box = { top, right: 6, bottom: 6, left: 6 };
+  const box = { top, right: 6, bottom: low ? 46 : 6, left: 6 };
   // Each bar takes its strip from the page area. Top and bottom bars run the full
   // width; the AI sidebar fits inside whatever is docked on the right.
   for (const b of BARS.toSorted((a, b) => /left|right/.test(S?.[a.key]) - /left|right/.test(S?.[b.key]))) {
@@ -372,14 +377,14 @@ for (const b of BARS) $(b.id).onpointerdown = e => {
   const bar = $(b.id), from = S[b.key], head = $('#bar').getBoundingClientRect().bottom;
   bar.setPointerCapture(e.pointerId); bar.classList.add('drag');
   bar.onpointermove = m => {
-    const near = { left: m.clientX, right: innerWidth - m.clientX, top: Math.max(0, m.clientY - head), bottom: innerHeight - m.clientY };
+    const near = { left: m.clientX, right: innerWidth - m.clientX, top: Math.max(0, m.clientY - head), bottom: Math.max(0, innerHeight - m.clientY - (S.tabBar === 'top' ? 0 : 44)) };
     const [side, far] = Object.entries(near).sort((x, y) => x[1] - y[1])[0];
     if (far < 90 && side !== S[b.key]) { S[b.key] = side; layout(); }
   };
   bar.onpointerup = bar.onpointercancel = () => { bar.onpointermove = bar.onpointerup = bar.onpointercancel = null; bar.classList.remove('drag'); if (S[b.key] !== from) save({ [b.key]: S[b.key] }); };
 };
 for (const b of BARS) $(b.id).onwheel = e => { if (!$(b.id).classList.contains('v') && !e.deltaX) $(b.id).scrollLeft += e.deltaY; };
-$('#tools').append(handle(), ...TOOLS.map(t => t ? el('button.ib', { title: t[1], 'aria-label': t[1].replace(/ \(.*/, ''), onclick: t[3], ...(t[2] ? { 'data-page': 1 } : {}) }, icon(t[0])) : el('div.sep')));
+$('#tools').append(handle(), ...TOOLS.map(t => t ? el('button.ib', { title: t[1], 'aria-label': t[1].replace(/ \(.*/, ''), onclick: t[3], ...(t[2] ? { 'data-page': 1 } : {}) }, icon(t[0])) : el('div.sep')), el('button.ib', { id: 'flip', onclick: () => save({ toolsBar: S.toolsBar === 'left' ? 'right' : 'left' }) }, icon('side-left')), el('button.ib', { id: 'where', onclick: () => save({ tabBar: S.tabBar === 'top' ? 'bottom' : 'top' }) }, icon('tabs-low')));
 
 // ---- tabs & toolbar
 // Tabs with the same title on different sites also show the site.
@@ -421,8 +426,10 @@ function drawBar() {
   if (t.err) $('#fail p').textContent = `${t.err} ${t.url}`;
 }
 const draw = () => { drawTabs(); drawBar(); layout(); };
-$('#strip').onmousedown = e => { if (!e.target.closest('.tab,button')) raw('drag'); };
-$('#strip').ondblclick = e => { if (!e.target.closest('.tab,button')) raw('zoom'); };
+for (const e of [$('#strip'), $('#bar')]) {
+  e.onmousedown = e => { if (!e.target.closest('.tab,button,form')) raw('drag'); };
+  e.ondblclick = e => { if (!e.target.closest('.tab,button,form')) raw('zoom'); };
+}
 $('#newtab').onclick = () => { closePanels(); post('new'); focusUrl(); };
 $('#back').onclick = () => post('nav', { text: 'back' }); $('#fwd').onclick = () => post('nav', { text: 'forward' });
 $('#reload').onclick = () => post('nav', { text: cur().loading ? 'stop' : 'reload' });
@@ -575,6 +582,7 @@ function drawSettings() {
     ...slots.flatMap(s => [row(s.name, [s.about, scored(s.id, S.slots[s.id])].filter(Boolean).join('. '), pickBtn(s.id, S.slots[s.id])), ...tips.filter(t => t.slot === s.id).map(t => row('Suggestion: ' + shortName(t.model), 'It ' + t.why + '.', el('button.btn.pri', { onclick: () => useTip(t) }, 'Use it')))]),
     Object.keys(results).length ? row('Your results', 'How many tasks each model finished, their cost and time. Nothing about the tasks themselves. Encrypted on this Mac and never sent.', el('button.btn', { onclick: () => post('resultsClear') }, 'Forget')) : null,
     el('h2', {}, 'Bars'),
+    row('Tabs', 'The tools bar also has a button for this.', choose('tabBar', [['bottom', 'Bottom'], ['top', 'Top']])),
     row('Bookmark bar', 'Drag its handle to move it to another side.', choose('bookmarkBar', SIDES)),
     row('Tools bar', 'Find, zoom, print, summarize, reopen tab, ledger and erase. Drag its handle to move it.', choose('toolsBar', SIDES)),
     el('h2', {}, 'AI permissions'),

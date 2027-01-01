@@ -3,6 +3,8 @@
 ## 0.6.0 – 2027-01-01
 
 - The browser updates itself. The update button and menu download the new version, check the developer’s signature, and install it when you press Restart now. Before this, they only opened the download page.
+- Tabs are now along the bottom of the window. A button in the tools bar, and Settings, move them between bottom and top.
+- A second button moves the tools bar between left and right.
 
 ## 0.5.2 – 2027-01-01
 
