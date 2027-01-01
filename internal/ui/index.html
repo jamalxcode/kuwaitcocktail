@@ -105,8 +105,8 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 #glow { position: absolute; border-radius: 12px; pointer-events: none; background: linear-gradient(90deg, #ffc21a, #ff7a1a, #e0244f, #a3d92f, #ffc21a) 0 0/300% 100%; animation: flow 4s linear infinite; }
 @keyframes flow { to { background-position: -300% 0; } }
 @media (prefers-reduced-motion: reduce) { #glow, .tab.load .fav, #upd.new { animation: none; } }
-#home { min-height: 100%; display: flex; flex-direction: column; align-items: center; padding: 12vh 24px 40px; }
-#home img { width: 104px; height: 104px; margin-bottom: 18px; }
+#home { min-height: 100%; display: flex; flex-direction: column; align-items: center; padding: 34px 24px 40px; }
+#home > img { width: 72px; height: 72px; margin-bottom: 14px; }
 #home form { width: min(580px, 100%); display: flex; background: var(--raise); border-radius: 14px; box-shadow: 0 0 0 1px var(--line), 0 6px 24px #0000000f; padding: 5px; }
 #home form:focus-within { box-shadow: 0 0 0 2px var(--accent); }
 #home form input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; padding: 9px 12px; font-size: 15px; user-select: text; -webkit-user-select: text; }
@@ -116,8 +116,21 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 .btn:active:not(:disabled), #sendb:active, .rate button:active { translate: 0 1px; box-shadow: inset 0 2px 4px #0005, 0 0 0 .5px light-dark(#0c2a3145, #000a); }
 .btn { padding: 6px 13px; border-radius: 9px; font-weight: 550; white-space: nowrap; }
 .btn.pri, #sendb { background: linear-gradient(#ffa04d, #f4650c 55%, #e25205); color: #2a0f00; box-shadow: inset 0 1px 0 #ffffff8c, inset 0 -2px 2px #7a260059, 0 0 0 .5px #8a2f00b0, 0 1.5px 2.5px #0005; } .btn.danger { color: var(--bad); }
-#favs { margin: 26px 0; width: min(640px, 100%); } #favs h2 { font-size: 12px; font-weight: 600; color: var(--dim); margin: 18px 4px 7px; text-align: center; }
-#favs > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+#favs h2 { font-size: 12px; font-weight: 600; color: var(--dim); margin: 12px 2px 6px; }
+#favs > div { display: flex; flex-wrap: wrap; gap: 7px; }
+#home { position: relative; } #tune { position: absolute; top: 12px; right: 12px; } #tune svg { width: 22px; height: 22px; }
+#most { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: min(860px, 100%); margin: 24px 0 4px; }
+.tile { position: relative; width: 98px; } .tile > button:first-child { width: 100%; padding: 11px 6px 9px; border-radius: 13px; display: flex; flex-direction: column; align-items: center; gap: 8px; } .tile:hover > button:first-child { background: var(--hover); }
+.tile .fav { width: 46px; height: 46px; border-radius: 13px; font-size: 21px; display: grid; place-items: center; box-shadow: inset 0 1px 0 #ffffff80, inset 0 -2px 3px #0003, 0 2px 4px #0004; } .tile span:last-child { max-width: 100%; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile .x, .tale .x { position: absolute; right: 4px; top: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--raise); box-shadow: 0 0 0 1px var(--line); display: grid; place-items: center; opacity: 0; } .tile:hover .x, .tile .x:focus-visible { opacity: 1; } .tile .x svg { width: 11px; height: 11px; }
+#cards { width: min(1180px, 100%); columns: 3 290px; column-gap: 14px; margin: 18px 0 22px; }
+.sheet[hidden] { display: none !important; }
+.sheet { display: inline-block; width: 100%; break-inside: avoid; background: var(--raise); border-radius: 14px; padding: 12px 14px 14px; margin: 0 0 14px; box-shadow: 0 0 0 1px var(--line), 0 3px 10px #0000000f; } .sheet > h2 { margin: 0 0 8px; font-size: 13.5px; font-weight: 650; display: flex; align-items: center; gap: 8px; } .sheet > h2 .btn { margin-left: auto; padding: 3px 9px; font-size: 12px; }
+.sheet textarea { width: 100%; min-height: 96px; resize: vertical; border: 0; outline: 0; border-radius: 9px; padding: 9px 11px; background: var(--well); box-shadow: var(--sunk); font: inherit; color: inherit; user-select: text; -webkit-user-select: text; }
+.tale { display: block; width: calc(100% + 12px); margin: 0 -6px; padding: 7px 6px; border-radius: 9px; text-align: start; line-height: 1.35; } .tale:hover { background: var(--hover); } .tale small { display: block; color: var(--dim); font-size: 11.5px; margin-top: 2px; } .tale small b { color: var(--accent); font-weight: 600; }
+.words { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 6px; } .words button { font-size: 12px; padding: 2px 9px; border-radius: 9px; background: var(--hover); } .words button:hover { text-decoration: line-through; }
+.links { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 6px; } .links button { display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 8px; min-width: 0; text-align: start; } .links button:hover { background: var(--hover); } .links span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.split #most, .split #cards .shelf { display: none; }
 .chip { display: flex; align-items: center; background: var(--hover); border-radius: 9px; max-width: 230px; position: relative; }
 .chip:hover { background: var(--line); } .chip > button:first-child { display: flex; align-items: center; gap: 8px; padding: 7px 12px; min-width: 0; }
 .chip span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -252,7 +265,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 #pop button { padding: 7px 10px; gap: 10px; border-radius: 8px; } #pop svg { width: 20px; height: 20px; } #pop .fav { overflow: visible; flex: none; } #pop button > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu input:not([type=date]) { width: calc(100% - 16px); margin: 4px 8px 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; user-select: text; -webkit-user-select: text; }
 .drop { outline: 2px solid var(--accent) !important; outline-offset: 1px; border-radius: 9px; } body.moving, body.moving * { cursor: grabbing !important; }
-#favs h2 { display: flex; justify-content: center; align-items: center; gap: 6px; } #favs h2 svg { width: 18px; height: 18px; }
+#favs h2 { display: flex; align-items: center; gap: 6px; } #favs h2 svg { width: 18px; height: 18px; }
 /* video and sound */
 .clip { padding: 9px 10px; } .clip + .clip { border-top: 1px solid var(--line); } .clip b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .clip small { display: block; color: var(--dim); margin-top: 2px; } .clip .acts { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; } #pop .clip .btn { padding: 5px 12px; width: auto; } #pop > .note { padding: 9px 10px; margin: 0; }
 #fail .pic svg { width: 84px; height: 84px; } #fail .adr { font: 13px ui-monospace, monospace; overflow-wrap: anywhere; max-width: 620px; user-select: text; -webkit-user-select: text; } #fail .acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; }
@@ -314,7 +327,8 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
   <button class="ib" id="back" title="Back (⌘[)" aria-label="Back"><svg><use href="#i-back"/></svg></button>
   <button class="ib" id="fwd" title="Forward (⌘])" aria-label="Forward"><svg><use href="#i-fwd"/></svg></button>
   <button class="ib" id="reload" title="Reload (⌘R)" aria-label="Reload"><svg><use href="#i-re"/></svg></button>
-  <button class="ib" id="homeb" title="Home page (⇧⌘H)" aria-label="Home page"><svg><use href="#i-house"/></svg></button>
+  <button class="ib" id="homeb" title="Local home: your start page (⇧⌘H)" aria-label="Local home"><svg><use href="#i-house"/></svg></button>
+  <button class="ib" id="webb" title="Internet home (⌃⌘H)" aria-label="Internet home"><svg><use href="#i-globe"/></svg></button>
   <form id="addr">
     <button type="button" class="ib" id="shield" title="Site privacy" aria-label="Site privacy"><svg><use href="#i-shield"/></svg></button>
     <input id="url" placeholder="Search or enter address" aria-label="Address" autocomplete="off" spellcheck="false">
@@ -344,8 +358,14 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 <div id="pop" class="menu" role="menu" hidden></div>
 <div id="glow" hidden></div>
 <main id="page">
-  <div id="home"><img src="{{ICON}}" alt=""><form id="hform"><input placeholder="Search, enter an address, or ask the AI" aria-label="Search or ask" autocomplete="off" dir="auto"><button type="button" class="btn" id="hask">Ask AI</button></form><div id="favs"></div>
-    <p class="note">No history list, no telemetry. Bookmarks are encrypted on this Mac. Cookies live in memory and are removed after you leave a site. Once a day the browser asks GitHub whether there is a new version and downloads the lists of dangerous sites; Settings can turn both off.</p></div>
+  <div id="home"><img src="{{ICON}}" alt=""><form id="hform"><input placeholder="Search, enter an address, or ask the AI" aria-label="Search or ask" autocomplete="off" dir="auto"><button type="button" class="btn" id="hask">Ask AI</button></form><button class="ib" id="tune" title="Choose what is shown here" aria-label="Choose what is shown here"><svg><use href="#i-gear"/></svg></button>
+    <div id="most"></div>
+    <div id="cards">
+      <section class="sheet" id="newsc"><h2></h2><div></div></section>
+      <section class="sheet" id="marksc"><h2>Bookmarks</h2><div id="favs"></div></section>
+      <section class="sheet" id="notec"><h2>Note</h2><textarea dir="auto" placeholder="Write something to remember. Encrypted on this Mac." aria-label="Note"></textarea></section>
+    </div>
+    <p class="note">Personal without an account: what you use is counted on this Mac, encrypted, and never sent. Everyone who reads the same topics fetches the same headlines. No telemetry. Cookies live in memory and are removed after you leave a site. Cookies live in memory and are removed after you leave a site. Once a day the browser asks GitHub whether there is a new version and downloads the lists of dangerous sites; Settings can turn both off.</p></div>
   <div id="fail" class="center" hidden><span class="pic"></span><h2></h2><p dir="auto"></p><p class="adr" dir="ltr"></p><div class="acts"></div></div>
   <div id="settings" class="doc" hidden></div>
   <div id="ledger" class="doc" hidden></div>
@@ -589,6 +609,7 @@ function drawBar() {
   $('#shield').querySelector('use').setAttribute('href', open ? '#i-shield-bad' : '#i-shield'); $('#shield').title = open ? 'Not encrypted' : 'Site privacy';
   Object.assign($('#prog').style, { width: (t.loading ? Math.max(8, t.progress * 100) : 100) + '%', opacity: t.loading ? 1 : 0 });
   $('#home').hidden = !!panel || !!t.url || !!t.term; for (const n of ['remote', 'loads', 'tour']) $('#' + n).hidden = panel !== n; $('#fail').hidden = !!panel || !t.err;
+  if (!$('#home').hidden && !homeSeen && S) post('start'); homeSeen = !$('#home').hidden && !!S;
   $('#settings').hidden = panel !== 'settings'; $('#ledger').hidden = panel !== 'ledger';
   drawTools();
   if (t.err) drawFail(t);
@@ -600,17 +621,48 @@ for (const e of [$('#strip'), $('#bar')]) {
 }
 $('#newtab').onclick = () => { closePanels(); post('new'); focusUrl(); };
 $('#back').onclick = () => post('nav', { text: 'back' }); $('#fwd').onclick = () => post('nav', { text: 'forward' });
-$('#homeb').onclick = () => { closePanels(); post('home'); };
+$('#homeb').onclick = () => { closePanels(); post('home'); }; $('#webb').onclick = () => { closePanels(); post('web'); };
 let homepage = ''; const web = () => /^https?:/.test(cur().url), setHome = u => post('setHome', { text: u });
-$('#homeb').oncontextmenu = e => {
-  e.preventDefault(); const at = $('#homeb').getBoundingClientRect();
-  pop(at, [web() && cur().url !== homepage && item('house', 'Make this page my home page', () => { setHome(cur().url); toast('The home button now opens this page'); }), item('new', 'Type an address', () => pop(at, [asks('Address of your home page', homepage, setHome)], 300)),
-    homepage && item('undo', 'Use Kuwait Cocktail’s own page', () => setHome('')), item('spark', 'Settings', () => show('settings'))]);
+const typeHome = () => pop($('#webb').getBoundingClientRect(), [el('div.note', {}, 'Which website should Internet home open?'), asks('Address, such as example.com', homepage, u => { setHome(u); toast('The globe button now opens it'); }), web() && item('globe', 'Use the open page', () => setHome(cur().url))], 300);
+$('#webb').oncontextmenu = e => {
+  e.preventDefault();
+  pop($('#webb').getBoundingClientRect(), [web() && cur().url !== homepage && item('globe', 'Make this page my Internet home', () => { setHome(cur().url); toast('The globe button now opens this page'); }), item('new', 'Type an address', typeHome),
+    homepage && item('undo', 'Clear it', () => setHome('')), item('gear', 'Settings', () => show('settings'))]);
 };
 function homeRow() {
-  const i = el('input', { value: homepage, placeholder: 'Kuwait Cocktail’s own page', ariaLabel: 'Home page address', dir: 'ltr', autocomplete: 'off', spellcheck: false, onchange: () => setHome(i.value) });
-  return row('Home page', 'What the house button and ⇧⌘H open. Leave it empty for Kuwait Cocktail’s own page, which new tabs always show. Encrypted on this Mac.', el('div.stack.hp', {}, i, web() && el('button.btn', { onclick: () => setHome(cur().url) }, 'Use the open page'), homepage && el('button.btn', { onclick: () => setHome('') }, 'Reset')));
+  const i = el('input', { value: homepage, placeholder: 'example.com', ariaLabel: 'Internet home address', dir: 'ltr', autocomplete: 'off', spellcheck: false, onchange: () => setHome(i.value) });
+  return [row('Internet home', 'The website that the globe button and ⌃⌘H open. Encrypted on this Mac.', el('div.stack.hp', {}, i, web() ? el('button.btn', { onclick: () => setHome(cur().url) }, 'Use the open page') : null, homepage ? el('button.btn', { onclick: () => setHome('') }, 'Clear') : null)),
+    row('Learn what I use', 'The house button and new tabs open your start page. To put your sites and news first, the browser counts site visits and words from page titles, encrypted on this Mac and never sent. Older use fades. Mail, banks, chats and health sites only count as visits. Turning this off forgets it all.', sw('learnUse', S.learnUse)),
+    row('News on the start page', 'Headlines straight from the publishers, at most every half hour while you look at the page. They see your internet address, as with any visit, but not what you like: sorting happens on this Mac.', sw('news', S.news)),
+    row('Forget what it learned', 'Your sites, interests and what you hid. Your note and feeds stay.', el('button.btn', { onclick: () => { post('startForget'); toast('Forgotten'); } }, 'Forget'))];
 }
+// ---- start page
+let begun = null, moreNews = false, homeSeen = false, noteT;
+const PARTS = [['most', 'Most used sites'], ['news', 'News'], ['marks', 'Bookmarks'], ['note', 'Note'], ['shelves', 'Directory']];
+const ago = t => { const m = (Date.now() - new Date(t)) / 6e4; return !(m < 2e4) ? '' : m < 1 ? 'now' : m < 60 ? Math.round(m) + ' min' : m < 1440 ? Math.round(m / 60) + ' h' : Math.round(m / 1440) + ' d'; };
+const opens = u => e => goTo({ url: u }, e);
+function drawStart() {
+  if (!begun || !S) return; const d = begun, off = S.startOff || {}, nc = $('#newsc');
+  $('#most').replaceChildren(...(off.most ? [] : d.top.map(s => el('div.tile', {}, el('button', { title: s.url, onclick: opens(s.url) }, fav(s.url), el('span', { dir: 'auto' }, s.title)), el('button.x', { title: 'Don’t show here', ariaLabel: 'Don’t show ' + s.title, onclick: () => post('startHide', { text: s.url }) }, icon('x'))))));
+  nc.hidden = !!off.news || !S.news; $('#notec').hidden = !!off.note; $('#marksc').hidden = !!off.marks || !$('#favs').children.length;
+  nc.firstChild.replaceChildren(d.words.length ? 'News for you' : 'News', el('button.btn', { disabled: d.busy, title: d.at > '2000' ? 'Fetched ' + (ago(d.at) === 'now' ? 'just now' : ago(d.at) + ' ago') : '', onclick: () => post('start', { on: true }) }, d.busy ? 'Fetching…' : 'Refresh'));
+  const list = moreNews ? d.stories : d.stories.slice(0, 9);
+  nc.lastChild.replaceChildren(...[d.words.length && el('div.words', {}, ...d.words.slice(0, 8).map(w => el('button', { title: 'You read about this. Press to stop using it', dir: 'auto', onclick: () => post('startMute', { text: w }) }, w))),
+    ...list.map(s => el('button.tale', { dir: 'auto', title: s.url, onclick: opens(s.url) }, s.title, el('small', {}, [s.source, s.topic, ago(s.time)].filter(Boolean).join(' · '), ...(s.why ? [' · ', el('b', {}, s.why)] : [])))),
+    !list.length && el('p.note', {}, d.busy ? 'Asking the publishers…' : 'No headlines yet.'),
+    d.stories.length > 9 && el('button.btn', { onclick: () => { moreNews = !moreNews; drawStart(); } }, moreNews ? 'Fewer' : 'More'),
+    !d.busy && d.failed?.length && el('p.note', {}, 'No answer from ' + d.failed.join(', ') + '.')].filter(Boolean));
+  const t = $('#notec textarea'); if (document.activeElement !== t) t.value = d.note;
+  $('#cards').querySelectorAll('.shelf').forEach(c => c.remove());
+  if (!off.shelves) $('#cards').append(...d.shelves.map(c => el('section.sheet.shelf', {}, el('h2', {}, c.name), el('div.links', {}, ...c.sites.map(l => el('button', { title: l.url, onclick: opens(l.url) }, fav(l.url), el('span', { dir: 'auto' }, l.name)))))));
+}
+{ const t = $('#notec textarea'), keep = () => { clearTimeout(noteT); if (begun && begun.note !== t.value) { begun.note = t.value; post('startNote', { text: t.value }); } };
+  t.oninput = () => { clearTimeout(noteT); noteT = setTimeout(keep, 600); }; t.onblur = keep; }
+$('#tune').onclick = () => {
+  const at = $('#tune').getBoundingClientRect(), flip = (k, n) => () => { save({ [k]: { [n]: !S[k]?.[n] } }); setTimeout(() => { post('start'); $('#tune').click(); }, 120); }, tick = (k, n, t) => item(S[k]?.[n] ? 'no' : 'ok', t, flip(k, n));
+  pop(at, [el('div.note', {}, 'Show on this page'), ...PARTS.map(([n, t]) => tick('startOff', n, t)), el('div.note', {}, 'News about'), ...(begun?.topics || []).map(t => tick('newsOff', t, t)),
+    ...(begun?.feeds || []).map(f => item('x', 'Remove ' + host(f), () => post('startFeed', { text: f }))), asks('Add a feed: its https address', '', f => post('startFeed', { text: f, on: true }))], 280, 'tune');
+};
 $('#reload').onclick = () => post('nav', { text: cur().loading ? 'stop' : 'reload' });
 // A page that did not load, or one that was stopped and why.
 const STOPPED = { threats: 'Dangerous site', own: 'On your block list', shops: 'Fake shop', gambling: 'Gambling site', adult: 'Adult site', typo: 'Did you mean another address?', lookalike: 'This may be a fake', brand: 'This may be a fake', bank: 'Open your bank another way', new: 'Brand-new site', short: 'Where this link goes', scam: 'Fake virus warning' };
@@ -839,9 +891,9 @@ function drawSettings() {
     row('Import bookmarks', imported || 'From another browser on this Mac, with its folders. Only its bookmarks are read, once, and nothing leaves this Mac. Ones you already have are skipped.', found ? el('div.stack', {}, ...found.map(b => el('button.btn', { onclick: () => { imported = 'Reading the bookmarks of ' + b.name; post('import', { text: b.id }); drawSettings(); } }, 'From ' + b.name)), el('button.btn', { onclick: () => imFile.click() }, 'From a file'), imFile) : el('button.btn.pri', { onclick: () => post('importList') }, 'Import')),
     row('Export bookmarks', 'A standard file that Safari, Chrome, Firefox, Opera and others can import. It is not encrypted.', el('button.btn', { disabled: !book.items.length, onclick: () => post('export') }, 'Export')),
     row('Delete all bookmarks', `${book.items.length} saved, encrypted on this Mac.`, el('button.btn.danger', { onclick: wipe }, 'Delete')),
-    homeRow(),
+    ...homeRow(),
     row('Search engine', '', choose('search', [['duckduckgo', 'DuckDuckGo'], ['brave', 'Brave Search'], ['startpage', 'Startpage'], ['kagi', 'Kagi'], ['google', 'Google'], ['bing', 'Bing']])),
-    row('Erase everything', 'Closes all tabs and forgets cookies, every chat, the ledger, sites visited once and every kept sign-in. Bookmarks and settings stay.', el('button.btn.danger', { onclick: erase }, 'Erase now')),
+    row('Erase everything', 'Closes all tabs and forgets cookies, every chat, the ledger, sites visited once, what the start page learned and every kept sign-in. Bookmarks and settings stay.', el('button.btn.danger', { onclick: erase }, 'Erase now')),
     el('h2', {}, 'Move to another Mac'), el('p', {}, 'A backup holds your bookmarks, settings and saved computers, encrypted with a password you choose. It never holds your API key, sign-ins, tabs or chats. Without the password nobody can open it, not even you.'),
     row('Save a backup', 'At least 10 characters.', el('div.stack', {}, bkPw, bkPw2), el('button.btn', { onclick: () => { if (bkPw.value !== bkPw2.value) return toast('The two passwords are not the same'); if (bkPw.value.length < 10) return toast('Use a password of at least 10 characters'); post('backup', { text: bkPw.value }); bkPw.value = bkPw2.value = ''; } }, 'Save backup')),
     row('Restore a backup', 'Adds its bookmarks to yours and replaces your settings.', bkIn, el('button.btn', { onclick: () => bkIn.value ? bkFile.click() : toast('Write the password of the backup first') }, 'Choose file'), bkFile),
@@ -897,7 +949,7 @@ function drawLoads() {
 
 // ---- tour
 const TOUR = [
-  ['shield', 'Private from the start', 'Cookies stay in memory and go when you leave a site. Trackers and dangerous sites are blocked. There is no history list, and nothing is sent anywhere without being listed in the privacy ledger.', '#shield'],
+  ['shield', 'Private from the start', 'Cookies stay in memory and go when you leave a site. Trackers and dangerous sites are blocked. There is no list of the pages you visit, and nothing is sent anywhere without being listed in the privacy ledger.', '#shield'],
   ['chat', 'An assistant that does things', 'Ask a question, or tell it what to do: “Compare these three laptops”, “Fill in this form with me”. It asks before it reads a site, and before anything big. It runs on your own OpenRouter key, or on an AI on this Mac.', '#aside'],
   ['spark', 'Pictures, speech, video and more', 'Choose another kind of AI here and fill in its form. The expected cost is shown before you press the button. Or simply ask for a picture in the chat.', '#other'],
   ['star-on', 'One button for bookmarks', 'Keep a page, save it for later, or visit it once and forget it. Drag bookmarks to reorder them, or onto a folder.', '#star'],
@@ -1412,8 +1464,9 @@ window.kc = {
   pageText(d) { if (pageAsk?.id === d.id) pageAsk.done(d); },
   estimate(d) { const e = $('#est'); if (e && d.id === estId) e.textContent = 'Cost: ' + d.text.replace(/^About/, 'about'); },
   local(d) { localMsg = d.error || `Found ${d.found} ${d.found === 1 ? 'AI' : 'AIs'}. Choose one in the model list, under This Mac.`; models = null; if (panel === 'settings') drawSettings(); else toast(localMsg); },
+  start(d) { begun = d; drawStart(); }, askHome: () => typeHome(),
   settings(d) { const first = !S; const had = S?.localAI; S = d.s; slots = d.slots; version = d.version; if (first) { width = S.sidebarWidth; if (!S.toured && !panel) setTimeout(() => panel || show('tour')); } if (had !== undefined && had !== S.localAI) models = null; if (!$('#past').hidden) drawPast(); $('#appr').value = S.approval; drawModel(); if (panel === 'settings') drawSettings(); draw(); },
-  book(d) { book = d; drawFavs(); drawMarks(); if (panel === 'settings') drawSettings(); },
+  book(d) { book = d; drawFavs(); drawStart(); drawMarks(); if (panel === 'settings') drawSettings(); },
   term(d) {
     if (d.gone) { const t = T.get(d.tab); if (t) { t.x.dispose(); t.box.remove(); T.delete(d.tab); } return; }
     const t = termOf(d.tab);
@@ -1426,7 +1479,7 @@ window.kc = {
   termRead(d) { const t = T.get(d.tab), say = s => post('termText', { id: d.id, text: s }); if (!t) say(''); else t.x.write('', () => say(termText(t, d.what))); },
   computers(d) { computers = d.list || []; if (panel === 'remote') drawRemote(); },
   nearby(d) { near = d; if (panel === 'remote') drawRemote(); },
-  homepage(u) { homepage = u; $('#homeb').title = 'Home page' + (u ? ': ' + u : '') + ' (⇧⌘H). Right-click to change it'; if (panel === 'settings') drawSettings(); },
+  homepage(u) { homepage = u; $('#webb').title = 'Internet home' + (u ? ': ' + u : '') + ' (⌃⌘H). Right-click to change it'; if (panel === 'settings') drawSettings(); },
   results(d) { results = d.results || {}; tips = d.tips || []; if (panel === 'settings') drawSettings(); },
   tip(t) {
     const c = el('div.card.tip', {}, el('b', {}, `${shortName(t.model)} may suit you better for ${slots.find(s => s.id === t.slot)?.name || t.slot}`), el('p', {}, `It ${t.why}.`), el('div.acts', {}, el('button.btn.pri', { onclick: () => { useTip(t); c.remove(); } }, 'Use it'), el('button.btn', { onclick: () => c.remove() }, 'Not now')));

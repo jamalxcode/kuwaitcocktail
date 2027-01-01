@@ -7,7 +7,8 @@ import (
 	"github.com/jamalxcode/kuwaitcocktail/internal/agent"
 )
 
-// The home page is the one that comes with the browser, or a website the user chose.
+// There are two home buttons: local home is the start page that comes with the browser,
+// and Internet home is a website the user chose.
 // It tells something about the user, so it is encrypted rather than in the settings file.
 const homeName = "homepage"
 
@@ -17,7 +18,7 @@ func (a *App) openHome() {
 	}
 }
 
-// setHome takes an address as typed; empty goes back to the browser's own page.
+// setHome takes an address as typed; empty clears it.
 // Call with mu held.
 func (a *App) setHome(text string) {
 	u := ""
@@ -40,21 +41,28 @@ func (a *App) setHome(text string) {
 
 func (a *App) sendHome() { a.toUI("homepage", a.homepage) }
 
-// home shows the home page in place of the page in use. Back, or Reopen for the
-// browser's own page, returns to it. A terminal keeps its tab. Call with mu held.
-func (a *App) home() {
-	t := a.get(a.active)
-	if u := a.homepage; u != "" {
-		if t == nil || t.Term != "" {
-			a.open(u, true, a.active)
-			return
-		}
-		t.typed, t.linked = true, false
-		a.navigate(t, u)
-		delete(a.public, t.container) // the user is using this tab now
-		a.show()
+// web opens the website chosen as Internet home in place of the page in use. Call with
+// mu held.
+func (a *App) web() {
+	t, u := a.get(a.active), a.homepage
+	if u == "" {
+		a.toUI("askHome", nil)
 		return
 	}
+	if t == nil || t.Term != "" {
+		a.open(u, true, a.active)
+		return
+	}
+	t.typed, t.linked = true, false
+	a.navigate(t, u)
+	delete(a.public, t.container) // the user is using this tab now
+	a.show()
+}
+
+// home shows the start page in place of the page in use, which Reopen brings back. A
+// terminal keeps its tab. Call with mu held.
+func (a *App) home() {
+	t := a.get(a.active)
 	if t == nil || t.URL == "" && t.Term == "" {
 		a.show()
 		return

@@ -785,17 +785,21 @@ func main() {
 		time.Sleep(300 * time.Millisecond)
 		home := front()
 		check(home.URL == "" && home.ID != two[1], "the home button shows the home page", home)
-		shot(host, 0, out+"/home.jpg")
-		host.EvalUI("setHome('" + shop.URL + "/popup'); post('home')")
+		startPage(host, app, peek, out)
+		host.EvalUI("$('#webb').click()")
+		time.Sleep(300 * time.Millisecond)
+		got = peek("$('#pop').innerText")
+		check(strings.Contains(got, "Which website") && front().ID == home.ID, "Internet home asks for its address first", got)
+		host.EvalUI("closeMenu(); setHome('" + shop.URL + "/popup'); post('web')")
 		for range 50 {
 			if time.Sleep(100 * time.Millisecond); front().Title == "Details" {
 				break
 			}
 		}
 		check(front().Title == "Details" && front().ID == home.ID, "a chosen home page opens in the same tab", front())
-		host.EvalUI("$('#homeb').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))")
+		host.EvalUI("$('#webb').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))")
 		got = peek("$('#pop').innerText.replace(/\\s+/g, ' ')")
-		check(strings.Contains(got, "own page") && !strings.Contains(got, "Make this page"), "its menu changes it", got)
+		check(strings.Contains(got, "Clear it") && !strings.Contains(got, "Make this page"), "its menu changes it", got)
 		shot(host, 0, out+"/home-menu.jpg")
 		host.EvalUI("closeMenu(); show('settings'); document.querySelector('.hp').scrollIntoView({ block: 'center' })")
 		time.Sleep(300 * time.Millisecond)

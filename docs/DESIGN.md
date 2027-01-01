@@ -119,6 +119,11 @@ Other files are locked to this Mac's Secure Enclave, which a move to another Mac
 ### Each window has its own interface
 Windows share tabs, bookmarks, settings and one assistant in Go; each shows its own subset of the tabs. Moving a tab moves its live page. **Cost:** terminals live in the interface of their window and cannot move.
 
+### The start page sorts at home
+A personal page usually means an account that knows its user. Here the publishers' public feeds are fetched the same way whatever the user reads, and ranking happens on the Mac: words from page titles that came up more than once, sites used, freshness, and some variety. Asking a news search for the user's interests would have given better matches and told a stranger what they are. Counts fade instead of being dated lists, so the file says what matters now and not what was visited when. The directory is part of the app for the same reason.
+
+Local home and Internet home are two buttons because one button that did either depended on a setting nobody remembers.
+
 ## Testing
 
 - **Unit tests** cover policy, consent, routing, bookmarks, cookie rules and settings, and run with Go's race detector.

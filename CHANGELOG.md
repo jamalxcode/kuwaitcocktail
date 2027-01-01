@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12.0 – 2027-01-01
+
+Added
+- A personal start page, without an account: the sites you use most, news sorted by what you read about, your bookmarks, a note, and a directory of useful websites with the shelves you use first. Choose its parts, news topics and feeds of your own with the gear. It begins with the visits your bookmarks have counted.
+- Two home buttons: the house opens your start page (*local home*, ⇧⌘H), the globe opens a website of your choice (*Internet home*, ⌃⌘H). A home page chosen earlier is now Internet home.
+
+Privacy
+- To know what you use, the browser counts site visits and words from page titles. They are encrypted on this Mac, never sent, and older use fades. Searches, pages opened *only once*, pages the AI opens and devices at home are left out; mail, bank, chat and health sites count as visits only. *Learn what I use* turns it off and forgets it; *Erase everything* clears it too.
+- Headlines come straight from the publishers, without cookies, at most every half hour while you look at the page. Which ones are fetched depends only on the topics you choose, never on what you read. Each time is listed in the privacy ledger.
+
 ## 0.11.1 – 2027-01-01
 
 Fixed

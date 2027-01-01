@@ -110,7 +110,7 @@ One button in the address bar (⌘D), four choices:
 | Choice | What happens |
 | --- | --- |
 | Keep forever | Stays until you remove it. The menu then also offers **Stay signed in here** |
-| Save for later | Waits on the home page until you open it again |
+| Save for later | Waits on the start page until you open it again |
 | Visit once | When the tab closes, its cookies and data go at once, the visit is not counted and the tab cannot be reopened |
 | Forget completely | Removes the site's bookmarks, visits, cookies and stored data, and closes its tabs. Asks first |
 
@@ -123,6 +123,13 @@ The rest is automatic. A website you visit twice, at least 30 minutes apart, is 
 **Folders and order.** Drag a bookmark to another place, or onto a folder. Right-click one to rename, file or remove it; the bookmark menu can file the page too.
 
 **Import and export** are in Settings. Import reads Safari, Chrome, Opera, Opera GX, Firefox, Edge, Brave, Vivaldi, Arc and Chromium on this Mac, or an exported bookmarks file. It reads only bookmarks, only when you press the button, and skips those you have. macOS protects Safari's: if it refuses, use *File → Export* in Safari and import that file. Export writes the standard HTML file, which is not encrypted.
+
+## Start page and the two home buttons
+
+- **Local home** (the house, ⇧⌘H) opens your start page; so do new tabs. It needs no account.
+- **Internet home** (the globe, ⌃⌘H) opens a website you choose. The first press asks for it; right-click to change it.
+
+The start page shows the sites you use most, news, your bookmarks, a note, and a directory of useful websites with the shelves you use first. Point at a site and press × to leave it out. Words above the news are what you read about; press one to stop using it. The gear chooses the parts and news topics, and adds RSS or Atom feeds of your own.
 
 ## Moving to another Mac
 
@@ -164,7 +171,9 @@ Each site has its own colour and letter, used on its tab and bookmarks. Real sit
 - **Updates.** Once a day the browser asks GitHub for this project's changelog and lights up the update button in the tools bar if there is a newer version. Pressing it downloads that version from GitHub, checks the developer's signature, and installs it when you press *Restart now*. Nothing is downloaded or installed until you press. Each request is listed in the ledger and sends nothing about you beyond your IP address. *Settings → Look for updates every day* turns the daily check off; the button still works.
 - **OpenRouter routing** asks for zero-data-retention providers that do not train on requests. Both are on by default. No video model and few image models offer zero retention; their forms say so and need your permission for each request.
 - **Bookmarks** are encrypted on disk the same way as the API key. To notice a second visit, the file also lists the names of sites visited once and when, for up to 90 days; no page addresses or titles. *Settings → Bookmark websites I visit twice* turns this off and deletes the list; *Erase everything* deletes the list too. On a Mac without a Secure Enclave, bookmarks last only until you quit.
-- **No browsing history, telemetry, crash reports, search suggestions or favicon lookups.** On disk: your settings (`~/Library/Application Support/Kuwait Cocktail/settings.json`), encrypted bookmarks (`bookmarks.sealed`), sign-ins, tabs and chats if you chose to keep them (`signins.sealed`, `tabs.sealed`, `chats.sealed`), saved computers and model results (`computers.sealed`, `results.sealed`), downloads you accept, window size, WebKit's compiled block list, and the encrypted API key.
+- **The start page** learns on this Mac only. It keeps how often and when you last used a site, and words from page titles, encrypted in `start.sealed`; no addresses of pages. Half of a count is gone after two weeks, half of a word after three. Searches, *Visit once* tabs, pages the AI opens and devices at home are left out, and mail, bank, chat and health sites count as visits only. *Settings → Learn what I use* turns it off and forgets it; *Erase everything* clears it too, and *Forget completely* removes that site's count.
+- **News** comes straight from the publishers (hnrss.org for Hacker News), without cookies, at most every half hour while the start page is open. They see your IP address. The topics you choose decide what is fetched, never what you read, and each time is in the ledger. *Settings → News on the start page* turns it off.
+- **No list of visited pages, telemetry, crash reports, search suggestions or favicon lookups.** On disk: your settings (`~/Library/Application Support/Kuwait Cocktail/settings.json`), encrypted bookmarks (`bookmarks.sealed`), sign-ins, tabs and chats if you chose to keep them (`signins.sealed`, `tabs.sealed`, `chats.sealed`), saved computers and model results (`computers.sealed`, `results.sealed`), downloads you accept, window size, WebKit's compiled block list, and the encrypted API key.
 - **Fraudulent-site warnings are off**, because they send partial hashed addresses to a safe-browsing service. Turn them on in Settings if you prefer that protection.
 
 ### How the API key is stored
@@ -181,7 +190,7 @@ Websites you visit still see your IP address and make their own requests. The sh
 
 ## Shortcuts
 
-⌘T new tab · ⌘N new window · ⌥⌘L downloads · ⌥⌘S save or record · ⌥⌘T terminal · ⌥⌘R remote computers · ⌘L address · ⇧⌘H home page · ⌘E AI sidebar · ⌘. stop AI · ⌘D bookmark · ⌘F find · ⇧⌘T reopen tab · ⇧⌘L ledger · ⇧⌘B bookmark bar · ⇧⌘K tools bar · ⇧⌘⌫ erase everything
+⌘T new tab · ⌘N new window · ⌥⌘L downloads · ⌥⌘S save or record · ⌥⌘T terminal · ⌥⌘R remote computers · ⌘L address · ⇧⌘H local home · ⌃⌘H Internet home · ⌘E AI sidebar · ⌘. stop AI · ⌘D bookmark · ⌘F find · ⇧⌘T reopen tab · ⇧⌘L ledger · ⇧⌘B bookmark bar · ⇧⌘K tools bar · ⇧⌘⌫ erase everything
 
 ## Code
 

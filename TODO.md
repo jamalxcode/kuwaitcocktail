@@ -15,6 +15,7 @@ Open work, most useful first within each group. Finished work is in the [changel
 - [ ] Try remote terminals against a real second Mac and a Windows PC.
 - [ ] Check by hand with a real mouse: dragging tabs and bars, resizing the sidebar, full screen.
 - [ ] Confirm that long tasks continue while the screen is locked.
+- [ ] Watch whether the news order feels right after some weeks of real use.
 
 ## Later
 

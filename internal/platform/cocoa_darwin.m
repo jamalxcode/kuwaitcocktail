@@ -766,7 +766,8 @@ static void buildMenu(void) {
   item(m, @"Stop AI", @"stopai", @".", C);
   [m addItem:NSMenuItem.separatorItem];
   item(m, @"Reload", @"reload", @"r", C);
-  item(m, @"Home Page", @"home", @"h", C | Sh);
+  item(m, @"Local Home", @"home", @"h", C | Sh);
+  item(m, @"Internet Home", @"web", @"h", C | Ct);
   item(m, @"Actual Size", @"zoomreset", @"0", C);
   item(m, @"Zoom In", @"zoomin", @"=", C);
   item(m, @"Zoom Out", @"zoomout", @"-", C);

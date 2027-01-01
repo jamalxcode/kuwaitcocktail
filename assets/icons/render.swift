@@ -241,6 +241,16 @@ func make(_ name: String) -> (SCNNode, V) {
         n.addChildNode(node(box(0.62, 0.95, 0.12, 0.05), gloss(0x2f6fd0), V(0, -0.78, 0.47)))
         n.addChildNode(node(SCNSphere(radius: 0.07), gloss(0xffbe1a), V(0.18, -0.8, 0.56)))
         return (n, V(0.2, -0.32, 0))
+    case "globe":
+        let sea = SCNSphere(radius: 1.25); sea.segmentCount = 96
+        n.addChildNode(node(sea, gloss(0x2f86e0)))
+        for (x, y, rx, ry) in [(-0.45, 0.5, 0.5, 0.36), (-0.2, -0.35, 0.3, 0.5), (0.62, 0.3, 0.3, 0.42), (0.6, -0.62, 0.24, 0.16)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
+            let z = (1.25 * 1.25 - x * x - y * y).squareRoot(), s = SCNSphere(radius: 1); s.segmentCount = 64
+            let l = node(s, gloss(0x3fae49), V(x * 0.97, y * 0.97, z * 0.97), V(-asin(y / 1.25), asin(x / 1.25), 0)); l.scale = V(rx, ry, 0.09); n.addChildNode(l)
+        }
+        n.addChildNode(node(ring(1.5, 0.09), chrome(), V(0, 0, 0), V(half, 0, 0)))
+        n.addChildNode(node(cyl(0.1, 0.3), chrome(), V(0, -1.6, 0))); n.addChildNode(node(cone(0.3, 0.75, 0.22), mat(0x8a3b22, rough: 0.2, coat: 1), V(0, -1.8, 0)))
+        return (n, V(0.15, -0.25, 0.25))
     case "star", "star-on":
         let p = (0..<10).map { i -> (CGFloat, CGFloat) in let a = half + CGFloat(i) * .pi / 5, r: CGFloat = i % 2 == 0 ? 1.5 : 0.72; return (r * cos(a), r * sin(a)) }
         n.addChildNode(node(solid(poly(p), 0.6, 0.2), name == "star" ? mat(0xc9d2d8, metal: 0.7, rough: 0.22, coat: 1) : mat(0xffbe1a, metal: 0.3, rough: 0.18, coat: 1)))
@@ -364,7 +374,7 @@ let studio = NSImage(size: NSSize(width: 1024, height: 512), flipped: false) { r
 
 let out = CommandLine.arguments[1], big = 512
 let bar = ["find", "out", "in", "print", "spark", "term", "remote", "undo", "list", "trash", "update", "tabs-low", "tabs-top", "side-left", "side-right", "view-one", "view-grid", "view-cols", "view-rows", "view-main", "load", "film", "float", "window"]
-let small = ["back", "fwd", "down", "up", "x", "plus", "ok", "stop", "re", "shield", "shield-bad", "star", "star-on", "clock", "ghost", "key", "bell", "no", "gear", "new", "chat", "house", "mic", "folder", "compare", "chats"]
+let small = ["back", "fwd", "down", "up", "x", "plus", "ok", "stop", "re", "shield", "shield-bad", "star", "star-on", "clock", "ghost", "key", "bell", "no", "gear", "new", "chat", "house", "globe", "mic", "folder", "compare", "chats"]
 let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
 for name in bar + small {
     let size = bar.contains(name) ? 128 : 88, edge = size / 22

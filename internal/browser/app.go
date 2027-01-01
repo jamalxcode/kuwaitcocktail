@@ -20,6 +20,7 @@ import (
 	"github.com/jamalxcode/kuwaitcocktail/internal/platform"
 	"github.com/jamalxcode/kuwaitcocktail/internal/privacy"
 	"github.com/jamalxcode/kuwaitcocktail/internal/settings"
+	"github.com/jamalxcode/kuwaitcocktail/internal/start"
 	"github.com/jamalxcode/kuwaitcocktail/internal/ui"
 )
 
@@ -81,7 +82,9 @@ type App struct {
 	keeper
 	terminals
 	scores
-	homepage string // "" for the browser's own
+	homepage string // what the Internet home button opens; "" until chosen
+	habits   *start.Use
+	news     news
 	shield
 	saver
 	madeMu   sync.Mutex
@@ -118,6 +121,7 @@ func New(h platform.Host, st *settings.Store, sec platform.Secrets, api string) 
 	a.openComputers()
 	a.openResults()
 	a.openHome()
+	a.openStart()
 	a.openChats()
 	return a
 }
@@ -427,6 +431,9 @@ func (a *App) Erase() {
 	a.mu.Unlock()
 	a.Ledger.Clear()
 	a.Book.ForgetVisits()
+	a.habits.Forget()
+	a.saveStart()
+	go a.sendStart()
 	a.sendBook()
 	a.Store.Update(func(s *settings.Settings) { // pinned AIs are a setting, the rest a trace of use
 		s.AIs = slices.DeleteFunc(s.AIs, func(x settings.AI) bool { return !x.Pin })
@@ -638,6 +645,10 @@ func (a *App) menu(cmd string) {
 		}
 	case "reopen":
 		a.reopen()
+	case "web":
+		a.toUI("closePanels", nil)
+		a.overlay = false
+		a.web()
 	case "home":
 		a.overlay = false
 		a.toUI("closePanels", nil)
@@ -724,7 +735,7 @@ func (a *App) handle(win int, raw string) {
 	}
 	w := a.wins[win]
 	a.mu.Unlock()
-	if a.chatCommand(c.Cmd, c.ID, c.Text, c.On, c.Value) || a.backupCommand(c.Cmd, c.Text, c.Value) || a.termCommand(c.Cmd, c.Tab, c.ID, c.Text, c.Value) || a.makeCommand(win, c.Cmd, c.ID, c.Text, c.Value) || a.mediaCommand(win, c.Cmd, c.ID, c.Text, c.On) || a.torrentCommand(win, c.Cmd, c.Text) {
+	if a.chatCommand(c.Cmd, c.ID, c.Text, c.On, c.Value) || a.backupCommand(c.Cmd, c.Text, c.Value) || a.startCommand(c.Cmd, c.Text, c.On, c.Value) || a.termCommand(c.Cmd, c.Tab, c.ID, c.Text, c.Value) || a.makeCommand(win, c.Cmd, c.ID, c.Text, c.Value) || a.mediaCommand(win, c.Cmd, c.ID, c.Text, c.On) || a.torrentCommand(win, c.Cmd, c.Text) {
 		return
 	}
 	switch c.Cmd {
@@ -833,6 +844,10 @@ func (a *App) handle(win int, raw string) {
 		if !a.Store.Get().AutoBookmarks {
 			a.Book.ForgetVisits()
 		}
+		if was.LearnUse && !a.Store.Get().LearnUse {
+			a.habits.Forget()
+			a.saveStart()
+		}
 		a.mu.Lock()
 		a.keepTabs()
 		a.mu.Unlock()
@@ -930,6 +945,8 @@ func (a *App) handle(win int, raw string) {
 		}
 	case "home":
 		a.home()
+	case "web":
+		a.web()
 	case "setHome":
 		a.setHome(c.Text)
 	case "nav":

@@ -93,6 +93,10 @@ type Settings struct {
 	Latest        string            `json:"latest"`      // newest version seen
 	ReopenTabs    bool              `json:"reopenTabs"`
 	AutoBookmarks bool              `json:"autoBookmarks"` // save a website on its second visit
+	LearnUse      bool              `json:"learnUse"`      // put what is used most first on the start page
+	News          bool              `json:"news"`          // headlines on the start page
+	NewsOff       map[string]bool   `json:"newsOff"`       // topics not wanted
+	StartOff      map[string]bool   `json:"startOff"`      // parts of the start page not wanted
 	Favorites     []Favorite        `json:"favorites"`     // moved to the encrypted bookmarks; read once
 }
 
@@ -100,7 +104,7 @@ func Defaults() Settings {
 	s := Settings{
 		Model: "auto", Router: "anthropic/claude-haiku-5.5", Slots: map[string]string{},
 		Approval: ApproveSensitive, AskShare: true, HidePersonal: true, ZDR: true, DenyTraining: true,
-		Search: "duckduckgo", BlockTrackers: true, BlockAds: true, HideBanners: true, Disguise: true, CookieMinutes: 5, SidebarWidth: 400, AutoBookmarks: true, TaskLimit: 1, AutoUpdate: true,
+		Search: "duckduckgo", BlockTrackers: true, BlockAds: true, HideBanners: true, Disguise: true, CookieMinutes: 5, SidebarWidth: 400, AutoBookmarks: true, TaskLimit: 1, AutoUpdate: true, LearnUse: true, News: true, NewsOff: map[string]bool{}, StartOff: map[string]bool{},
 		Lists: map[string]bool{"threats": true, "shops": true, "ads": true}, ListUpdates: true, Mistypes: true, ShortLinks: true, HomeShield: true,
 		BookmarkBar: "top", ToolsBar: "left", TabBar: "bottom", TabLayout: "one",
 		Favorites: []Favorite{}, AIs: []AI{}, Language: "English", LocalURL: "http://127.0.0.1:11434",
@@ -213,6 +217,7 @@ func (st *Store) Get() Settings {
 	defer st.mu.Unlock()
 	s := st.s
 	s.Lists = maps.Clone(st.s.Lists)
+	s.NewsOff, s.StartOff = maps.Clone(st.s.NewsOff), maps.Clone(st.s.StartOff)
 	s.Slots = map[string]string{}
 	for k, v := range st.s.Slots {
 		s.Slots[k] = v

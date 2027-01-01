@@ -159,6 +159,15 @@ func (a *App) track(t *tab) {
 		if !ai && !slices.Contains(t.saved, k) {
 			a.Book.Opened(t.URL)
 		}
+		if !ai && !t.Once {
+			time.AfterFunc(stay, func() {
+				a.mu.Lock()
+				defer a.mu.Unlock()
+				if a.get(t.ID) == t && !t.Once && t.Err == "" && t.page == k && bookmarks.Key(t.URL) == k {
+					a.learn(t, false)
+				}
+			})
+		}
 	}
 	if site == t.site {
 		return
@@ -172,8 +181,11 @@ func (a *App) track(t *tab) {
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		// A search engine is used daily anyway; the address bar already leads there.
-		if a.get(t.ID) != t || t.Once || t.Err != "" || t.site != site || privacy.Site(t.URL) != site ||
-			!s.AutoBookmarks || site == privacy.Site(Resolve("a b", s.Search)) {
+		if a.get(t.ID) != t || t.Once || t.Err != "" || t.site != site || privacy.Site(t.URL) != site {
+			return
+		}
+		a.learn(t, true)
+		if !s.AutoBookmarks || site == privacy.Site(Resolve("a b", s.Search)) {
 			return
 		}
 		if t.undo == nil {
@@ -335,6 +347,8 @@ func (a *App) remind() {
 // forget removes every trace of a site: bookmarks, visits, its open tabs,
 // reopenable tabs, cookies and storage. Call with mu held.
 func (a *App) forget(site string) {
+	a.habits.Drop(site)
+	a.saveStart()
 	if site == "" {
 		return
 	}
