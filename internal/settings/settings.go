@@ -92,17 +92,23 @@ type Settings struct {
 	LastCheck     int64             `json:"lastCheck"`   // Unix time
 	Latest        string            `json:"latest"`      // newest version seen
 	ReopenTabs    bool              `json:"reopenTabs"`
+	SleepMinutes  int               `json:"sleepMinutes"`  // close pages nobody looks at; 0 never
+	FreeCopy      bool              `json:"freeCopy"`      // copying and right-click work everywhere
+	Preload       bool              `json:"preload"`       // fetch a page when its link is pointed at
+	SkipSponsors  bool              `json:"skipSponsors"`  // in YouTube videos
 	AutoBookmarks bool              `json:"autoBookmarks"` // save a website on its second visit
 	LearnUse      bool              `json:"learnUse"`      // put what is used most first on the start page
 	News          bool              `json:"news"`          // headlines on the start page
 	NewsOff       map[string]bool   `json:"newsOff"`       // topics not wanted
+	City          string            `json:"city"`          // for prayer times; empty goes by the time zone
 	StartOff      map[string]bool   `json:"startOff"`      // parts of the start page not wanted
 	Favorites     []Favorite        `json:"favorites"`     // moved to the encrypted bookmarks; read once
 }
 
 func Defaults() Settings {
 	s := Settings{
-		Model: "auto", Router: "anthropic/claude-haiku-5.5", Slots: map[string]string{},
+		SleepMinutes: 30,
+		Model:        "auto", Router: "anthropic/claude-haiku-5.5", Slots: map[string]string{},
 		Approval: ApproveSensitive, AskShare: true, HidePersonal: true, ZDR: true, DenyTraining: true,
 		Search: "duckduckgo", BlockTrackers: true, BlockAds: true, HideBanners: true, Disguise: true, CookieMinutes: 5, SidebarWidth: 400, AutoBookmarks: true, TaskLimit: 1, AutoUpdate: true, LearnUse: true, News: true, NewsOff: map[string]bool{}, StartOff: map[string]bool{},
 		Lists: map[string]bool{"threats": true, "shops": true, "ads": true}, ListUpdates: true, Mistypes: true, ShortLinks: true, HomeShield: true,

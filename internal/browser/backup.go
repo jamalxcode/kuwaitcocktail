@@ -20,7 +20,7 @@ import (
 
 // A backup is for moving to another Mac. What this Mac keeps is locked to its Secure
 // Enclave, so a backup is encrypted with a password instead. It holds bookmarks,
-// settings and saved computers, never the API key, sign-ins, tabs or chats.
+// settings, saved computers and the start page, never the API key, sign-ins, tabs or chats.
 
 type backupFile struct {
 	App    string `json:"app"`
@@ -37,6 +37,7 @@ type backupData struct {
 	Settings  json.RawMessage `json:"settings"`
 	Bookmarks string          `json:"bookmarks"`
 	Computers []computer      `json:"computers"`
+	Start     string          `json:"start,omitempty"`
 }
 
 const (
@@ -63,7 +64,7 @@ func (a *App) backup(password string) ([]byte, error) {
 	}
 	s := a.Store.Get()
 	s.LastCheck, s.Latest = 0, ""
-	d := backupData{Made: time.Now(), Bookmarks: a.Book.Save()}
+	d := backupData{Made: time.Now(), Bookmarks: a.Book.Save(), Start: a.habits.Save()}
 	d.Settings, _ = json.Marshal(s)
 	a.mu.Lock()
 	d.Computers = append(d.Computers, a.computers...)
@@ -113,6 +114,8 @@ func (a *App) restore(password string, file []byte) (added int, err error) {
 		json.Unmarshal(d.Settings, s)
 		s.LastCheck, s.Latest, s.Toured = now.LastCheck, now.Latest, true
 	})
+	a.habits.Merge(d.Start)
+	a.saveStart()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	for _, c := range d.Computers {
@@ -149,10 +152,11 @@ func (a *App) backupCommand(cmd, password string, value json.RawMessage) bool {
 			}
 			a.sendSettings()
 			a.sendBook()
+			a.sendStart()
 			a.mu.Lock()
 			a.show()
 			a.mu.Unlock()
-			a.toUI("notice", fmt.Sprintf("Restored your settings and %d new bookmarks", n))
+			a.toUI("notice", fmt.Sprintf("Restored your settings, start page and %d new bookmarks", n))
 		}()
 	case "importList":
 		home, _ := os.UserHomeDir()

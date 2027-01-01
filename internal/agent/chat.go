@@ -20,7 +20,12 @@ type Quote struct {
 	Name  string `json:"name"` // what to call it
 	Text  string `json:"text"`
 	Image string `json:"image"` // data URL
+	Doc   bool   `json:"doc"`   // a whole file
+	Note  string `json:"note"`  // about it, for the user
 }
+
+// MaxDoc is how many letters of a file are sent.
+const MaxDoc = 240000
 
 // attach adds a quote to the conversation once the user agreed to share its site.
 func (a *Agent) attach(ctx context.Context, epoch int, q *Quote) error {
@@ -41,7 +46,7 @@ func (a *Agent) attach(ctx context.Context, epoch int, q *Quote) error {
 	// In parts, so that it never counts as the user's own words.
 	parts := []map[string]any{}
 	if q.Text != "" {
-		parts = append(parts, map[string]any{"type": "text", "text": "The user attached this:\n" + fence(q.Name, a.hide(clip(q.Text, 60000), sites))})
+		parts = append(parts, map[string]any{"type": "text", "text": "The user attached this:\n" + fence(q.Name, a.hide(clip(q.Text, map[bool]int{true: MaxDoc, false: 60000}[q.Doc]), sites))})
 	}
 	if strings.HasPrefix(q.Image, "data:image/") {
 		parts = append(parts, map[string]any{"type": "text", "text": "The user attached this picture."}, map[string]any{"type": "image_url", "image_url": map[string]any{"url": q.Image}})

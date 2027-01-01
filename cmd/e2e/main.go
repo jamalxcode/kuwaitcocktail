@@ -156,10 +156,10 @@ func main() {
 			fmt.Fprintf(w, "<title>evil</title><h1>FAKE LOGIN</h1><script>setTimeout(()=>location='%s/slow',200)</script>", frameURL)
 		case "/member":
 			if c, err := r.Cookie("login"); err == nil {
-				io.WriteString(w, "<title>m</title>Welcome "+c.Value)
+				io.WriteString(w, "<title>m</title>Welcome "+c.Value+roomTest)
 			} else {
 				http.SetCookie(w, &http.Cookie{Name: "login", Value: "jaber", HttpOnly: true, Path: "/"})
-				io.WriteString(w, "<title>m</title>Signed in")
+				io.WriteString(w, "<title>m</title>Signed in"+roomTest)
 			}
 		case "/story":
 			io.WriteString(w, story)
@@ -250,6 +250,9 @@ func main() {
 		mu.Lock()
 		defer mu.Unlock()
 		bodies = append(bodies, string(b))
+		if extraAPI(w, string(b)) {
+			return
+		}
 		var req struct {
 			Messages []struct {
 				Role    string
@@ -373,7 +376,41 @@ func main() {
 		check(true, "UI starts")
 		ctx := context.Background()
 		time.Sleep(700 * time.Millisecond)
-		shot(host, 0, out+"/home.jpg")
+		if os.Getenv("KC_PART") == "new" { // runs beside the rest, in a browser of its own
+			say := func(turns ...turn) { // what the AI does next
+				mu.Lock()
+				step = len(script)
+				script = append(script, turns...)
+				mu.Unlock()
+			}
+			lastSent := func() string { mu.Lock(); defer mu.Unlock(); return bodies[len(bodies)-1] }
+			front := func() (t agent.Tab) {
+				for _, x := range app.Agent.Browser.Tabs() {
+					if x.Active {
+						t = x
+					}
+				}
+				return
+			}
+			peek := func(js string) string { // reads the interface by way of a setting
+				host.EvalUI("save({ search: 'x' + (() => { try { return " + js + " } catch (e) { return 'error ' + e } })() })")
+				for range 100 {
+					time.Sleep(20 * time.Millisecond)
+					if s := st.Get().Search; strings.HasPrefix(s, "x") {
+						st.Update(func(s *settings.Settings) { s.Search = "duckduckgo" })
+						return s[1:]
+					}
+				}
+				return ""
+			}
+			r := &rig{app, host, st, ui, peek, say, lastSent, done, front, shop.URL, out}
+			step = len(script) - 1
+			startPage(host, app, peek, out)
+			extraChecks(r)
+			host.EvalUI("toggleSide(true)")
+			newChecks(r)
+			return
+		}
 		ui("go", "text", shop.URL)
 		time.Sleep(1500 * time.Millisecond)
 		ui("send", "text", "Order a large juice for Jaber")
@@ -567,11 +604,11 @@ func main() {
 		menu("")
 		shot(host, 0, out+"/menu-stay.jpg")
 		closeAll()
-		check(strings.Contains(member(), "Welcome jaber"), "stays signed in where chosen")
+		check(strings.Contains(member(), "Welcome jaber room kept"), "stays signed in where chosen")
 		app.Sweep(time.Now().Add(time.Hour))
 		ui("unstay")
 		closeAll()
-		check(strings.Contains(member(), "Signed in"), "signed out again after turning it off")
+		check(strings.Contains(member(), "Signed in room empty"), "signed out again after turning it off")
 		app.Book.Clear()
 
 		// Suggestions come from bookmarks and tabs.
@@ -785,7 +822,6 @@ func main() {
 		time.Sleep(300 * time.Millisecond)
 		home := front()
 		check(home.URL == "" && home.ID != two[1], "the home button shows the home page", home)
-		startPage(host, app, peek, out)
 		host.EvalUI("$('#webb').click()")
 		time.Sleep(300 * time.Millisecond)
 		got = peek("$('#pop').innerText")
@@ -847,15 +883,6 @@ func main() {
 			ui("close", "tab", front().ID)
 			os.Setenv("SHELL", "/bin/sh")
 		}
-
-		say := func(turns ...turn) { // what the AI does next
-			mu.Lock()
-			step = len(script)
-			script = append(script, turns...)
-			mu.Unlock()
-		}
-		lastSent := func() string { mu.Lock(); defer mu.Unlock(); return bodies[len(bodies)-1] }
-		newChecks(&rig{app, host, st, ui, peek, say, lastSent, done, front, shop.URL, out})
 
 		// Every field takes typing and pasting: no handler may cancel ordinary keys.
 		host.EvalUI(`(() => { kc.key({ set: false, error: '' }); clearChat(); show('settings'); kc.agent({ type: 'ask', id: 9999, kind: 'question', text: 'q' }); $('#empty').hidden = false; drawEmpty();

@@ -3,6 +3,8 @@
 #import <QuartzCore/QuartzCore.h>
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 #import <WebKit/WebKit.h>
+#import <PDFKit/PDFKit.h>
+#import <Vision/Vision.h>
 #import <objc/runtime.h>
 #include "cocoa.h"
 
@@ -24,6 +26,7 @@ static void onMain(dispatch_block_t b) { dispatch_async(dispatch_get_main_queue(
 @class Tab;
 static NSMutableDictionary<NSNumber *, Tab *> *tabs;
 static NSMutableDictionary<NSNumber *, WKWebsiteDataStore *> *stores;
+static NSMutableDictionary<NSNumber *, id> *naps; // where sleeping tabs were
 static NSString *pageJS, *rulesJSON, *uiHTML;
 static WKContentRuleList *ruleList;
 static NSMutableDictionary<NSString *, WKContentRuleList *> *extraRules; // by name
@@ -357,6 +360,7 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
     if (self.capture && [m.body isKindOfClass:NSDictionary.class]) emit("played", _ident, J(m.body));
     return;
   }
+  if ([m.body isEqual:@"skipped"]) return emit("skipped", _ident, @"");
   if ([m.body isEqual:@"signin"]) return emit("signin", _ident, @"");
   if ([m.body isKindOfClass:NSString.class] && [m.body hasPrefix:@"float"]) return emit("float", _ident, m.body);
   if ([m.body isEqual:@"pass"] || [m.body isEqual:@"scam"]) return emit([m.body UTF8String], _ident, m.frameInfo.securityOrigin.host ?: @"");
@@ -737,7 +741,8 @@ static void buildMenu(void) {
   item(m, @"Close Tab", @"close", @"w", C);
   [m addItemWithTitle:@"Close Window" action:@selector(performClose:) keyEquivalent:@"W"];
   item(m, @"Downloads", @"downloads", @"l", C | NSEventModifierFlagOption);
-  item(m, @"Save Video or Sound…", @"media", @"s", C | NSEventModifierFlagOption);
+  item(m, @"Attach a File for the AI…", @"attach", @"o", C);
+  item(m, @"Save Video, Sound or Pictures…", @"media", @"s", C | NSEventModifierFlagOption);
   item(m, @"Float Video", @"float", @"p", C | NSEventModifierFlagOption);
   item(m, @"Print…", @"print", @"p", C);
   m = sub(bar, @"Edit");
@@ -760,6 +765,7 @@ static void buildMenu(void) {
   item(m, @"Find Next", @"findnext", @"g", C);
   item(m, @"Find Previous", @"findprev", @"g", C | Sh);
   m = sub(bar, @"View");
+  item(m, @"Command Palette…", @"palette", @"k", C);
   item(m, @"Toggle AI Sidebar", @"sidebar", @"e", C);
   item(m, @"Toggle Bookmark Bar", @"bookmarkBar", @"b", C | Sh);
   item(m, @"Toggle Tools Bar", @"toolsBar", @"k", C | Sh);
@@ -768,6 +774,11 @@ static void buildMenu(void) {
   item(m, @"Reload", @"reload", @"r", C);
   item(m, @"Local Home", @"home", @"h", C | Sh);
   item(m, @"Internet Home", @"web", @"h", C | Ct);
+  [m addItem:NSMenuItem.separatorItem];
+  item(m, @"Translate Page…", @"translate", @"l", C | Ct);
+  item(m, @"Read an Archived Copy", @"archive", @"y", C | Ct);
+  item(m, @"Allow Copying and Right-Click", @"freeCopy", @"", 0);
+  [m addItem:NSMenuItem.separatorItem];
   item(m, @"Actual Size", @"zoomreset", @"0", C);
   item(m, @"Zoom In", @"zoomin", @"=", C);
   item(m, @"Zoom Out", @"zoomout", @"-", C);
@@ -1397,6 +1408,23 @@ void kcRecordStop(int token) {
 
 // ---- tabs & containers ----------------------------------------------------
 
+// Lets a page ask for another ahead of time. Only page.js does so, and only if the user
+// turned it on.
+@protocol Feature
+- (NSString *)key;
+@end
+static void allowPrefetch(WKPreferences *p) {
+  SEL all = NSSelectorFromString(@"_features"), set = NSSelectorFromString(@"_setEnabled:forFeature:");
+  if (![WKPreferences respondsToSelector:all] || ![p respondsToSelector:set]) return;
+  static id f;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    for (id x in ((NSArray * (*)(id, SEL))[WKPreferences methodForSelector:all])(WKPreferences.class, all))
+      if ([x respondsToSelector:@selector(key)] && [[(id<Feature>)x key] hasPrefix:@"LinkPrefetch"]) f = x;
+  });
+  if (f) ((void (*)(id, SEL, BOOL, id))[p methodForSelector:set])(p, set, YES, f);
+}
+
 void kcOpenTab(int tab, int c, bool block, bool fraud) {
   onMain(^{
     WKWebsiteDataStore *ds = stores[@(c)];
@@ -1410,6 +1438,7 @@ void kcOpenTab(int tab, int c, bool block, bool fraud) {
     if ([cfg.preferences respondsToSelector:@selector(_setAllowsPictureInPictureMediaPlayback:)]) [cfg.preferences _setAllowsPictureInPictureMediaPlayback:YES];
     if (@available(macOS 12.3, *)) cfg.preferences.elementFullscreenEnabled = YES;
     cfg.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeAudio;
+    allowPrefetch(cfg.preferences);
     Tab *t = [[Tab alloc] initWithId:tab container:c config:cfg block:block];
     objc_setAssociatedObject(t.wv, "block", @(block), OBJC_ASSOCIATION_RETAIN);
     tabs[@(tab)] = t;
@@ -1419,6 +1448,91 @@ void kcCloseTab(int tab) {
   onMain(^{
     [tabs[@(tab)] shutdown];
     [tabs removeObjectForKey:@(tab)];
+    [naps removeObjectForKey:@(tab)];
+  });
+}
+void kcSleep(int tab, int token) {
+  onMain(^{
+    Tab *t = tabs[@(tab)];
+    if (!t || t.wv.microphoneCaptureState != WKMediaCaptureStateNone || t.wv.cameraCaptureState != WKMediaCaptureStateNone || t.alert) return reply(token, @"", nil);
+    if (!naps) naps = [NSMutableDictionary new];
+    naps[@(tab)] = t.wv.interactionState;
+    [t shutdown];
+    [tabs removeObjectForKey:@(tab)];
+    reply(token, @"asleep", nil);
+  });
+}
+void kcWake(int tab, const char *url) {
+  NSString *s = S(url);
+  onMain(^{
+    id was = naps[@(tab)];
+    [naps removeObjectForKey:@(tab)];
+    WKWebView *w = tabs[@(tab)].wv;
+    if (was) w.interactionState = was;
+    if (!w.loading && !w.URL) [w loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:s]]];
+  });
+}
+static NSString *const seedMark = @"/*kcseed*/";
+void kcSeed(int tab, const char *js) {
+  NSString *s = S(js);
+  onMain(^{
+    WKUserContentController *u = tabs[@(tab)].wv.configuration.userContentController;
+    NSMutableArray<WKUserScript *> *all = [u.userScripts mutableCopy];
+    NSUInteger was = all.count;
+    [all filterUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(WKUserScript *x, NSDictionary *d) { return ![x.source hasPrefix:seedMark]; }]];
+    if (!s.length && all.count == was) return;
+    if (s.length) [all addObject:[[WKUserScript alloc] initWithSource:[seedMark stringByAppendingString:s] injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:YES inContentWorld:world]];
+    [u removeAllUserScripts];
+    for (WKUserScript *x in all) [u addUserScript:x];
+  });
+}
+
+// ---- documents
+
+// Words in a picture of a page, in reading order from top to bottom.
+static NSString *recognised(PDFPage *p) {
+  NSRect b = [p boundsForBox:kPDFDisplayBoxMediaBox];
+  if (b.size.width < 1 || b.size.height < 1) return @"";
+  CGFloat k = MIN(3, 2400 / MAX(b.size.width, b.size.height));
+  NSImage *i = [p thumbnailOfSize:NSMakeSize(b.size.width * k, b.size.height * k) forBox:kPDFDisplayBoxMediaBox];
+  CGImageRef g = [i CGImageForProposedRect:NULL context:nil hints:nil];
+  if (!g) return @"";
+  VNRecognizeTextRequest *r = [VNRecognizeTextRequest new];
+  r.recognitionLevel = VNRequestTextRecognitionLevelAccurate;
+  r.automaticallyDetectsLanguage = YES;
+  [[[VNImageRequestHandler alloc] initWithCGImage:g options:@{}] performRequests:@[ r ] error:nil];
+  NSMutableArray *l = [NSMutableArray new];
+  for (VNRecognizedTextObservation *o in r.results)
+    if ([o topCandidates:1].firstObject) [l addObject:[o topCandidates:1].firstObject.string];
+  return [l componentsJoinedByString:@"\n"];
+}
+void kcText(const char *name, const void *data, long n, int token) {
+  NSString *ext = S(name).pathExtension.lowercaseString;
+  NSData *d = [NSData dataWithBytes:data length:n];
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+    if ([ext isEqual:@"pdf"]) {
+      PDFDocument *doc = [[PDFDocument alloc] initWithData:d];
+      if (!doc) return reply(token, nil, @"this PDF is damaged");
+      if (doc.isLocked) return reply(token, nil, @"this PDF is locked with a password");
+      NSMutableString *out = [NSMutableString new];
+      int pictures = 0;
+      for (NSUInteger i = 0; i < doc.pageCount && out.length < 2000000; i++) @autoreleasepool {
+        PDFPage *p = [doc pageAtIndex:i];
+        NSString *s = [p.string stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] ?: @"";
+        if (s.length < 8 && pictures < 40) {
+          pictures++;
+          NSString *seen = recognised(p);
+          if (seen.length > s.length) s = seen;
+        }
+        if (s.length) [out appendFormat:@"[Page %lu]\n%@\n\n", (unsigned long)i + 1, s];
+      }
+      return reply(token, J(@{@"text" : out, @"pages" : @(doc.pageCount)}), nil);
+    }
+    NSString *kind = @{@"docx" : NSOfficeOpenXMLTextDocumentType, @"doc" : NSDocFormatTextDocumentType, @"rtf" : NSRTFTextDocumentType, @"odt" : NSOpenDocumentTextDocumentType}[ext];
+    if (!kind) return reply(token, nil, @"this kind of file cannot be read");
+    NSAttributedString *a = [[NSAttributedString alloc] initWithData:d options:@{NSDocumentTypeDocumentOption : kind} documentAttributes:nil error:nil];
+    if (!a) return reply(token, nil, @"this file is damaged");
+    reply(token, J(@{@"text" : a.string, @"pages" : @0}), nil);
   });
 }
 static void placeTabs(Win *w) {
@@ -1708,6 +1822,16 @@ void kcPress(double x, double y) {
       [NSApp postEvent:[NSEvent mouseEventWithType:i ? NSEventTypeLeftMouseUp : NSEventTypeLeftMouseDown location:p modifierFlags:0
                                          timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:win.windowNumber context:nil eventNumber:0 clickCount:1 pressure:!i]
                atStart:NO];
+  });
+}
+// kcHover moves the pointer over a point of a page, for tests. A page in a window that is
+// not in front only hears of it with the button down.
+void kcHover(int tab, double x, double y) {
+  onMain(^{
+    WKWebView *w = tabs[@(tab)].wv;
+    NSPoint p = [w convertPoint:NSMakePoint(x, w.isFlipped ? y : w.bounds.size.height - y) toView:nil];
+    [w mouseDragged:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDragged location:p modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+                                 windowNumber:w.window.windowNumber context:nil eventNumber:0 clickCount:0 pressure:1]];
   });
 }
 void kcKey(int tab, const char *chars, int code, int mods) {

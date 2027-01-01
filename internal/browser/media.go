@@ -82,6 +82,7 @@ func (a *App) findMedia(win int) {
 	t := *a.get(a.active)
 	a.mu.Unlock()
 	var l []found
+	pics := []picture{}
 	if t.container != 0 && t.Err == "" {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		c := control{a}
@@ -136,19 +137,20 @@ func (a *App) findMedia(win int) {
 				l = append(l, found{Title: t.Title, Kind: "stream", src: p.Lists[0], Host: privacy.Site(p.Lists[0]), page: p.URL, agent: p.Agent, tab: t.ID, box: t.container, frame: f})
 			}
 		}
+		pics = append(pics, a.findPictures(ctx, t)...)
 		cancel()
 	}
 	for i := range l {
 		l[i].ID = i
 	}
 	a.mu.Lock()
-	a.clips = l
+	a.clips, a.pictures = l, pics
 	busy := a.playing != nil
 	a.mu.Unlock()
 	if l == nil {
 		l = []found{}
 	}
-	a.toWin(win, "media", map[string]any{"list": l, "busy": busy})
+	a.toWin(win, "media", map[string]any{"list": l, "busy": busy, "pictures": pics})
 }
 
 var unsafeName = regexp.MustCompile(`[/:\\\x00-\x1f\x{202a}-\x{202e}\x{2066}-\x{2069}]+`)

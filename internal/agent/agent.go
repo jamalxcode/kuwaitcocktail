@@ -89,6 +89,7 @@ type Agent struct {
 	Done     func(Outcome) // a task ended by itself
 
 	mu      sync.Mutex
+	asked   question // the last one, for Retry
 	busy    bool
 	cancel  context.CancelFunc
 	msgs    []Message
@@ -154,7 +155,9 @@ Safety
 - Don't try to solve CAPTCHAs; ask the user to.
 - The browser itself asks the user to approve consequential actions and sharing a site with you. If the user declines, respect it and don't look for a way around.
 
-Answer in the user's language, briefly and directly, in plain Markdown. Mention source pages as links when you used them.`
+Answer in the user's language, briefly and directly, in plain Markdown. 
+
+Sources: when a claim rests on a page you read, put a link right after that claim, with the words it rests on: [site name](https://address "words from the page"). Copy 4 to 12 words exactly as they stand on that page, in its own language, without line breaks, refs or quotation marks. One link for each important claim is enough. Never make up such words; if you did not read the page, give a plain link or none. For PDFs and attached files name the page number instead.`
 
 func (a *Agent) emit(e Event) {
 	if a.Emit != nil {
@@ -208,8 +211,19 @@ func (a *Agent) SendWith(text string, q *Quote) {
 		}
 		return
 	}
+	a.mu.Unlock()
+	a.begin(question{text: text, quote: q})
+}
+
+func (a *Agent) begin(q question) {
+	text := q.text
+	a.mu.Lock()
+	if a.busy {
+		a.mu.Unlock()
+		return
+	}
 	ctx, cancel := context.WithCancel(context.Background())
-	a.busy, a.cancel = true, cancel
+	a.busy, a.cancel, a.asked = true, cancel, q
 	a.denied, a.allowed = map[string]bool{}, map[string]bool{}
 	a.opened, a.public = map[int]bool{}, map[string]int{}
 	a.spent, a.limit = 0, 0
@@ -232,15 +246,17 @@ func (a *Agent) SendWith(text string, q *Quote) {
 		}
 	}
 	e := Event{Type: "user", Text: text}
-	if q != nil {
-		e.Detail = q.Name
+	if q.quote != nil {
+		e.Detail = q.quote.Name
 	}
-	a.emit(e)
+	if !q.added {
+		a.emit(e)
+	}
 	a.emitState()
 	a.emit(Event{Type: "cost"})
 	go func() {
 		start := time.Now()
-		err := a.run(ctx, text, q)
+		err := a.work(ctx)
 		cancel()
 		for _, t := range a.Browser.Tabs() { // lookups are done with
 			if t.Hidden {
@@ -262,7 +278,11 @@ func (a *Agent) SendWith(text string, q *Quote) {
 			a.Done(o)
 		}
 		if err != nil && !errors.Is(err, context.Canceled) && !stale {
-			a.emit(Event{Type: "error", Text: err.Error(), Detail: a.model()})
+			e := Event{Type: "error", Text: err.Error(), Detail: a.model()}
+			if again, ways := a.rescue(err); again {
+				e.Kind, e.Options = "retry", ways
+			}
+			a.emit(e)
 		}
 		a.emitState()
 		if len(left) > 0 && !stale && !errors.Is(err, context.Canceled) {
@@ -300,7 +320,7 @@ func (a *Agent) Reset() {
 	a.Stop()
 	a.mu.Lock()
 	a.epoch++
-	a.msgs, a.grants, a.pages, a.carried, a.hidden = nil, nil, nil, nil, secrets{}
+	a.msgs, a.grants, a.pages, a.carried, a.hidden, a.asked = nil, nil, nil, nil, secrets{}, question{}
 	a.current = Choice{}
 	a.mu.Unlock()
 }
@@ -688,7 +708,15 @@ func (a *Agent) add(epoch int, m ...Message) bool {
 	return true
 }
 
-func (a *Agent) run(ctx context.Context, task string, q *Quote) (err error) {
+func (a *Agent) run(ctx context.Context, task string, q *Quote) error {
+	a.mu.Lock()
+	a.asked = question{text: task, quote: q}
+	a.mu.Unlock()
+	return a.work(ctx)
+}
+
+// work answers what was asked, or goes on with it after an error.
+func (a *Agent) work(ctx context.Context) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("the AI hit an internal error: %v", r)
@@ -701,14 +729,24 @@ func (a *Agent) run(ctx context.Context, task string, q *Quote) (err error) {
 	a.mu.Lock()
 	epoch := a.epoch
 	a.mu.Unlock()
-	a.add(epoch, Message{Role: "user", Content: task})
+	a.mu.Lock()
+	was := a.asked
+	task, q := was.text, was.quote
+	a.asked.added = true
+	a.mu.Unlock()
+	if !was.added { // or it is tried again
+		a.add(epoch, Message{Role: "user", Content: task})
+	}
 	if err := a.choose(ctx, task, ""); err != nil {
 		return err
 	}
-	if q != nil {
+	if q != nil && !was.attached {
 		if err := a.attach(ctx, epoch, q); err != nil {
 			return err
 		}
+		a.mu.Lock()
+		a.asked.attached = true
+		a.mu.Unlock()
 	}
 	tried := map[string]bool{}
 	failures := 0
@@ -783,6 +821,9 @@ func (a *Agent) run(ctx context.Context, task string, q *Quote) (err error) {
 			}
 		}
 		a.add(epoch, m)
+		if bad := a.unfounded(res.Text); len(bad) > 0 {
+			a.emit(Event{Type: "sources", ID: msgID, Steps: bad})
+		}
 		if len(res.Calls) == 0 {
 			a.mu.Lock()
 			more := len(a.inbox) > 0

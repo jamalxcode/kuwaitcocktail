@@ -30,6 +30,8 @@ type Feed struct {
 }
 
 var Feeds = []Feed{
+	{nearTopic, "The World Now", "https://news.sala.company/near-start.json"},
+	{"World", "The World Now", "https://news.sala.company/feed-start.json"},
 	{"World", "BBC News", "https://feeds.bbci.co.uk/news/world/rss.xml"},
 	{"World", "Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml"},
 	{"Kuwait & Gulf", "Arab Times", "https://www.arabtimesonline.com/rssFeed/47/"},
@@ -70,7 +72,15 @@ type Story struct {
 	Time   time.Time `json:"time"`
 	Why    string    `json:"why,omitempty"` // the interest it matches
 
+	Reports  int      `json:"reports"` // outlets that carry it
+	More     []Report `json:"more,omitempty"`
+	Breaking bool     `json:"breaking,omitempty"`
+
+	Feed string `json:"-"` // name of the feed it came from
+
 	about string
+	geo   []string // countries it is about
+	minor bool     // not from a well-known outlet
 }
 
 type entry struct {
@@ -158,7 +168,7 @@ func Parse(r io.Reader, f Feed) (out []Story, err error) {
 		}
 		u.RawQuery = q.Encode()
 		if title := plain(e.Title, 200); title != "" {
-			out = append(out, Story{Title: title, URL: u.String(), Source: f.Name, Topic: f.Topic, Time: date(e.PubDate, e.Published, e.Date, e.Updated), about: plain(e.About+" "+e.Summary, 400)})
+			out = append(out, Story{Title: title, URL: u.String(), Source: f.Name, Topic: f.Topic, Time: date(e.PubDate, e.Published, e.Date, e.Updated), about: plain(e.About+" "+e.Summary, 400), Feed: f.Name})
 		}
 	}
 	if len(out) == 0 {
@@ -189,6 +199,9 @@ func fetch(ctx context.Context, f Feed) ([]Story, error) {
 	if p.StatusCode != 200 {
 		return nil, fmt.Errorf("answered %d", p.StatusCode)
 	}
+	if strings.HasSuffix(f.URL, ".json") {
+		return parseWorld(io.LimitReader(p.Body, 8<<20), f)
+	}
 	return Parse(io.LimitReader(p.Body, 4<<20), f)
 }
 
@@ -202,7 +215,7 @@ func Fetch(ctx context.Context, feeds []Feed) (out []Story, failed []string) {
 	wg.Wait()
 	for i := range feeds {
 		out = append(out, got[i]...)
-		if errs[i] != nil {
+		if errs[i] != nil && !slices.Contains(failed, feeds[i].Name) {
 			failed = append(failed, feeds[i].Name)
 		}
 	}
@@ -224,6 +237,11 @@ func (u *Use) Pick(all []Story, n int) []Story {
 			topics[c.News] += min(sites[privacy.Site(s.URL)], 5)
 		}
 	}
+	groups := gather(all)
+	all, heat := make([]Story, len(groups)), make([]float64, len(groups))
+	for i, g := range groups {
+		all[i], heat[i] = g.told(now)
+	}
 	// A word that many headlines share says little.
 	often := map[string]int{}
 	split := make([][2][]string, len(all))
@@ -240,11 +258,10 @@ func (u *Use) Pick(all []Story, n int) []Story {
 	var l []scored
 	seen := map[string]bool{}
 	for i, s := range all {
-		k := strings.ToLower(s.Title)
-		if seen[k] || seen[s.URL] {
+		if seen[s.URL] {
 			continue
 		}
-		seen[k], seen[s.URL] = true, true
+		seen[s.URL] = true
 		age := 24.0
 		if !s.Time.IsZero() {
 			age = max(0, now.Sub(s.Time).Hours())
@@ -265,22 +282,40 @@ func (u *Use) Pick(all []Story, n int) []Story {
 			}
 		}
 		v += min(sites[privacy.Site(s.URL)], 4)/2 + min(topics[s.Topic], 10)/5
-		l = append(l, scored{s, v * math.Pow(.5, age/30)})
+		if s.minor && best == 0 && heat[i] < 1 { // one small outlet, about nothing the user reads
+			continue
+		}
+		v = v*math.Pow(.5, age/30) + heat[i]*.9
+		l = append(l, scored{s, v})
 	}
 	sort.SliceStable(l, func(i, j int) bool { return l[i].v > l[j].v })
-	out, src, top := []Story{}, map[string]int{}, map[string]int{}
+	out, src, top, told := []Story{}, map[string]int{}, map[string]int{}, map[string]int{}
 	for len(out) < n && len(l) > 0 { // each further story of a source or topic has to be better
 		best, at := -1.0, 0
 		for i, s := range l {
-			if v := s.v * math.Pow(.6, float64(src[s.Source])) * math.Pow(.8, float64(top[s.Topic])); v > best {
+			if v := s.v * math.Pow(.6, float64(src[s.Source])) * math.Pow(.8, float64(top[s.Topic])) * again(s.Title, told); v > best {
 				best, at = v, i
 			}
 		}
 		s := l[at].Story
 		src[s.Source]++
 		top[s.Topic]++
+		for _, w := range Words(s.Title) {
+			told[w]++
+		}
 		out = append(out, s)
 		l = slices.Delete(l, at, at+1)
 	}
 	return out
+}
+
+// again is less for a headline that shares several words with those already chosen.
+func again(title string, told map[string]int) float64 {
+	n := 0
+	for _, w := range Words(title) {
+		if told[w] > 0 && len([]rune(w)) >= 4 {
+			n++
+		}
+	}
+	return math.Pow(.6, float64(max(0, n-1)))
 }

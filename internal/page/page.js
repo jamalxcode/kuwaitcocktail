@@ -167,6 +167,100 @@
     const s = read(true); return s.length > 200 ? s : read(false);
   }
 
+  // ---- translating a page in place
+  const swapped = new Map(), marked = new WeakMap(); // group → what it was; text → what we wrote
+  let groups = new Map(), nextGroup = 1;
+  const LETTER = /\p{L}/u, KEEP = new Set(['CODE', 'PRE', 'KBD', 'SAMP', 'TEXTAREA', 'INPUT', 'SELECT', 'MATH', 'IFRAME']);
+  // Text that reads as one piece: the words of a block with the links and bold parts in
+  // it, split where a line or another block begins.
+  function pieces(max) {
+    const out = []; let group = null, size = 0;
+    const end = () => {
+      const g = group; group = null;
+      if (!g || !g.nodes.some(n => LETTER.test(n.data)) || size >= max) return;
+      const t = g.nodes.map((n, i) => (i ? `⟦${i}⟧` : '') + n.data.replace(/\s+/g, ' ')).join('').trim();
+      size += t.length; const id = nextGroup++; groups.set(id, g); out.push({ i: id, t });
+    };
+    const walk = (n, block) => {
+      if (n.nodeType === 3) {
+        if (!n.data.trim() || marked.get(n) === n.data) return;
+        if (!group) group = { block, nodes: [] };
+        group.nodes.push(n); return;
+      }
+      if (n.nodeType !== 1) return;
+      if (n.tagName === 'BR') return end();
+      if (SKIP.has(n.tagName) || KEEP.has(n.tagName) || n.isContentEditable || n.translate === false || n.classList.contains('notranslate')) return;
+      const d = getComputedStyle(n).display; if (d !== 'contents' && !visible(n)) return;
+      const b = BLOCK.test(d) || /^(TD|TH|LI|BUTTON|OPTION)$/.test(n.tagName) || d.startsWith('inline-'); if (b) end();
+      for (const k of n.shadowRoot ? n.shadowRoot.childNodes : n.childNodes) walk(k, b ? n : block);
+      if (b) end();
+    };
+    if (document.body) walk(document.body, document.body); end();
+    return { list: out, more: size >= max };
+  }
+
+  // Finds words on the page whatever the spacing and quotation marks, and shows them.
+  const same = s => s.replace(/[\u2018\u2019\u201b]/g, "'").replace(/[\u201c\u201d\u201f]/g, '"').replace(/[\u2010-\u2015]/g, '-').toLowerCase();
+  function showWords(text, part) {
+    let all = ''; const at = []; // for each letter kept: its text node and place
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n; n = w.nextNode();) {
+      if (SKIP.has(n.parentElement?.tagName)) continue;
+      const s = same(n.data); for (let i = 0; i < s.length; i++) if (!/\s/.test(s[i])) { all += s[i]; at.push([n, i]); }
+    }
+    const want = same(text).split(/\s+/).filter(Boolean), tries = [want];
+    if (part && want.length > 8) tries.push(want.slice(0, 8), want.slice(-8), want.slice(0, 5)); // the AI may have left something out
+    for (const t of tries) {
+      const q = t.join(''), i = q ? all.indexOf(q) : -1; if (i < 0) continue;
+      const r = document.createRange(), [a, x] = at[i], [b, y] = at[i + q.length - 1]; r.setStart(a, x); r.setEnd(b, y + 1);
+      const e = a.parentElement; if (!visible(e)) continue;
+      e.scrollIntoView({ block: 'center' });
+      try {
+        const s = new CSSStyleSheet(); s.replaceSync('::highlight(kc-source){background:#ffd84d;color:#1a1500}');
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; CSS.highlights.set('kc-source', new Highlight(r));
+        addEventListener('pointerdown', () => CSS.highlights.delete('kc-source'), { once: true });
+      } catch { const g = getSelection(); g.removeAllRanges(); g.addRange(r); }
+      return t === want ? 'whole' : 'part';
+    }
+    return '';
+  }
+
+  // ---- what the user may do with a page whatever its scripts say
+  let free = false, preload = false, css = null;
+  for (const k of ['contextmenu', 'copy', 'cut', 'selectstart', 'dragstart', 'beforecopy']) addEventListener(k, e => { if (free) e.stopImmediatePropagation(); }, true);
+  // Copying that a page only forbids, without putting anything in its place, works anyway.
+  addEventListener('copy', e => {
+    const s = String(getSelection()); if (!free && e.defaultPrevented && s && e.isTrusted && !e.clipboardData.types.length) e.clipboardData.setData('text/plain', s);
+  });
+  // A page is fetched ahead when its link is pointed at: only on the same site, and never
+  // where opening a link could do something.
+  const acts = /log.?out|sign.?out|delete|remove|unsubscribe|add|buy|cart|checkout|order|confirm|accept|download|print|share|vote|like|follow|\.(zip|dmg|pdf|exe|pkg|mp[34])$/i, ahead = new Set();
+  let over = 0;
+  addEventListener('mouseover', e => {
+    if (!preload || !e.isTrusted) return; clearTimeout(over);
+    const a = e.target.closest?.('a[href]'); if (!a || a.target === '_blank' && !a.href || a.hasAttribute('download') || a.hasAttribute('onclick')) return;
+    over = setTimeout(() => {
+      let u; try { u = new URL(a.href); } catch { return; } u.hash = '';
+      if (u.origin !== location.origin || !/^https?:$/.test(u.protocol) || u.href === location.href.split('#')[0] || acts.test(u.pathname + u.search) || ahead.has(u.href) || ahead.size > 60) return;
+      ahead.add(u.href); const l = document.createElement('link'); l.rel = 'prefetch'; l.href = u.href; document.head?.append(l); setTimeout(() => l.remove(), 30000);
+    }, 90);
+  }, true);
+
+  // ---- sponsors
+  let jumps = null;
+  const jump = e => {
+    const v = e.target; if (!jumps || v.tagName !== 'VIDEO' || v.paused || v.closest?.('.ad-showing') || !location.href.includes(jumps.video)) return;
+    const p = jumps.parts.find(([a, b]) => v.currentTime >= a && v.currentTime < b - .4 && !jumps.done.has(a)); if (!p) return;
+    jumps.done.add(p[0]); // going back to it on purpose plays it
+    v.currentTime = Math.min(p[1], (v.duration || p[1]) - .1); say('skipped');
+  };
+  addEventListener('timeupdate', jump, true);
+
+  // Something typed here would be lost with the page.
+  let wrote = false;
+  addEventListener('input', e => { if (e.isTrusted) wrote = true; }, true);
+  addEventListener('submit', () => { wrote = false; }, true);
+
   const mutations = { last: performance.now() };
   const flashes = new WeakSet(); // our own click highlight is not page activity
   const ours = r => r.type === 'childList' ? [...r.addedNodes, ...r.removedNodes].every(n => flashes.has(n)) : flashes.has(r.target);
@@ -192,7 +286,21 @@
   let declining = false;
   const NO = ['#onetrust-reject-all-handler', '#CybotCookiebotDialogBodyButtonDecline', '#CybotCookiebotDialogBodyLevelButtonLevelOptinDeclineAll', '#didomi-notice-disagree-button', '.didomi-continue-without-agreeing',
     '.cmplz-btn.cmplz-deny', '.cky-btn-reject', '.iubenda-cs-reject-btn', '.klaro .cn-decline', '.osano-cm-denyAll', '#truste-consent-required', '#axeptio_btn_dismiss', '#tarteaucitronAllDenied2', '.fc-cta-do-not-consent',
-    '#cookiescript_reject', '.moove-gdpr-infobar-reject-btn', '.sp_choice_type_13', '#wt-cli-reject-btn', '.cm__btn[data-role="necessary"]', '[data-borlabs-cookie-actions="refuse"]'].join();
+    '#cookiescript_reject', '#ccc-reject-settings', '#ccc-notify-reject', '.cc-deny', '.cc-dismiss-deny', '#cookie-decline', '#rejectAll', '#reject-all', '#btn-cookie-decline', '[data-testid="reject-all"]', '[data-testid="cookie-policy-manage-dialog-btn-reject"]', '[data-cookiefirst-action="reject"]', '[data-tid="banner-decline"]', '.evidon-banner-declinebutton', '.cookie-consent-reject', '#sp-cc-rejectall-link', '[aria-label="Reject all"]', '#consent_reject', '.moove-gdpr-infobar-reject-btn', '.sp_choice_type_13', '#wt-cli-reject-btn', '.cm__btn[data-role="necessary"]', '[data-borlabs-cookie-actions="refuse"]'].join();
+
+  // Any other banner: a button that says no, in a box on top of the page that asks about cookies.
+  const SAYS_NO = /^(no,? (thanks|thank you)|(reject|decline|refuse|deny|disagree)( (all|cookies|all cookies|optional cookies|non-essential( cookies)?|and close|optional))?|i (do not|don.t) (accept|agree|consent)|(use |accept |allow )?(only )?(strictly )?(necessary|essential|required)( cookies)?( only)?|continue without (accepting|agreeing|consent)|(alle )?ablehnen|alles ablehnen|nur (notwendige|erforderliche)( cookies)?|(tout|tous) refuser|refuser( tout)?|continuer sans accepter|rechazar( (todo|todas|todas las cookies))?|rifiuta( (tutto|tutti))?|recusar( (tudo|todos))?|alles weigeren|weigeren|رفض( (الكل|الجميع|كل ملفات تعريف الارتباط))?|لا أوافق|الضرورية فقط)$/i;
+  const ASKS = /cookie|consent|gdpr|ملفات تعريف الارتباط|الكوكيز/i;
+  function refusal() {
+    for (const b of document.querySelectorAll('button, [role=button], a[href="#"], a:not([href]), input[type=button], input[type=submit]')) {
+      const t = clean(b.innerText || b.value).replace(/[.!→›]+$/, '').trim(); if (!t || t.length > 60 || !SAYS_NO.test(t) || !visible(b)) continue;
+      for (let e = b.parentElement, i = 0; e && e !== document.body && i < 9; e = e.parentElement, i++) {
+        const top = /^(fixed|sticky)$/.test(getComputedStyle(e).position) || /^(dialog|alertdialog)$/.test(e.getAttribute('role') || '') || e.tagName === 'DIALOG';
+        if (top && ASKS.test(e.innerText) && e.innerText.length < 6000) return b;
+      }
+    }
+    return null;
+  }
 
   const setNative = (el, v) => {
     const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement : HTMLInputElement;
@@ -231,6 +339,66 @@
       };
     },
     where: () => ({ direct: parent === top, doc, url: location.href, title: document.title, w: innerWidth, h: innerHeight }),
+    // What closing the page would cost: words typed, or something that is playing.
+    busy() {
+      if (wrote) return 'typed';
+      const all = [], scan = r => { for (const e of r.querySelectorAll('*')) { if (e.shadowRoot) scan(e.shadowRoot); if (/^(VIDEO|AUDIO)$/.test(e.tagName)) all.push(e); } }; scan(document);
+      return all.some(m => !m.paused && !m.ended) || document.pictureInPictureElement ? 'playing' : '';
+    },
+    // What the site keeps in this browser besides cookies, for sites the user stays signed in to.
+    storage({ max = 1e6 }) {
+      const o = {}; let n = 0;
+      try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), v = localStorage.getItem(k); n += k.length + v.length; if (n > max) return null; o[k] = v; } } catch { return null; }
+      return { origin: location.origin, items: o };
+    },
+    kind: () => ({ type: document.contentType, url: location.href, agent: navigator.userAgent }),
+    pieces: ({ max = 60000 }) => ({ url: location.href, title: document.title, lang: document.documentElement.lang, ...pieces(max) }),
+    swap({ list, rtl, lang }) {
+      let done = 0;
+      for (const { i, t } of list) {
+        const g = groups.get(i); if (!g || !g.nodes.every(n => n.isConnected)) continue;
+        const part = []; let k = 0;
+        for (const x of t.split(/(⟦\s*\d+\s*⟧)/)) { const m = x.match(/^⟦\s*(\d+)\s*⟧$/); if (m) k = +m[1]; else if (x.trim() || !part[k]) part[k] = (part[k] || '') + x; }
+        const was = { block: g.block, dir: g.block.getAttribute('dir'), lang: g.block.getAttribute('lang'), nodes: g.nodes.map(n => [n, n.data]) };
+        g.nodes.forEach((n, j) => {
+          const lead = n.data.match(/^\s*/)[0], tail = n.data.match(/\s*$/)[0], s = (part[j] || '').trim();
+          n.data = s ? lead + s + tail : ' '; marked.set(n, n.data);
+        });
+        if (g.block !== document.body) { g.block.dir = rtl ? 'rtl' : 'ltr'; g.block.lang = lang; }
+        swapped.set(i, was); groups.delete(i); done++;
+      }
+      return done;
+    },
+    unswap() {
+      for (const w of [...swapped.values()].reverse()) {
+        for (const [n, s] of w.nodes) if (marked.get(n) === n.data) { n.data = s; marked.delete(n); }
+        for (const k of ['dir', 'lang']) w[k] == null ? w.block.removeAttribute(k) : w.block.setAttribute(k, w[k]);
+      }
+      swapped.clear(); groups.clear();
+    },
+    loosen(o) {
+      if (o.preload) preload = true;
+      if (!o.free || free) return;
+      free = true; css = new CSSStyleSheet(); css.replaceSync('*{-webkit-user-select:auto!important;user-select:auto!important}body,body *:not(button):not(input):not(a){-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}');
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, css];
+    },
+    skip({ video, parts }) { jumps = { video, parts, done: new Set() }; },
+    // The largest pictures, each with every address that may hold a larger one.
+    pictures() {
+      const out = [], seen = new Set(), web = u => { try { const x = new URL(u, location.href); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
+      const set = s => (s || '').split(/,\s+/).map(x => x.trim().split(/\s+/)).filter(x => x[0]).sort((a, b) => parseFloat(b[1] || 0) - parseFloat(a[1] || 0)).map(x => x[0]);
+      for (const e of document.querySelectorAll('img, [style*="background-image"]')) {
+        const r = e.getBoundingClientRect(), img = e.tagName === 'IMG', w = img ? e.naturalWidth : r.width, h = img ? e.naturalHeight : r.height; if (r.width * r.height < 12000 && w * h < 60000) continue;
+        const l = []; for (const k of ['data-zoom-image', 'data-zoom-src', 'data-zoom', 'data-old-hires', 'data-full', 'data-full-src', 'data-fullsize', 'data-original', 'data-large', 'data-large_image', 'data-large-image', 'data-hires', 'data-src']) { const v = e.getAttribute(k); if (v && /^(https?:)?\/|^[\w./-]+\.(jpe?g|png|webp|avif)/i.test(v)) l.push(v); }
+        const a = e.closest('a[href]')?.href; if (a && /\.(jpe?g|png|webp|avif|gif)(\?|$)/i.test(a)) l.push(a);
+        if (img) { l.push(...set(e.srcset).slice(0, 1), ...[...(e.parentElement?.tagName === 'PICTURE' ? e.parentElement.querySelectorAll('source') : [])].flatMap(s => set(s.srcset).slice(0, 1)), e.currentSrc, e.src); }
+        else l.push(e.style.backgroundImage.match(/url\(["']?([^"')]+)/)?.[1] || '');
+        const src = [...new Set(l.map(web).filter(Boolean))]; if (!src.length || seen.has(src[0])) continue; seen.add(src[0]);
+        out.push({ title: cut(e.alt || e.title || '', 80), w: Math.round(w), h: Math.round(h), src: src.slice(0, 6), size: Math.max(w * h, r.width * r.height) });
+      }
+      return { url: location.href, title: clean(document.title), agent: navigator.userAgent, list: out.sort((a, b) => b.size - a.size).slice(0, 8) };
+    },
+    words: ({ text, part = true }) => showWords(text, part),
     article: () => ({ url: location.href, title: clean(document.title), text: article().slice(0, 400000) }),
     selection: () => ({ url: location.href, text: String(getSelection()) }),
     info: ({ ref }) => describe(get(ref)),
@@ -454,7 +622,7 @@
       declining = true;
       let tries = 0, pressed = 0;
       const look = () => {
-        const b = document.querySelector(NO) || document.querySelector('#usercentrics-root')?.shadowRoot?.querySelector('[data-testid="uc-deny-all-button"]');
+        const b = document.querySelector(NO) || refusal() || document.querySelector('#usercentrics-root')?.shadowRoot?.querySelector('[data-testid="uc-deny-all-button"]');
         if (b && document.readyState !== 'loading') { b.click(); if (++pressed === 3) return; }
         if (++tries < 24) setTimeout(look, b ? 1000 : tries < 8 ? 250 : 750);
       };

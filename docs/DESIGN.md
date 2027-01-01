@@ -122,7 +122,15 @@ Windows share tabs, bookmarks, settings and one assistant in Go; each shows its 
 ### The start page sorts at home
 A personal page usually means an account that knows its user. Here the publishers' public feeds are fetched the same way whatever the user reads, and ranking happens on the Mac: words from page titles that came up more than once, sites used, freshness, and some variety. Asking a news search for the user's interests would have given better matches and told a stranger what they are. Counts fade instead of being dated lists, so the file says what matters now and not what was visited when. The directory is part of the app for the same reason.
 
+News follows The World Now, whose lesson is that the number of different outlets on a story says more about its weight than any one headline. Reports are joined when their headlines share several telling words. **Cost:** some reports of one event stay apart, and now and then two events meet; the other headlines are one press away.
+
 Local home and Internet home are two buttons because one button that did either depended on a setting nobody remembers.
+
+### A source has to be shown, not claimed
+A link to a page proves little if the page does not say it. Answers therefore carry a few words from the page, which the browser looks up in what the AI read before showing them as a source. **Cost:** slightly longer answers, and a right claim with a misquoted source is marked too.
+
+### Conveniences that tell someone something are off
+Skipping sponsors and loading links ahead are off until turned on, and the archive is asked only on a press. Loading ahead stays within one site and leaves out links that look like they do something. Rendering every link in the background was considered and left out: it would visit pages the user never chose, run their scripts and use a lot of memory.
 
 ## Testing
 

@@ -34,4 +34,21 @@ func TestSwapApp(t *testing.T) {
 	if err != nil || plist(app, "CFBundleShortVersionString") != "1.1.0" || plist(old+"/old.app", "CFBundleShortVersionString") != "1.0.0" {
 		t.Fatal(err, old)
 	}
+	// And back: the kept one has no .app ending.
+	keep := filepath.Join(t.TempDir(), "earlier version")
+	if err := os.Rename(old+"/old.app", keep); err != nil {
+		t.Fatal(err)
+	}
+	os.RemoveAll(old)
+	if (cocoa{}).Kept(keep) != "1.0.0" {
+		t.Fatal("kept", (cocoa{}).Kept(keep))
+	}
+	if old, err = swapBack(app, keep); err != nil || plist(app, "CFBundleShortVersionString") != "1.0.0" || plist(old+"/old.app", "CFBundleShortVersionString") != "1.1.0" {
+		t.Fatal(err, old)
+	}
+	os.RemoveAll(old)
+	os.WriteFile(keep+"/Contents/MacOS/x", []byte("changed"), 0o755)
+	if _, err = swapBack(app, keep); err == nil || plist(app, "CFBundleShortVersionString") != "1.0.0" || left() != 1 {
+		t.Fatal("a changed copy must not come back", err)
+	}
 }

@@ -47,6 +47,7 @@ const (
 	EvRecEnd   = "recend"   // the system ended the recording; data says why
 	EvMagnet   = "magnet"   // a link to a torrent
 	EvFloat    = "float"    // a video went out of its page or came back
+	EvSkipped  = "skipped"  // part of a video was jumped over
 	EvPlayed   = "played"   // data the page gave its player, while Capture is on
 )
 
@@ -119,8 +120,13 @@ type Host interface {
 	SetTabs(titles []string, active int) // for the Window menu
 	Quit()
 	// Install replaces the running app with the one in a disk image that was already
-	// checked, and arranges for it to start when this process ends.
-	Install(image, version string) error
+	// checked, and arranges for it to start when this process ends. The one it replaces
+	// is put away at keep, in place of what was there.
+	Install(image, version, keep string) error
+	// Kept is the version put away at keep, or "". Revert brings it back, which puts
+	// the running one away in turn.
+	Kept(keep string) string
+	Revert(keep string) error
 
 	// Terminal runs a program in a pseudo-terminal; no arguments means the user's shell.
 	Terminal(argv []string) (Terminal, error)
@@ -168,6 +174,16 @@ type Host interface {
 	// Containers are isolated in-memory cookie jars. Nothing in them reaches disk.
 	OpenTab(tab, container int, blockTrackers, fraudWarning bool)
 	CloseTab(tab int)
+	// Sleep closes a tab's page but remembers where it was and its history, unless the
+	// page is using the camera or microphone. Wake, after OpenTab, puts that back or
+	// opens the address if there is nothing to put back.
+	Sleep(ctx context.Context, tab int) (bool, error)
+	Wake(tab int, url string)
+	// Seed runs a script in the isolated world before each page of a tab. "" ends it.
+	Seed(tab int, js string)
+	// Text reads a PDF, Word, RTF or OpenDocument file on this computer. Pages of a PDF
+	// that are only pictures are recognised. It returns the words and how many pages.
+	Text(ctx context.Context, name string, data []byte) (string, int, error)
 	// Show puts these tabs on screen and the rest away; where none is, the UI beneath
 	// shows. The keyboard goes to front, or to the UI if that is not among them.
 	Show(win int, views []View, front int)

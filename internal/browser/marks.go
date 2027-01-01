@@ -149,6 +149,7 @@ func (a *App) track(t *tab) {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 			a.capture(ctx, box, site)
+			a.captureRoom(ctx, t.ID)
 		})
 	}
 	// What the AI opens for a task says nothing about what the user likes.
@@ -238,6 +239,7 @@ func (a *App) bookCommand(t *tab, cmd, text string, value json.RawMessage) {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 			a.capture(ctx, box, site)
+			a.captureRoom(ctx, t.ID)
 			a.sendBook()
 		}()
 	case "unstay": // the sign-in goes the usual way, a few minutes after leaving
@@ -247,6 +249,7 @@ func (a *App) bookCommand(t *tab, cmd, text string, value json.RawMessage) {
 		delete(a.stays, text)
 		clear(a.public) // jars may still hold that sign-in
 		a.saveStays()
+		a.saveRooms()
 		go a.sendBook()
 	case "never", "always":
 		site := text
@@ -356,6 +359,7 @@ func (a *App) forget(site string) {
 		delete(a.stays, site)
 		clear(a.public)
 		a.saveStays()
+		a.saveRooms()
 	}
 	boxes := map[int]bool{}
 	for _, t := range a.tabs {

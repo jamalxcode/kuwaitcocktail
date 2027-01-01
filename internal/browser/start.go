@@ -3,10 +3,12 @@ package browser
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"strings"
 	"time"
 
+	"github.com/jamalxcode/kuwaitcocktail/internal/agent"
 	"github.com/jamalxcode/kuwaitcocktail/internal/privacy"
 	"github.com/jamalxcode/kuwaitcocktail/internal/start"
 )
@@ -88,18 +90,88 @@ func (a *App) sendStart() {
 	a.mu.Unlock()
 	on := map[string]bool{}
 	for _, f := range a.feeds() {
-		on[f.Topic], on[f.Name] = true, true
+		on[f.Name] = true
 	}
 	var all []start.Story
 	if a.Store.Get().News {
 		for _, s := range n.all {
-			if on[s.Topic] && on[s.Source] {
+			if on[s.Feed] {
 				all = append(all, s)
 			}
 		}
 	}
-	a.toUI("start", map[string]any{"top": a.habits.Top(12), "words": a.habits.Interests(12), "shelves": a.habits.Shelves(), "stories": a.habits.Pick(all, 24),
+	stories := a.habits.Pick(all, 24)
+	a.mu.Lock()
+	a.stories = stories
+	a.mu.Unlock()
+	a.toUI("start", map[string]any{"pins": a.habits.Pins(), "own": a.habits.Own(), "order": a.habits.Order(), "rising": start.Rising(all, 6, time.Now()), "prayer": a.prayer(time.Now()),
+		"top": a.habits.Top(12), "words": a.habits.Interests(12), "shelves": a.habits.Shelves(), "stories": stories,
 		"note": a.habits.Note(), "feeds": a.habits.Feeds(), "topics": start.Topics(), "at": n.at, "busy": n.busy, "failed": n.failed})
+}
+
+// prayer lists today's prayer times, and the next one.
+func (a *App) prayer(now time.Time) map[string]any {
+	names := []string{}
+	for _, c := range start.Cities {
+		names = append(names, c.Name)
+	}
+	m := map[string]any{"cities": names}
+	c, ok := start.CityOf(a.Store.Get().City)
+	if !ok {
+		return m
+	}
+	l, next := []map[string]any{}, false
+	for _, p := range c.Prayers(now) {
+		x := map[string]any{"name": p.Name, "clock": p.At.Format("15:04"), "at": p.At}
+		if !next && p.At.After(now) && p.Name != "Sunrise" {
+			next, x["next"] = true, true
+		}
+		l = append(l, x)
+	}
+	if t := c.Prayers(now.Add(24 * time.Hour)); !next && len(t) > 0 {
+		m["tomorrow"] = map[string]any{"name": t[0].Name, "clock": t[0].At.Format("15:04"), "at": t[0].At}
+	}
+	m["city"], m["list"] = c.Name, l
+	return m
+}
+
+// brief has the AI sum up the headlines on the page, once the user has seen the price.
+func (a *App) brief(win int, lang string, ok agent.Consent) {
+	a.mu.Lock()
+	if a.briefing {
+		a.mu.Unlock()
+		return
+	}
+	a.briefing = true
+	l := []agent.Headline{}
+	for _, s := range a.stories {
+		l = append(l, agent.Headline{Title: s.Title, Source: s.Source, URL: s.URL})
+	}
+	a.mu.Unlock()
+	defer func() {
+		a.mu.Lock()
+		a.briefing = false
+		a.mu.Unlock()
+	}()
+	if len(l) == 0 {
+		a.toWin(win, "brief", map[string]any{"error": "There are no headlines yet. Press Refresh first."})
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	text, cost, err := a.Agent.Brief(ctx, l, lang, ok)
+	var need agent.NeedsOK
+	switch {
+	case errors.As(err, &need):
+		a.toWin(win, "brief", map[string]any{"ask": need.Title, "detail": need.Detail})
+	case err != nil:
+		a.toWin(win, "brief", map[string]any{"error": err.Error(), "over": errors.As(err, new(agent.OverLimit))})
+	default:
+		a.toWin(win, "brief", map[string]any{"text": text, "cost": cost, "at": time.Now()})
+	}
+	if cost > 0 {
+		a.balance()
+	}
 }
 
 // readNews fetches the headlines if they are old, or now if the user asked. Builds
@@ -136,7 +208,7 @@ func (a *App) readNews(now bool) {
 }
 
 // startCommand handles the start page. It must not hold mu.
-func (a *App) startCommand(cmd, text string, on bool, value json.RawMessage) bool {
+func (a *App) startCommand(win int, cmd, text string, on bool, value json.RawMessage) bool {
 	switch cmd {
 	case "start":
 		go func() { a.sendStart(); a.readNews(on) }()
@@ -145,6 +217,27 @@ func (a *App) startCommand(cmd, text string, on bool, value json.RawMessage) boo
 		a.habits.SetNote(text)
 		a.saveStart()
 		return true // the page that wrote it shows it already
+	case "brief":
+		var ok agent.Consent
+		json.Unmarshal(value, &ok)
+		go a.brief(win, map[bool]string{true: "Arabic", false: "English"}[text == "ar"], ok)
+		return true
+	case "startPin":
+		var v struct{ Name, Before string }
+		json.Unmarshal(value, &v)
+		a.habits.Pin(start.Link{Name: v.Name, URL: text}, on, v.Before)
+	case "startOwn":
+		var v *start.Shelf
+		if json.Unmarshal(value, &v) != nil {
+			return true
+		}
+		a.habits.SetOwn(text, v)
+	case "startOrder":
+		var v []string
+		if json.Unmarshal(value, &v) != nil {
+			return true
+		}
+		a.habits.SetOrder(v)
 	case "startHide":
 		a.habits.Hide(text)
 	case "startMute":

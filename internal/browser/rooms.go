@@ -1,0 +1,230 @@
+package browser
+
+import (
+	"context"
+	"encoding/json"
+	"maps"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/jamalxcode/kuwaitcocktail/internal/privacy"
+)
+
+// Many sites keep a sign-in in the browser's storage rather than in a cookie. For the
+// sites the user chose to stay signed in to, that is kept too: encrypted, and put back
+// before the first page of a new session runs.
+
+type room map[string]string // what one origin stores
+
+// rooms is guarded by App.mu.
+type rooms struct {
+	kept map[string]room         // origin →
+	put  map[int]map[string]bool // jar → origins that have been open there, which must not be filled again
+}
+
+const roomsName = "storage"
+
+func (a *App) openRooms() {
+	a.rooms = rooms{map[string]room{}, map[int]map[string]bool{}}
+	raw, err := a.Secrets.Get(roomsName)
+	if err == nil && raw != "" {
+		err = json.Unmarshal([]byte(raw), &a.rooms.kept)
+	}
+	if err != nil {
+		a.shut[roomsName] = true
+	}
+	if a.rooms.kept == nil {
+		a.rooms.kept = map[string]room{}
+	}
+}
+
+func (a *App) saveRooms() {
+	a.persist(roomsName, func() string {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		for o := range a.rooms.kept { // only while the user stays signed in there
+			if a.stays[privacy.Site(o)] == nil {
+				delete(a.rooms.kept, o)
+			}
+		}
+		if len(a.rooms.kept) == 0 {
+			return ""
+		}
+		b, _ := json.Marshal(a.rooms.kept)
+		return string(b)
+	})
+}
+
+// furnish has a tab fill the storage of kept sites that are new to its jar. Call with
+// mu held, after OpenTab.
+func (a *App) furnish(t *tab) {
+	fill := map[string]room{}
+	if !t.Once && !slices.Contains(a.behind, t) {
+		for o, r := range a.rooms.kept {
+			if len(r) > 0 && a.stays[privacy.Site(o)] != nil && !a.rooms.put[t.container][o] {
+				fill[o] = r
+			}
+		}
+	}
+	if len(fill) == 0 {
+		if t.filled {
+			t.filled = false
+			a.Host.Seed(t.ID, "")
+		}
+		return
+	}
+	t.filled = true
+	b, _ := json.Marshal(fill)
+	a.Host.Seed(t.ID, `(()=>{const r=(`+string(b)+`)[location.origin];try{if(r&&!localStorage.length)for(const k in r)localStorage.setItem(k,r[k])}catch{}})()`)
+}
+
+// moved in: an origin has opened in a jar. Call with mu held.
+func (a *App) movedIn(t *tab, url string) {
+	o := origin(url)
+	if t.container == 0 || o == "" || a.rooms.put[t.container][o] {
+		return
+	}
+	if a.rooms.put[t.container] == nil {
+		a.rooms.put[t.container] = map[string]bool{}
+	}
+	a.rooms.put[t.container][o] = true
+	if a.rooms.kept[o] != nil {
+		for _, x := range a.tabs {
+			if x.container == t.container && x.filled {
+				a.furnish(x)
+			}
+		}
+	}
+}
+
+func origin(raw string) string {
+	s, rest, ok := strings.Cut(raw, "://")
+	if !ok || s != "http" && s != "https" {
+		return ""
+	}
+	h, _, _ := strings.Cut(rest, "/")
+	h, _, _ = strings.Cut(h, "?")
+	h, _, _ = strings.Cut(h, "#")
+	return s + "://" + h
+}
+
+// captureRoom remembers the storage of a kept site that is open in a tab.
+func (a *App) captureRoom(ctx context.Context, id int) {
+	a.mu.Lock()
+	t := a.get(id)
+	ok := t != nil && !t.asleep && !t.Once && t.container != 0 && t.Err == "" && !slices.Contains(a.behind, t) && a.stays[privacy.Site(t.web)] != nil && a.rooms.put[t.container][origin(t.web)]
+	a.mu.Unlock()
+	if !ok {
+		return
+	}
+	s, err := a.Host.Call(ctx, id, 0, "storage", map[string]any{})
+	var r struct {
+		Origin string
+		Items  room
+	}
+	if err != nil || json.Unmarshal([]byte(s), &r) != nil || r.Items == nil {
+		return
+	}
+	a.mu.Lock()
+	same := maps.Equal(a.rooms.kept[r.Origin], r.Items)
+	if !same && a.stays[privacy.Site(r.Origin)] != nil {
+		a.rooms.kept[r.Origin] = r.Items
+	} else {
+		same = true
+	}
+	a.mu.Unlock()
+	if !same {
+		a.saveRooms()
+	}
+}
+
+// keepRooms looks at every open page of a kept site.
+func (a *App) keepRooms() {
+	a.mu.Lock()
+	var l []int
+	for _, t := range a.tabs {
+		if a.stays[privacy.Site(t.web)] != nil {
+			l = append(l, t.ID)
+		}
+	}
+	a.mu.Unlock()
+	for _, id := range l {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		a.captureRoom(ctx, id)
+		cancel()
+	}
+}
+
+// ---- sleeping tabs
+
+// Doze closes the pages of tabs nobody has looked at for a while. The tab, its session
+// and its history stay, and its page opens again when the user comes back.
+func (a *App) Doze(now time.Time) {
+	wait := time.Duration(a.Store.Get().SleepMinutes) * time.Minute
+	busy, working := a.Agent.Busy()
+	var l []*tab
+	a.mu.Lock()
+	for _, t := range a.tabs {
+		if t.seen.IsZero() {
+			t.seen = now
+		}
+	}
+	for _, w := range a.wins {
+		for _, v := range a.viewsOf(w) {
+			if t := a.get(v.Tab); t != nil {
+				t.seen = now
+			}
+		}
+		if t := a.get(w.active); t != nil {
+			t.seen = now
+		}
+	}
+	going := false // a download may belong to its page
+	for _, d := range a.loads {
+		going = going || strings.Contains(string(d), `"state":"going"`)
+	}
+	for _, t := range a.tabs {
+		if wait > 0 && !going && now.Sub(t.seen) >= wait && t.container != 0 && !t.asleep && t.Term == "" && !t.Once && !t.Loading && !t.pending && t.Err == "" && t.dialog == "" &&
+			t.ID != a.floating && !(busy && t.ID == working) && (a.playing == nil || a.playing.tab != t.ID) && (a.rec == nil || a.rec.tab != t.ID) {
+			l = append(l, t)
+		}
+	}
+	a.mu.Unlock()
+	for _, t := range l {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		a.captureRoom(ctx, t.ID)
+		if a.idle(ctx, t.ID) {
+			a.mu.Lock()
+			if a.get(t.ID) == t && now.Sub(t.seen) >= wait && !t.asleep {
+				a.mu.Unlock()
+				ok, _ := a.Host.Sleep(ctx, t.ID)
+				a.mu.Lock()
+				t.asleep = ok
+				a.show() // in case the user came back just now
+			}
+			a.mu.Unlock()
+		}
+		cancel()
+	}
+}
+
+// idle reports whether closing a page would lose nothing.
+func (a *App) idle(ctx context.Context, id int) bool {
+	f, _ := a.Host.Frames(ctx, id)
+	for _, x := range append([]int{0}, f...) {
+		if s, err := a.Host.Call(ctx, id, x, "busy", map[string]any{}); s != `""` && (x == 0 || err == nil) {
+			return false
+		}
+	}
+	return true
+}
+
+// wake opens the page of a sleeping tab again. Call with mu held.
+func (a *App) wake(t *tab) {
+	s := a.Store.Get()
+	a.Host.OpenTab(t.ID, t.container, s.BlockTrackers, s.FraudWarnings)
+	t.asleep, t.Loading, t.filled, t.seen = false, true, false, time.Now()
+	a.furnish(t)
+	a.Host.Wake(t.ID, t.URL)
+}

@@ -166,6 +166,28 @@ func get(url string, w io.Writer, limit int64, progress func(int)) error {
 	}
 }
 
+// keepsOld is where the version before the last update stays.
+func (a *App) keepsOld() string { return filepath.Join(a.Store.Dir(), "Earlier version") }
+
+// goBack brings back the version used before the last update.
+func (a *App) goBack() {
+	a.mu.Lock()
+	busy := a.fetching
+	a.fetching = true
+	a.mu.Unlock()
+	if busy {
+		return
+	}
+	if err := a.Host.Revert(a.keepsOld()); err != nil {
+		a.mu.Lock()
+		a.fetching = false
+		a.mu.Unlock()
+		a.toUI("notice", "The earlier version could not be brought back: "+err.Error())
+		return
+	}
+	a.Host.Quit()
+}
+
 // installUpdate replaces the app and starts the new one.
 func (a *App) installUpdate() {
 	a.mu.Lock()
@@ -178,7 +200,7 @@ func (a *App) installUpdate() {
 	}
 	err := verifyUpdate(d.file, d.version, d.sig) // again, as it may have waited for days
 	if err == nil {
-		err = a.Host.Install(d.file, d.version)
+		err = a.Host.Install(d.file, d.version, a.keepsOld())
 	}
 	a.mu.Lock()
 	a.fetching, a.ready = false, nil

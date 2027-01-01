@@ -44,14 +44,20 @@ type tab struct {
 
 	Once  bool   `json:"once"` // forget everything when this tab closes
 	Group string `json:"group"`
-	Win   int    `json:"-"` // the window it is in
+	Win   int    `json:"-"`    // the window it is in
+	Lang  string `json:"lang"` // translated into
+	Doze  bool   `json:"doze"` // asleep, for the interface
 
 	container   int // 0 until the first page is opened
 	dialog, msg string
-	web         string // address of the web page on screen, which may still be the previous one
-	typed       bool   // the user typed the address on its way
-	linked      bool   // opened by a link
-	pending     bool   // URL is where the user or the AI is going, not yet where the tab is
+	web         string    // address of the web page on screen, which may still be the previous one
+	typed       bool      // the user typed the address on its way
+	linked      bool      // opened by a link
+	asleep      bool      // its page is closed until someone looks
+	filled      bool      // its page is given the storage of kept sites
+	seen        time.Time // last on screen
+	video       string    // whose sponsors were looked up
+	pending     bool      // URL is where the user or the AI is going, not yet where the tab is
 	visit
 }
 
@@ -87,6 +93,13 @@ type App struct {
 	news     news
 	shield
 	saver
+	rooms    rooms
+	pdf      pdf
+	turning  *translating
+	freed    map[string]bool // sites where copying was forced
+	stories  []start.Story   // headlines on the start page
+	briefing bool
+	pictures []picture // found last
 	madeMu   sync.Mutex
 	made     made
 	talk     talk
@@ -95,6 +108,8 @@ type App struct {
 	aiGroup  string                  // where the tabs it opens go
 	fetching bool                    // an update is being downloaded or installed
 	ready    *download               // and can be installed
+	mishaps  mishaps                 // for a problem report
+	trying   context.CancelFunc      // ends the test of the AIs
 	tried    time.Time               // last automatic update check; used by the ticker only
 }
 
@@ -115,6 +130,7 @@ func New(h platform.Host, st *settings.Store, sec platform.Secrets, api string) 
 		}
 		return ""
 	}
+	a.freed = map[string]bool{}
 	a.openBook()
 	a.openKeeper()
 	a.openShield()
@@ -131,6 +147,8 @@ func (a *App) Run() {
 	go func() {
 		for range time.Tick(20 * time.Second) {
 			a.Sweep(time.Now())
+			a.keepRooms()
+			a.Doze(time.Now())
 			a.Book.Clean()
 			a.remind()
 			if a.updateDue(time.Now()) {
@@ -177,6 +195,7 @@ func (a *App) push() {
 			tabs := make([]tab, len(l))
 			for i, t := range l {
 				tabs[i] = *t
+				tabs[i].Doze = t.asleep
 			}
 			all = append(all, state{w.id, map[string]any{"tabs": tabs, "active": w.active, "mark": a.mark(a.get(w.active)), "panes": a.viewsOf(w), "windows": len(a.wins)}})
 		}
@@ -246,6 +265,12 @@ func (a *App) navigate(t *tab, url string) {
 		}
 		s := a.Store.Get()
 		a.Host.OpenTab(t.ID, t.container, s.BlockTrackers, s.FraudWarnings)
+		a.furnish(t)
+	} else if t.asleep {
+		s := a.Store.Get()
+		a.Host.OpenTab(t.ID, t.container, s.BlockTrackers, s.FraudWarnings)
+		t.asleep, t.filled = false, false
+		a.furnish(t)
 	}
 	t.URL, t.Err, t.Warn, t.Loading, t.Title, t.pending = url, "", nil, true, "", true
 	if fresh && !t.Once && len(a.stays) > 0 && !slices.Contains(a.behind, t) {
@@ -356,6 +381,7 @@ func (a *App) dropUnused(box int) bool {
 	}
 	a.janitor.Forget(box)
 	delete(a.public, box)
+	delete(a.rooms.put, box)
 	a.drop(box)
 	return true
 }
@@ -420,6 +446,12 @@ func (a *App) Erase() {
 	clear(a.public)
 	clear(a.last)
 	a.saveStays()
+	clear(a.rooms.kept)
+	clear(a.rooms.put)
+	a.saveRooms()
+	a.pdf = pdf{}
+	clear(a.freed)
+	a.pictures = nil
 	for _, h := range a.traps.Allowed() {
 		a.traps.Disallow(h)
 	}
@@ -430,6 +462,7 @@ func (a *App) Erase() {
 	a.show()
 	a.mu.Unlock()
 	a.Ledger.Clear()
+	a.mishaps.clear()
 	a.Book.ForgetVisits()
 	a.habits.Forget()
 	a.saveStart()
@@ -443,6 +476,7 @@ func (a *App) Erase() {
 }
 
 func (a *App) onEvent(e platform.Event) {
+	a.noteTrouble(e)
 	switch e.Kind {
 	case platform.EvUI:
 		a.handle(e.Tab, e.Data)
@@ -534,6 +568,7 @@ func (a *App) onEvent(e platform.Event) {
 			t.URL = old
 		}
 		a.track(t)
+		a.settled(t)
 		a.push()
 	case platform.EvCommit:
 		if t.Warn != nil && e.Data == "about:blank" { // emptied on purpose
@@ -541,8 +576,11 @@ func (a *App) onEvent(e platform.Event) {
 		}
 		t.pending, t.URL = false, e.Data
 		if privacy.Site(e.Data) != "" { // about:blank and blob: pages belong to the one before
-			t.web = e.Data
+			t.web, t.Lang = e.Data, ""
 			a.arrived(t)
+			a.movedIn(t, e.Data)
+			a.loosen(t)
+			t.video = ""
 		}
 		a.push()
 		if t.Err != "" {
@@ -560,6 +598,8 @@ func (a *App) onEvent(e platform.Event) {
 		a.fake(t)
 	case platform.EvPopBlock:
 		a.toWin(t.Win, "notice", "A pop-up from "+privacy.Site(t.web)+" was stopped")
+	case platform.EvSkipped:
+		a.toWin(t.Win, "notice", "Skipped a sponsor. Go back to watch it")
 	case platform.EvPlayed:
 		a.played(t.ID, e.Data)
 	case platform.EvSignIn:
@@ -713,7 +753,7 @@ func (a *App) sendSettings() {
 func (a *App) HandleUI(raw string) { a.handle(0, raw) }
 
 // passive messages come from windows by themselves; any other means the user is there.
-var passive = []string{"layout", "popover", "ready", "termAck", "termSize", "termText", "estimate"}
+var passive = []string{"layout", "popover", "ready", "termAck", "termSize", "termText", "estimate", "uiError", "kept"}
 
 func (a *App) handle(win int, raw string) {
 	var c struct {
@@ -735,7 +775,7 @@ func (a *App) handle(win int, raw string) {
 	}
 	w := a.wins[win]
 	a.mu.Unlock()
-	if a.chatCommand(c.Cmd, c.ID, c.Text, c.On, c.Value) || a.backupCommand(c.Cmd, c.Text, c.Value) || a.startCommand(c.Cmd, c.Text, c.On, c.Value) || a.termCommand(c.Cmd, c.Tab, c.ID, c.Text, c.Value) || a.makeCommand(win, c.Cmd, c.ID, c.Text, c.Value) || a.mediaCommand(win, c.Cmd, c.ID, c.Text, c.On) || a.torrentCommand(win, c.Cmd, c.Text) {
+	if a.extraCommand(win, c.Cmd, c.ID) || a.docCommand(win, c.Cmd, c.Text, c.Value) || a.helpCommand(win, c.Cmd, c.Text, c.Value) || a.chatCommand(c.Cmd, c.ID, c.Text, c.On, c.Value) || a.backupCommand(c.Cmd, c.Text, c.Value) || a.startCommand(win, c.Cmd, c.Text, c.On, c.Value) || a.termCommand(c.Cmd, c.Tab, c.ID, c.Text, c.Value) || a.makeCommand(win, c.Cmd, c.ID, c.Text, c.Value) || a.mediaCommand(win, c.Cmd, c.ID, c.Text, c.On) || a.torrentCommand(win, c.Cmd, c.Text) {
 		return
 	}
 	switch c.Cmd {
@@ -1225,6 +1265,13 @@ func (c control) Call(ctx context.Context, id, frame int, fn string, args, out a
 			c.a.mu.Unlock()
 			return errors.New("that tab was asleep and is loading now; try again")
 		}
+		if t.asleep {
+			a := c.a
+			a.wake(t)
+			a.mu.Unlock()
+			return errors.New("that tab was asleep and is loading now; try again")
+		}
+		t.seen = time.Now()
 	}
 	c.a.mu.Unlock()
 	if failed != "" {
@@ -1244,6 +1291,9 @@ func (c control) Call(ctx context.Context, id, frame int, fn string, args, out a
 	}
 	if out == nil {
 		return nil
+	}
+	if frame == 0 && (fn == "snapshot" || fn == "article") {
+		s = c.a.withPDF(ctx, id, s)
 	}
 	return json.Unmarshal([]byte(s), out)
 }

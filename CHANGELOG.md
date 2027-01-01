@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.13.0 – 2027-01-01
+
+The page you are on
+- **Translate it in place** (⌃⌘L, or the button in the tools bar), into Arabic, English and seven other languages. The layout stays, Arabic runs from right to left, and *Show original* brings it back. You see what is sent and the highest cost first; what you typed into the page is left out.
+- **Read an archived copy** (⌃⌘Y) opens the newest public copy from the Internet Archive. It asks the archive only when you press it.
+- **Copy and right-click where a site forbids it**: *View → Allow Copying and Right-Click* for one site, or a setting for all.
+- **Save pictures in full size**: the film button now also lists the largest pictures of a page and looks for the original behind a zoom viewer or a thumbnail.
+- **Skip sponsors** in YouTube videos, with introductions and “like and subscribe”. Off until you turn it on in Settings. It asks SponsorBlock with four letters that many videos share, not with the video.
+- **Load links ahead** when you point at them, within the same site. Off until you turn it on.
+- Cookie banners from unknown makers are refused too, when they have a button that says so.
+
+The assistant
+- **Sources you can check.** A link in an answer opens the page and marks the words the claim rests on. Words that are in nothing the AI read are underlined in red.
+- **PDFs and files.** The assistant reads a PDF that is open in a tab. Drop a PDF, Word file, text, table or picture on the window, or press the paper clip. It is read on this Mac, scans included, and sent only with your question.
+- **A way out of errors**: try again, or with another AI that fits the task and your privacy settings.
+- **Test the AIs you use** in Settings: one small task each, with the cost and a limit shown first.
+
+Everyday use
+- **Command palette** (⌘K): find a tab, bookmark, setting or action by name.
+- **Unused tabs sleep** after 30 minutes, which frees memory, and load again when opened. Tabs that play something or hold typed text stay awake.
+- **Staying signed in** now also keeps what a site stores in the browser besides cookies, encrypted.
+- **Go back to the earlier version** in Settings, if an update disappoints.
+- **Report a problem** in Settings writes a report without addresses or chats. You read it, and nothing is sent unless you send it.
+
+Start page
+- **News** now also comes from The World Now (news.sala.company). Reports of the same thing become one story with the plainest headline and the other outlets behind it. What many outlets report, and what is near you, comes first. Nearness goes by this Mac’s time zone and is worked out here.
+- **Brief me** has an AI sum up the headlines, with links. The cost is shown first.
+- **Arrange it**: drag cards, pin sites, and make shelves of your own.
+- **Prayer times**, worked out on this Mac for the city of its time zone or one you choose.
+- Backups include the start page.
+
 ## 0.12.0 – 2027-01-01
 
 Added

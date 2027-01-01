@@ -26,7 +26,7 @@ func startPage(host platform.Host, app *browser.App, peek func(string) string, o
 	}))
 	defer s.Close()
 	start.Feeds = []start.Feed{{Topic: "World", Name: "The Paper", URL: s.URL}}
-	host.EvalUI("$('#newsc .btn').click()")
+	host.EvalUI("post('start', { on: true })")
 	got := ""
 	for range 40 {
 		if time.Sleep(100 * time.Millisecond); strings.Contains(got, "metro") {
@@ -47,14 +47,29 @@ func startPage(host platform.Host, app *browser.App, peek func(string) string, o
 	host.EvalUI(`kc.start({ ...begun, words: ['metro', 'agent', 'startup'], top: [['GitHub', 'github.com'], ['YouTube', 'www.youtube.com'], ['Al Jazeera', 'www.aljazeera.com'], ['Claude', 'claude.ai'], ['noon', 'www.noon.com'], ['Figma', 'www.figma.com'], ['Wikipedia', 'www.wikipedia.org']].map(([title, h]) => ({ title, url: 'https://' + h + '/' })), stories: begun.stories.map((s, i) => i ? s : { ...s, why: 'metro' }) })`)
 	time.Sleep(300 * time.Millisecond)
 	shot(host, 0, out+"/home.jpg")
+	// Arranging: a shelf, a pin and the order of the cards.
+	host.EvalUI("post('startOwn', { value: { name: 'Work', sites: [{ name: 'Repo', url: 'https://github.com/' }, { name: 'bad', url: 'javascript:1' }] } }); post('startPin', { text: 'https://www.kuna.net.kw/', on: true, value: { Name: 'KUNA' } }); post('startOrder', { value: ['notec', 'own:Work', 'newsc'] }); save({ city: 'Kuwait City' }); post('start')")
+	time.Sleep(600 * time.Millisecond)
+	got = peek("[...$('#cards').children].slice(0, 3).map(cardKey).join() + $('#most').innerText + document.querySelectorAll('.own .links button').length + $('#prayc').innerText.includes('Maghrib')")
+	check(strings.HasPrefix(got, "notec,own:Work,newsc") && strings.Contains(got, "KUNA") && strings.HasSuffix(got, "1true"), "the start page is arranged", got)
+	host.EvalUI("askBrief({})")
+	time.Sleep(600 * time.Millisecond)
+	got = peek("$('.brief').innerText")
+	check(strings.Contains(got, "are sent through OpenRouter"), "a brief says what it sends and costs first", got)
+	shot(host, 0, out+"/home-brief-ask.jpg")
+	host.EvalUI("$('.brief .pri').click()")
+	time.Sleep(1200 * time.Millisecond)
+	got = peek("$('.brief').innerText + $('.brief a')?.dataset.u")
+	check(strings.Contains(got, "second metro line opens") && strings.Contains(got, "https://paper.example/"), "and links to the stories", got)
+	shot(host, 0, out+"/home-arranged.jpg")
 	host.EvalUI("$('#tune').click()")
 	time.Sleep(300 * time.Millisecond)
 	got = peek("$('#pop').innerText")
-	check(strings.Contains(got, "Directory") && strings.Contains(got, "World") && peek("$('#pop input').placeholder.slice(0, 10)") == "Add a feed", "its parts and topics can be chosen", got)
+	check(strings.Contains(got, "Directory") && strings.Contains(got, "World") && peek("[...$('#pop').querySelectorAll('input')].at(-1).placeholder.slice(0, 10)") == "Add a feed", "its parts and topics can be chosen", got)
 	shot(host, 0, out+"/home-tune.jpg")
 	host.EvalUI("[...$('#pop').querySelectorAll('button')].find(b => b.textContent === 'Directory').click()")
 	time.Sleep(600 * time.Millisecond)
-	check(peek("$('#cards').querySelectorAll('.shelf').length + ' left'") == "0 left", "a part that is not wanted goes away")
+	check(peek("$('#cards').querySelectorAll('.shelf:not(.own)').length + ' left'") == "0 left", "a part that is not wanted goes away")
 	host.EvalUI("closeMenu(); save({ startOff: { shelves: false } }); post('start')")
 	time.Sleep(200 * time.Millisecond)
 }

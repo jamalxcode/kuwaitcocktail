@@ -206,6 +206,12 @@ func mediaPart(out string) {
 			}
 			time.Sleep(100 * time.Millisecond)
 		}
+		mine := app.Agent.Browser.Tabs()[0].ID
+		if _, err := native.Call(context.Background(), mine, 0, "skip", map[string]any{"video": "", "parts": [][2]float64{{0, 4}}}); err != nil {
+			check(false, "sponsors", err)
+		}
+		at, _ := native.RunScript(context.Background(), mine, "const v=document.querySelector('video');v.muted=true;await v.play();await new Promise(r=>setTimeout(r,900));const t=v.currentTime;v.pause();return t>=4?'after':'at '+t")
+		check(strings.Contains(at, "after"), "a marked part of a video is jumped over", at)
 		txt := look()
 		shot(host, 0, out+"/media-menu.jpg")
 		check(strings.Contains(txt, "Save video") && strings.Contains(txt, "A song"), "video and sound on a page are listed", txt)

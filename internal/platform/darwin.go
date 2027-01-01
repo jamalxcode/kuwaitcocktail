@@ -4,7 +4,7 @@ package platform
 
 /*
 #cgo CFLAGS: -fobjc-arc -mmacosx-version-min=14.5 -Wno-unguarded-availability-new
-#cgo LDFLAGS: -mmacosx-version-min=14.5 -framework Cocoa -framework WebKit -framework QuartzCore -framework AVFoundation -framework CoreMedia -framework CoreVideo -framework ScreenCaptureKit
+#cgo LDFLAGS: -mmacosx-version-min=14.5 -framework Cocoa -framework WebKit -framework QuartzCore -framework AVFoundation -framework CoreMedia -framework CoreVideo -framework ScreenCaptureKit -framework PDFKit -framework Vision
 #include <stdlib.h>
 #include "cocoa.h"
 */
@@ -192,6 +192,26 @@ func (cocoa) OpenTab(t, c int, block, fraud bool) {
 	C.kcOpenTab(C.int(t), C.int(c), C.bool(block), C.bool(fraud))
 }
 func (cocoa) CloseTab(t int) { C.kcCloseTab(C.int(t)) }
+func (cocoa) Sleep(ctx context.Context, tab int) (bool, error) {
+	s, err := await(ctx, func(t C.int) { C.kcSleep(C.int(tab), t) })
+	return s == "asleep", err
+}
+func (cocoa) Wake(t int, url string) { with(url, func(c *C.char) { C.kcWake(C.int(t), c) }) }
+func (cocoa) Seed(t int, js string)  { with(js, func(c *C.char) { C.kcSeed(C.int(t), c) }) }
+func (cocoa) Text(ctx context.Context, name string, data []byte) (string, int, error) {
+	p := C.CBytes(data)
+	defer C.free(p)
+	s, err := await(ctx, func(t C.int) { with(name, func(c *C.char) { C.kcText(c, p, C.long(len(data)), t) }) })
+	if err != nil {
+		return "", 0, err
+	}
+	var r struct {
+		Text  string
+		Pages int
+	}
+	err = json.Unmarshal([]byte(s), &r)
+	return r.Text, r.Pages, err
+}
 func (cocoa) Show(win int, v []View, front int) {
 	n := make([]C.double, 0, len(v)*5+1)
 	for _, p := range v {
@@ -271,6 +291,9 @@ func (cocoa) Screenshot(ctx context.Context, tab int) ([]byte, error) {
 
 // Press clicks at a point of the window the way the user would, for tests.
 func (cocoa) Press(x, y float64) { C.kcPress(C.double(x), C.double(y)) }
+func (cocoa) Hover(tab int, x, y float64) {
+	C.kcHover(C.int(tab), C.double(x), C.double(y))
+}
 
 func (cocoa) Mouse(t int, x, y float64, clicks int) {
 	C.kcMouse(C.int(t), C.double(x), C.double(y), C.int(clicks))

@@ -46,6 +46,9 @@ type data struct {
 	Note   string          `json:"note"`
 	Feeds  []string        `json:"feeds"` // the user's own
 	Seeded bool            `json:"seeded"`
+	Pins   []Link          `json:"pins"`  // sites kept in front
+	Own    []Shelf         `json:"own"`   // shelves of the user's own
+	Order  []string        `json:"order"` // of the cards, by name
 }
 
 // Use is what was learned. It is safe for concurrent use.
@@ -77,7 +80,7 @@ func (u *Use) fill() {
 func (u *Use) Save() string {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	if len(u.d.Sites)+len(u.d.Words)+len(u.d.Hidden)+len(u.d.Muted)+len(u.d.Feeds)+len(u.d.Note) == 0 && !u.d.Seeded {
+	if len(u.d.Sites)+len(u.d.Words)+len(u.d.Hidden)+len(u.d.Muted)+len(u.d.Feeds)+len(u.d.Note)+len(u.d.Pins)+len(u.d.Own)+len(u.d.Order) == 0 && !u.d.Seeded {
 		return ""
 	}
 	b, _ := json.Marshal(u.d)

@@ -153,6 +153,11 @@ func (a *App) showHere() {
 			return
 		}
 	}
+	for _, id := range a.panes {
+		if t := a.get(id); t != nil && t.asleep {
+			a.wake(t)
+		}
+	}
 	var on []platform.View
 	for _, v := range a.views() {
 		if t := a.get(v.Tab); t != nil && t.container != 0 && t.Err == "" && !a.overlay {

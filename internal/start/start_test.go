@@ -108,7 +108,7 @@ func TestPick(t *testing.T) {
 	u.Now = func() time.Time { return now }
 	var all []Story
 	for i := range 30 {
-		all = append(all, Story{Title: fmt.Sprintf("Plain headline number%d", i), URL: fmt.Sprint("https://a.example/", i), Source: "A", Topic: "World", Time: now})
+		all = append(all, Story{Title: fmt.Sprintf("Plain%d headline%d number%d", i, i, i), URL: fmt.Sprint("https://a.example/", i), Source: "A", Topic: "World", Time: now})
 	}
 	all = append(all, Story{Title: "Sailing record", URL: "https://b.example/1", Source: "B", Topic: "Sport", Time: now.Add(-20 * time.Hour)},
 		Story{Title: "Ancient sailing", URL: "https://b.example/2", Source: "B", Topic: "Sport", Time: now.Add(-900 * time.Hour)},

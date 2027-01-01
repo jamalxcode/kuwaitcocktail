@@ -39,6 +39,7 @@ func newChecks(r *rig) {
 			if peek("!!("+js+")") == "true" {
 				return "true"
 			}
+			wait(200)
 		}
 		return "false"
 	}

@@ -4,7 +4,8 @@ Open work, most useful first within each group. Finished work is in the [changel
 
 ## Next
 
-- [ ] Measure real models on everyday tasks: quality, speed and cost. Automated tests use a scripted stand-in.
+- [ ] Measure real models on everyday tasks: quality, speed and cost. Settings has a small test to run with your own key; automated tests use a scripted stand-in.
+- [ ] Try translation, sponsor skipping and refusing cookies on real sites by hand.
 - [ ] Try one real model of each specialized kind. Automated tests use a stand-in.
 - [ ] Try the microphone, a real download and importing from real browsers by hand. Automated tests leave those alone.
 - [ ] Save and record from real video sites by hand, and check that a recording has sound in the installed app.
@@ -20,7 +21,8 @@ Open work, most useful first within each group. Finished work is in the [changel
 ## Later
 
 - [ ] Sign and notarize the app, so macOS opens it without a warning. Needs a paid Apple Developer account.
-- [ ] Keep local storage too for sites where the user stays signed in.
+- [ ] Keep IndexedDB too for sites where the user stays signed in.
+- [ ] Weather on the start page. It would tell a weather service roughly where the user is, so it has to be asked for.
 - [ ] Tor browsing: a Tor window whose tabs reach sites only through the Tor network, `.onion` addresses included. WebKit can send a tab's traffic through a SOCKS proxy from macOS 14 (`WKWebsiteDataStore.proxyConfigurations`). To settle first: shipping Tor with the app or using one already installed; nothing may go around it (name lookups, WebRTC, downloads, torrents, the AI); a page must fail rather than load without Tor; and the window must say plainly that WebKit does not hide a computer as well as Tor Browser does.
 - [ ] Choose which tools appear in the tools bar.
 

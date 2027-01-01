@@ -56,6 +56,11 @@ func (a *App) hear(e agent.Event) {
 		a.made.files[e.ID] = e.Out.Files
 		a.madeMu.Unlock()
 	}
+	if e.Type == "error" {
+		a.mishaps.add("Assistant, "+e.Detail, e.Text)
+		defer a.toUI("agent", e)
+		e.Kind, e.Options = "", nil // trying again is for now, not for a chat opened later
+	}
 	a.talk.talkMu.Lock()
 	l := a.talk.events
 	switch e.Type {
@@ -79,7 +84,9 @@ func (a *App) hear(e agent.Event) {
 		}
 	}
 	a.talk.talkMu.Unlock()
-	a.toUI("agent", e)
+	if e.Type != "error" {
+		a.toUI("agent", e)
+	}
 	if e.Type == "state" && !e.Busy {
 		a.keepChat()
 		go a.balance()

@@ -48,6 +48,7 @@ func (a *App) openKeeper() {
 		}
 	}
 	load(staysName, &a.stays)
+	a.openRooms()
 	if a.stays == nil {
 		a.stays = map[string][]platform.Cookie{}
 	}

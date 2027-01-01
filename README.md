@@ -131,9 +131,24 @@ The rest is automatic. A website you visit twice, at least 30 minutes apart, is 
 
 The start page shows the sites you use most, news, your bookmarks, a note, and a directory of useful websites with the shelves you use first. Point at a site and press × to leave it out. Words above the news are what you read about; press one to stop using it. The gear chooses the parts and news topics, and adds RSS or Atom feeds of your own.
 
+- **Arrange it.** Drag a card by its title. Point at a site and press the star to pin it, then drag pins into order. *New shelf* under the gear makes a shelf of your own; drag sites onto it or press *Edit*.
+- **News.** Reports of the same thing become one story; *+3 reports* shows how others tell it. Stories that many outlets carry, or that are about your country and its neighbours, come first. *Breaking* means at least three known outlets within 90 minutes.
+- **Brief me** has the chosen AI (or the quick one, with *Auto*) sum up the headlines on the page. It says what is sent and the highest cost first.
+- **Prayer times** are worked out from the sun's position, for the city of this Mac's time zone or one you pick. They can differ by a minute or two from the official table.
+
+## Tools for the page
+
+- **Command palette** (⌘K) finds tabs, bookmarks, settings and actions by name.
+- **Translate** (⌃⌘L) replaces the text of the page with a translation by the quick AI. Text that appears later needs *New text*. Text in pictures and in frames from other sites stays.
+- **Archived copy** (⌃⌘Y) opens the newest copy in the Internet Archive. Some sites keep their pages out of it.
+- **Copying and right-click** can be given back with *View → Allow Copying and Right-Click*, until you quit. The setting for all sites breaks apps with a menu of their own, such as maps and online documents.
+- **Full-size pictures** are in the same menu as video (⌥⌘S).
+- **Documents.** Ask about a PDF in a tab, or attach PDF, Word, RTF, text, tables, code and pictures of up to 40 MB with the paper clip or by dropping them. About the first 240,000 letters are sent.
+- **Sources.** A link in an answer can carry the words it rests on. Pressing it opens the page at those words. A red underline means the words are in nothing the AI read.
+
 ## Moving to another Mac
 
-*Settings → Save a backup* writes your bookmarks, settings and saved computers to a file encrypted with a password you choose. It never holds the API key, sign-ins, tabs or chats. Restoring adds the bookmarks and replaces the settings. A forgotten password cannot be recovered.
+*Settings → Save a backup* writes your bookmarks, settings, start page and saved computers to a file encrypted with a password you choose. It never holds the API key, sign-ins, tabs or chats. Restoring adds the bookmarks and start page and replaces the settings. A forgotten password cannot be recovered.
 
 ## Bars and tabs
 
@@ -161,18 +176,19 @@ Each site has its own colour and letter, used on its tab and bookmarks. Real sit
 - **Passwords and card fields** are replaced with "secret, filled" before a page is read. Frames from sites you have not agreed to are covered with grey.
 - **Cookies** and all site data live in memory. They are removed a few minutes after no tab is on that site (1 to 60, default 5), when its tab closes, and at quit. Different sites opened in separate tabs get separate cookie jars. Third-party cookies and about 12,000 tracker hosts and paths are blocked; the list is built in and never downloaded by the browser. Trackers that are on no list, or that a site runs itself, can still get through. If the blocker cannot start, pages are not opened.
 - **Ads** are stopped before they load, and the boxes they leave are closed. A site's own promotions may stay.
-- **Cookie banners** are hidden. On those of well-known makers the browser also presses *Reject*, and never anything else. A page that seems stuck may be waiting for its banner.
+- **Cookie banners** are hidden. Where one has a button that refuses, the browser presses it, and never anything else. A page that seems stuck may be waiting for its banner.
 - **Disguise.** Sites can recognize a computer by how it draws pictures and makes sound. WebKit adds noise to both, as in Safari's private windows, different for each site and session, and reports the size of the page as that of the screen. Your IP address, language and time zone stay visible, so this is not anonymity.
 - The shield in the address bar turns any of these three off for one site. Those choices are kept encrypted.
-- **Staying signed in** is off everywhere until you choose it for a site. That site's cookies are then kept encrypted, like the API key, and used in all tabs except *Visit once*. Anyone using this Mac under your account is signed in too. *Settings* lists these sites; *Erase everything* signs you out of all of them.
+- **Staying signed in** is off everywhere until you choose it for a site. That site's cookies and local storage are then kept encrypted, like the API key, and used in all tabs except *Visit once*. Anyone using this Mac under your account is signed in too. *Settings* lists these sites; *Erase everything* signs you out of all of them.
 - **Reopening tabs** after quitting is off by default. When on, the addresses and titles of open tabs are kept encrypted. *Visit once* tabs are never included.
 - **The address bar** names the page on screen. While a page tries to load another site, its own address stays.
 - **Dangerous and fake sites.** Every address is checked on this Mac before it opens; nobody is asked about it. The lists are [HaGeZi's](https://github.com/hagezi/dns-blocklists) (GPL-3.0), downloaded once a day from GitHub and, for brand-new sites, jsDelivr. They see your IP address and nothing else, and each download is in the ledger. Their makers do not sign them, so the browser relies on HTTPS, refuses a list that is suddenly small, and never lets one block a well-known site. Other checks look for mistyped addresses, lookalike letters and well-known names in the wrong place. Short links are looked up without cookies, and that lookup is in the ledger. *Open anyway* is remembered until you quit, *Always allow* is kept encrypted. All of it can be turned off in Settings.
+- **Only when you ask or turn it on.** *Archived copy* tells archive.org which page you want. *Skip sponsors* sends sponsor.ajay.app the first four letters of a hash of the video, which many videos share. *Load links ahead* lets the site you are on know which of its links you pointed at. The first two are in the ledger; the last is part of the page's own traffic, as its pictures are.
 - **Updates.** Once a day the browser asks GitHub for this project's changelog and lights up the update button in the tools bar if there is a newer version. Pressing it downloads that version from GitHub, checks the developer's signature, and installs it when you press *Restart now*. Nothing is downloaded or installed until you press. Each request is listed in the ledger and sends nothing about you beyond your IP address. *Settings → Look for updates every day* turns the daily check off; the button still works.
 - **OpenRouter routing** asks for zero-data-retention providers that do not train on requests. Both are on by default. No video model and few image models offer zero retention; their forms say so and need your permission for each request.
 - **Bookmarks** are encrypted on disk the same way as the API key. To notice a second visit, the file also lists the names of sites visited once and when, for up to 90 days; no page addresses or titles. *Settings → Bookmark websites I visit twice* turns this off and deletes the list; *Erase everything* deletes the list too. On a Mac without a Secure Enclave, bookmarks last only until you quit.
 - **The start page** learns on this Mac only. It keeps how often and when you last used a site, and words from page titles, encrypted in `start.sealed`; no addresses of pages. Half of a count is gone after two weeks, half of a word after three. Searches, *Visit once* tabs, pages the AI opens and devices at home are left out, and mail, bank, chat and health sites count as visits only. *Settings → Learn what I use* turns it off and forgets it; *Erase everything* clears it too, and *Forget completely* removes that site's count.
-- **News** comes straight from the publishers (hnrss.org for Hacker News), without cookies, at most every half hour while the start page is open. They see your IP address. The topics you choose decide what is fetched, never what you read, and each time is in the ledger. *Settings → News on the start page* turns it off.
+- **News** comes straight from the publishers (hnrss.org for Hacker News) and from news.sala.company, which gathers headlines of many more, without cookies, at most every half hour while the start page is open. They see your IP address. The topics you choose decide what is fetched, never what you read, and each time is in the ledger. *Settings → News on the start page* turns it off.
 - **No list of visited pages, telemetry, crash reports, search suggestions or favicon lookups.** On disk: your settings (`~/Library/Application Support/Kuwait Cocktail/settings.json`), encrypted bookmarks (`bookmarks.sealed`), sign-ins, tabs and chats if you chose to keep them (`signins.sealed`, `tabs.sealed`, `chats.sealed`), saved computers and model results (`computers.sealed`, `results.sealed`), downloads you accept, window size, WebKit's compiled block list, and the encrypted API key.
 - **Fraudulent-site warnings are off**, because they send partial hashed addresses to a safe-browsing service. Turn them on in Settings if you prefer that protection.
 
@@ -190,7 +206,7 @@ Websites you visit still see your IP address and make their own requests. The sh
 
 ## Shortcuts
 
-⌘T new tab · ⌘N new window · ⌥⌘L downloads · ⌥⌘S save or record · ⌥⌘T terminal · ⌥⌘R remote computers · ⌘L address · ⇧⌘H local home · ⌃⌘H Internet home · ⌘E AI sidebar · ⌘. stop AI · ⌘D bookmark · ⌘F find · ⇧⌘T reopen tab · ⇧⌘L ledger · ⇧⌘B bookmark bar · ⇧⌘K tools bar · ⇧⌘⌫ erase everything
+⌘T new tab · ⌘N new window · ⌥⌘L downloads · ⌥⌘S save or record · ⌥⌘T terminal · ⌥⌘R remote computers · ⌘L address · ⌘K command palette · ⌃⌘L translate · ⌃⌘Y archived copy · ⌘O attach a file · ⇧⌘H local home · ⌃⌘H Internet home · ⌘E AI sidebar · ⌘. stop AI · ⌘D bookmark · ⌘F find · ⇧⌘T reopen tab · ⇧⌘L ledger · ⇧⌘B bookmark bar · ⇧⌘K tools bar · ⇧⌘⌫ erase everything
 
 ## Code
 
@@ -235,7 +251,7 @@ Torrents use [rain](https://github.com/cenkalti/rain) under the MIT licence.
 ## Known limits
 
 - Cost estimates use published prices. Video models priced by token show no figure until you have used them once.
-- Staying signed in covers cookies. A site that keeps its sign-in in local storage, or on another company's domain, will still ask again.
+- Staying signed in covers cookies and local storage. A site that keeps its sign-in in a database of its own (IndexedDB), or on another company's domain, will still ask again.
 - No extensions, no password autofill, no passkeys (Apple restricts those to approved browsers).
 - Uploading a file always opens the file picker for you; the AI cannot choose files.
 - *Forget completely* cannot remove a site from the back button of another open tab. The current chat and ledger may still mention it until you quit or erase.
