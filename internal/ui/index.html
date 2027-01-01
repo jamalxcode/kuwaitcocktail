@@ -251,6 +251,9 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 .menu input:not([type=date]) { width: calc(100% - 16px); margin: 4px 8px 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; user-select: text; -webkit-user-select: text; }
 .drop { outline: 2px solid var(--accent) !important; outline-offset: 1px; border-radius: 9px; } body.moving, body.moving * { cursor: grabbing !important; }
 #favs h2 { display: flex; justify-content: center; align-items: center; gap: 6px; } #favs h2 svg { width: 18px; height: 18px; }
+/* video and sound */
+.clip { padding: 9px 10px; } .clip + .clip { border-top: 1px solid var(--line); } .clip b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .clip small { display: block; color: var(--dim); margin-top: 2px; } .clip .acts { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; } #pop .clip .btn { padding: 5px 12px; width: auto; } #pop > .note { padding: 9px 10px; margin: 0; }
+#fail .pic svg { width: 84px; height: 84px; } #fail .adr { font: 13px ui-monospace, monospace; overflow-wrap: anywhere; max-width: 620px; user-select: text; -webkit-user-select: text; } #fail .acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; }
 /* downloads */
 .ld { padding: 11px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; gap: 3px 14px; align-items: center; } .ld b { text-align: left; overflow-wrap: anywhere; font-weight: 600; } .ld small { color: var(--dim); grid-column: 1; } .ld .btn { grid-column: 2; grid-row: 1 / span 2; }
 .ld progress { grid-column: 1 / -1; width: 100%; height: 7px; accent-color: var(--accent); }
@@ -327,6 +330,11 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 
 <div class="tray" id="inst" hidden><span class="ttl" style="flex:1"></span><button class="btn pri"></button><button class="btn">Later</button></div>
 
+<div class="tray" id="caution" role="alert" hidden><svg style="width:22px;height:22px;flex:none"><use href="#i-shield-bad"/></svg><span class="ttl" style="flex:1"></span><button class="btn pri">I checked</button></div>
+<div class="tray" id="torr" role="alertdialog" aria-label="Torrent" hidden><svg style="width:22px;height:22px;flex:none"><use href="#i-load"/></svg><span class="ttl" style="flex:1;white-space:normal"></span><button class="btn pri">Download</button><button class="btn">Cancel</button></div>
+<div class="tray" id="capt" hidden><i class="rec"></i><span class="ttl" style="flex:1"></span><button class="btn pri">Save now</button><button class="btn">Cancel</button></div>
+<div class="tray" id="recb" hidden><i class="rec"></i><span class="ttl" style="flex:1"></span><button class="btn pri">Stop and save</button></div>
+
 <nav class="dock" id="marks" aria-label="Bookmark bar" hidden></nav>
 <nav class="dock" id="tools" aria-label="Tools bar" hidden></nav>
 <div id="sug" role="listbox" aria-label="Suggestions" hidden></div>
@@ -335,8 +343,8 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 <div id="glow" hidden></div>
 <main id="page">
   <div id="home"><img src="{{ICON}}" alt=""><form id="hform"><input placeholder="Search, enter an address, or ask the AI" aria-label="Search or ask" autocomplete="off" dir="auto"><button type="button" class="btn" id="hask">Ask AI</button></form><div id="favs"></div>
-    <p class="note">No history list, no telemetry. Bookmarks are encrypted on this Mac. Cookies live in memory and are removed after you leave a site. Once a day the browser asks GitHub whether there is a new version; Settings can turn that off.</p></div>
-  <div id="fail" class="center" hidden><h2>This page didn’t load</h2><p></p><button class="btn pri">Try again</button></div>
+    <p class="note">No history list, no telemetry. Bookmarks are encrypted on this Mac. Cookies live in memory and are removed after you leave a site. Once a day the browser asks GitHub whether there is a new version and downloads the lists of dangerous sites; Settings can turn both off.</p></div>
+  <div id="fail" class="center" hidden><span class="pic"></span><h2></h2><p dir="auto"></p><p class="adr" dir="ltr"></p><div class="acts"></div></div>
   <div id="settings" class="doc" hidden></div>
   <div id="ledger" class="doc" hidden></div>
   <div id="remote" class="doc" hidden></div>
@@ -453,7 +461,7 @@ $('#views').append(...[['one', 'One tab'], ['grid', 'Grid of four tabs'], ['cols
 // ---- tools and bookmark bars
 const SIDES = [['top', 'Under the address bar'], ['left', 'Left side'], ['right', 'Right side'], ['bottom', 'Bottom'], ['off', 'Hidden']];
 const BARS = [{ id: '#marks', key: 'bookmarkBar', home: 'top' }, { id: '#tools', key: 'toolsBar', home: 'left' }];
-const TOOLS = [['find', 'Find on page (⌘F)', 1, () => kc.menu('find')], ['out', 'Zoom out (⌘−)', 1, () => post('nav', { text: 'zoomout' })], ['in', 'Zoom in (⌘+)', 1, () => post('nav', { text: 'zoomin' })], ['print', 'Print (⌘P)', 1, () => post('nav', { text: 'print' })],
+const TOOLS = [['find', 'Find on page (⌘F)', 1, () => kc.menu('find')], ['out', 'Zoom out (⌘−)', 1, () => post('nav', { text: 'zoomout' })], ['in', 'Zoom in (⌘+)', 1, () => post('nav', { text: 'zoomin' })], ['film', 'Save or record video and sound (⌥⌘S)', 1, () => openMedia()], ['print', 'Print (⌘P)', 1, () => post('nav', { text: 'print' })],
   ['spark', 'Summarize with AI', 1, () => { toggleSide(true); send('Summarize this page'); }], null, ['term', 'New terminal (⌥⌘T)', 0, () => post('term')], ['remote', 'Remote computers (⌥⌘R)', 0, () => show('remote')], ['window', 'New window (⌘N)', 0, () => post('window')], ['load', 'Downloads (⌥⌘L)', 0, () => show('loads')], ['undo', 'Reopen closed tab (⇧⌘T)', 0, () => post('reopen')], ['list', 'Privacy ledger (⇧⌘L)', 0, () => show('ledger')], ['trash', 'Erase everything', 0, () => erase()]];
 const handle = () => el('div.h', { title: 'Drag to another side' }, icon('grip'));
 // Find also works on the browser's own pages; the other page tools only on websites.
@@ -526,7 +534,7 @@ for (const b of BARS) $(b.id).onpointerdown = e => {
   bar.onpointerup = bar.onpointercancel = () => { bar.onpointermove = bar.onpointerup = bar.onpointercancel = null; bar.classList.remove('drag'); if (S[b.key] !== from) save({ [b.key]: S[b.key] }); };
 };
 for (const b of BARS) $(b.id).onwheel = e => { if (!$(b.id).classList.contains('v') && !e.deltaX) $(b.id).scrollLeft += e.deltaY; };
-$('#tools').append(handle(), ...TOOLS.map(t => t ? el('button.ib', { ...(t[0] === 'load' ? { id: 'loadb' } : {}), title: t[1], 'aria-label': t[1].replace(/ \(.*/, ''), onclick: t[3], ...(t[2] ? { 'data-page': 1 } : {}) }, icon(t[0])) : el('div.sep')), el('button.ib', { id: 'flip', onclick: () => save({ toolsBar: S.toolsBar === 'left' ? 'right' : 'left' }) }, icon('side-left')), el('button.ib', { id: 'where', onclick: () => save({ tabBar: S.tabBar === 'top' ? 'bottom' : 'top' }) }, icon('tabs-low')));
+$('#tools').append(handle(), ...TOOLS.map(t => t ? el('button.ib', { ...(t[0] === 'load' ? { id: 'loadb' } : t[0] === 'film' ? { id: 'filmb' } : {}), title: t[1], 'aria-label': t[1].replace(/ \(.*/, ''), onclick: t[3], ...(t[2] ? { 'data-page': 1 } : {}) }, icon(t[0])) : el('div.sep')), el('button.ib', { id: 'flip', onclick: () => save({ toolsBar: S.toolsBar === 'left' ? 'right' : 'left' }) }, icon('side-left')), el('button.ib', { id: 'where', onclick: () => save({ tabBar: S.tabBar === 'top' ? 'bottom' : 'top' }) }, icon('tabs-low')));
 
 // ---- tabs & toolbar
 // Tabs with the same title on different sites also show the site.
@@ -580,7 +588,7 @@ function drawBar() {
   $('#home').hidden = !!panel || !!t.url || !!t.term; for (const n of ['remote', 'loads', 'tour']) $('#' + n).hidden = panel !== n; $('#fail').hidden = !!panel || !t.err;
   $('#settings').hidden = panel !== 'settings'; $('#ledger').hidden = panel !== 'ledger';
   drawTools();
-  if (t.err) $('#fail p').textContent = `${t.err} ${t.url}`;
+  if (t.err) drawFail(t);
 }
 const draw = () => { drawTabs(); drawBar(); layout(); };
 for (const e of [$('#strip'), $('#bar')]) {
@@ -591,10 +599,41 @@ $('#newtab').onclick = () => { closePanels(); post('new'); focusUrl(); };
 $('#back').onclick = () => post('nav', { text: 'back' }); $('#fwd').onclick = () => post('nav', { text: 'forward' });
 $('#homeb').onclick = () => { closePanels(); post('home'); };
 $('#reload').onclick = () => post('nav', { text: cur().loading ? 'stop' : 'reload' });
-$('#fail button').onclick = () => post('nav', { text: 'reload' });
+// A page that did not load, or one that was stopped and why.
+const STOPPED = { threats: 'Dangerous site', own: 'On your block list', shops: 'Fake shop', gambling: 'Gambling site', adult: 'Adult site', typo: 'Did you mean another address?', lookalike: 'This may be a fake', brand: 'This may be a fake', bank: 'Open your bank another way', new: 'Brand-new site', short: 'Where this link goes', scam: 'Fake virus warning' };
+function drawFail(t) {
+  const w = t.warn, k = w?.kind, b = (s, c, text, pri) => el('button.btn' + (pri ? '.pri' : ''), { onclick: () => post(c, { text }) }, s), acts = []; let adr = t.url;
+  if (!w) acts.push(b('Try again', 'nav', 'reload', 1));
+  else if (k === 'short') {
+    const to = w.better.startsWith('http'); if (to) adr = w.better; else if (!w.better) adr = 'Finding out where it goes…';
+    if (to) acts.push(b('Open it', 'allow', '', 1)); acts.push(b('Go back', 'retreat', '', !to)); if (w.better === '?') acts.push(b('Open anyway', 'allow', 'once'));
+  } else {
+    const meant = w.better && k === 'typo'; if (w.better) acts.push(b('Go to ' + w.better, 'meant', '', meant)); acts.push(b('Go back', 'retreat', '', !meant), b('Open anyway', 'allow', 'once'));
+    if (!['typo', 'scam', 'lookalike', 'brand', 'bank'].includes(k)) acts.push(b('Always allow', 'allow', 'always'));
+  }
+  $('#fail h2').textContent = w ? STOPPED[k] || 'This site was stopped' : 'This page didn’t load'; $('#fail p').textContent = t.err; $('#fail .adr').textContent = adr;
+  const s = k + adr + t.err; if ($('#fail').dataset.s !== s) { if (w) closeMenu(); $('#fail').dataset.s = s; $('#fail .acts').replaceChildren(...acts); $('#fail .pic').replaceChildren(...(w ? [icon(k === 'short' || k === 'typo' ? 'find' : 'shield-bad')] : [])); }
+}
+// ---- video and sound
+const clock = s => { s = Math.round(s); const h = s / 3600 | 0, m = (s / 60 | 0) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
+function openMedia() { if (wasPop === 'media') return closeMenu(); post('media'); }
+function drawMedia(d) {
+  const at = ($('#filmb').offsetParent ? $('#filmb') : $('#star')).getBoundingClientRect(), go = (c, v) => () => { closeMenu(); post(c, v); };
+  const NOTE = { locked: 'Protected by the site. It can’t be saved.', live: 'Live. It can be recorded.', played: 'Saved as it plays: the page reloads, and you let it run.' };
+  const two = (a, b) => el('div.acts', {}, a, b), one = c => el('div.clip', {}, el('b', { dir: 'auto' }, c.title || c.host), el('small', {}, [c.sound ? 'Sound' : 'Video', c.secs && clock(c.secs), c.high && c.high + 'p', c.host].filter(Boolean).join(' · ')), NOTE[c.kind] && el('small', {}, NOTE[c.kind]),
+    c.kind === 'locked' || c.kind === 'live' ? null : two(c.sound ? null : el('button.btn.pri', { disabled: d.busy && c.kind === 'played', onclick: go('mediaSave', { id: c.id }) }, 'Save video'), el('button.btn', { disabled: d.busy && c.kind === 'played', onclick: go('mediaSave', { id: c.id, on: true }) }, 'Save sound')));
+  const seen = d.list.some(c => !c.sound);
+  pop(at, [...(d.list.length ? d.list.map(one) : [el('p.note', {}, 'No video or sound was found on this page yet. Start playing it, then look again.')]),
+    el('div.clip', {}, el('b', {}, 'Record while it plays'), el('small', {}, 'Films this tab and the sound of this browser, as you see and hear it. Press Stop when you have enough.'),
+      el('div.acts', {}, seen ? el('button.btn.pri', { onclick: go('record', { id: 1 }) }, 'Only the video') : null, el('button.btn' + (seen ? '' : '.pri'), { onclick: go('record', {}) }, 'Whole page'), el('button.btn', { onclick: go('record', { on: true }) }, 'Only sound')))], 340, 'media');
+}
+{ const [a, c] = $('#capt').querySelectorAll('button'); a.onclick = () => post('mediaEnd', { on: true }); c.onclick = () => post('mediaEnd'); $('#recb button').onclick = () => { $('#recb button').disabled = true; post('recordStop'); };
+  $('#caution button').onclick = () => { $('#caution').hidden = true; layout(); }; }
+{ const t = $('#torr'), [go, no] = t.querySelectorAll('button'), end = c => () => { t.hidden = true; layout(); post(c); }; go.onclick = end('torrentGo'); no.onclick = end('torrentNo'); }
+let recAt = 0, recTick = 0;
 $('#star').onclick = () => $('#bm').hidden ? openMenu() : closeMenu();
 $('#aside').onclick = () => toggleSide(); $('#gear').onclick = () => show('settings');
-$('#addr').onsubmit = e => { e.preventDefault(); const v = $('#url').value; $('#url').blur(); closePanels(); post('go', { text: v }); post('nav', { text: 'focus' }); };
+$('#addr').onsubmit = e => { e.preventDefault(); const v = $('#url').value; $('#url').blur(); closePanels(); post('go', { text: v, on: true }); post('nav', { text: 'focus' }); };
 $('#url').onfocus = () => { $('#url').value = cur().url; setTimeout(() => $('#url').select()); };
 $('#url').onblur = () => { closeSug(); drawBar(); };
 // Suggestions come from bookmarks and open tabs only; nothing is looked up.
@@ -627,7 +666,7 @@ $('#url').onkeydown = e => {
   else if (e.key === 'Enter' && sug[at]) { e.preventDefault(); take(sug[at]); }
 };
 const focusUrl = () => { raw('focus'); setTimeout(() => { $('#url').focus(); $('#url').select(); }, 60); };
-$('#hform').onsubmit = e => { e.preventDefault(); const i = $('#hform input'); if (i.value.trim()) post('go', { text: i.value }); i.value = ''; };
+$('#hform').onsubmit = e => { e.preventDefault(); const i = $('#hform input'); if (i.value.trim()) post('go', { text: i.value, on: true }); i.value = ''; };
 $('#hask').onclick = () => { const i = $('#hform input'); toggleSide(true); i.value.trim() ? send(i.value) : $('#comp textarea').focus(); i.value = ''; };
 function toggleSide(v = !sideOpen) { sideOpen = v; layout(); if (v) { raw('focus'); setTimeout(() => $('#comp textarea').focus(), 60); } }
 
@@ -765,6 +804,15 @@ function drawSettings() {
     row('Remove cookies after leaving a site', 'Cookies and site data are only ever kept in memory. The short wait lets sign-ins that pass through another site finish.', choose('cookieMinutes', [[1, 'After 1 minute'], [5, 'After 5 minutes'], [15, 'After 15 minutes'], [60, 'After 1 hour']], true)),
     ...(book.stay || []).map(s => row(s, 'You stay signed in here. Its cookies are encrypted on this Mac.', el('button.btn', { onclick: () => post('unstay', { text: s }) }, 'Stop'))),
     row('Reopen tabs after quitting', 'Keeps the addresses and titles of open tabs, encrypted. Visit once tabs are never kept. Turning this off deletes the list.', sw('reopenTabs', S.reopenTabs)),
+    el('h2', {}, 'Dangerous and fake sites'), el('p', {}, 'Addresses are compared with these lists on this Mac. Nobody is asked about where you go.'),
+    ...shield.lists.map(l => row(l.name, [l.about, l.error ? 'Last update failed: ' + l.error + '.' : l.on && l.count ? `${l.count.toLocaleString()} addresses, from ${new Date(l.time).toLocaleDateString()}.` : l.on ? shield.busy ? 'Downloading…' : 'Not downloaded yet.' : ''].filter(Boolean).join(' '), sw2('lists', l.id, l.on))),
+    row('Update the lists every day', 'Downloads them from GitHub and jsDelivr, which see your IP address and nothing else. Each download is in the ledger. The lists are not signed by their makers, so the browser checks that they are complete and never lets them block well-known sites.', el('button.btn', { disabled: shield.busy, onclick: () => post('listsNow') }, shield.busy ? 'Updating…' : 'Update now'), sw('listUpdates', S.listUpdates)),
+    row('Mistyped and fake addresses', 'Asks when an address is a letter away from a well-known one or from your bookmarks, when it imitates one, when a link leads to an unknown “bank”, and before you type a password on a site that is new to you. Also hides fake virus warnings.', sw('mistypes', S.mistypes)),
+    row('Show where short links go', 'Asks bit.ly and the like for the destination, without cookies, and shows it before opening. Sites you know open directly.', sw('shortLinks', S.shortLinks)),
+    row('Protect devices at home', 'Keeps websites from reaching your router, printer and other devices, or programs on this Mac.', sw('homeShield', S.homeShield)),
+    row('Your own block list', 'One address on each line, or a hosts file. Encrypted on this Mac.', el('div.stack', {}, ownBox), el('div.stack', {}, el('button.btn', { onclick: () => post('ownList', { text: ownBox.value }) }, 'Save list'), el('button.btn', { onclick: () => ownFile.click() }, 'Add a file'), ownFile)),
+    ...shield.allowed.map(h => row(h, 'You always allow this site.', el('button.btn', { onclick: () => post('disallow', { text: h }) }, 'Stop'))),
+    el('h2', {}, 'Trackers and bookmarks'),
     row('Block trackers', 'Blocks more than 60,000 known trackers and ad hosts, and all third-party cookies. Applies to new tabs.', sw('blockTrackers', S.blockTrackers)),
     row('Fraudulent site warnings', 'Checks addresses against a list, which sends partial, hashed addresses to a safe-browsing service. Off means nothing is sent. Applies to new tabs.', sw('fraudWarnings', S.fraudWarnings)),
     row('Bookmark websites I visit twice', 'To notice a second visit, the browser keeps an encrypted list of site names you visited once, for up to 90 days. Turning this off deletes that list.', sw('autoBookmarks', S.autoBookmarks)),
@@ -787,6 +835,10 @@ function drawSettings() {
 const field1 = (label, type = 'password') => el('input', { type, placeholder: label, ariaLabel: label, autocomplete: 'off', spellcheck: false });
 const bkPw = field1('Password'), bkPw2 = field1('Same password again'), bkIn = field1('Password of the backup'), localAt = field1('127.0.0.1:11434', 'text'); let localMsg = '';
 const bkFile = el('input', { type: 'file', hidden: true, onchange: async () => { const f = bkFile.files[0]; bkFile.value = ''; if (!f) return; if (f.size > 64 << 20) return toast('This is not a backup'); toast('Opening the backup'); post('restore', { text: bkIn.value, value: await f.text() }); bkIn.value = ''; } });
+let shield = { lists: [], allowed: [], own: '', busy: false };
+const sw2 = (name, k, on) => el('input.sw', { type: 'checkbox', checked: on, ariaLabel: k, onchange: e => save({ [name]: { [k]: e.target.checked } }) });
+const ownBox = el('textarea', { rows: 4, cols: 26, spellcheck: false, ariaLabel: 'Your own block list', placeholder: 'example.com' });
+const ownFile = el('input', { type: 'file', hidden: true, onchange: async () => { const f = ownFile.files[0]; ownFile.value = ''; if (!f) return; if (f.size > 20 << 20) return toast('This file is too large'); ownBox.value = (ownBox.value.trim() + '\n' + await f.text()).trim() + '\n'; post('ownList', { text: ownBox.value }); } });
 let found = null, imported = '';
 const imFile = el('input', { type: 'file', accept: '.html,.htm,.plist,.json', hidden: true, onchange: () => { const f = imFile.files[0]; imFile.value = ''; if (!f) return; if (f.size > 64 << 20) return toast('This is not a bookmarks file'); const r = new FileReader(); r.onload = () => post('import', { value: r.result }); r.readAsDataURL(f); } });
 const askUpdate = () => { toast('Asking GitHub'); post('update'); };
@@ -814,17 +866,18 @@ function drawLedger() {
 
 // ---- downloads
 const loads = new Map();
+const torFile = el('input', { type: 'file', accept: '.torrent', hidden: true, onchange: () => { const f = torFile.files[0]; torFile.value = ''; if (!f) return; if (f.size > 10 << 20) return toast('This is not a torrent file'); const r = new FileReader(); r.onload = () => post('torrentFile', { text: r.result }); r.readAsDataURL(f); } });
 function drawLoads() {
-  const l = [...loads.values()].reverse(), say = d => d.state === 'going' ? kb(d.got) + (d.size > 0 ? ' of ' + kb(d.size) : '') : d.state === 'failed' ? 'Failed: ' + d.error : d.state === 'stopped' ? 'Stopped' : kb(d.size || d.got);
-  $('#loads').replaceChildren(el('header', {}, el('h1', {}, 'Downloads'), l.some(d => d.state !== 'going') ? el('button.btn', { style: 'margin-right:8px', onclick: () => { for (const d of l) if (d.state !== 'going') loads.delete(d.id); post('loadsClear'); drawLoads(); } }, 'Clear list') : null, el('button.btn', { onclick: () => show('loads') }, 'Done')),
-    el('p', {}, 'This list is forgotten when you quit. The files stay.'),
+  const l = [...loads.values()].reverse(), say = d => d.state === 'going' ? [kb(d.got) + (d.size > 0 ? ' of ' + kb(d.size) : ''), d.speed ? kb(d.speed) + '/s' : '', d.note].filter(Boolean).join(' · ') : d.state === 'failed' ? 'Failed: ' + d.error : d.state === 'stopped' ? 'Stopped' : kb(d.size || d.got);
+  $('#loads').replaceChildren(el('header', {}, el('h1', {}, 'Downloads'), l.some(d => d.state !== 'going') ? el('button.btn', { style: 'margin-right:8px', onclick: () => { for (const d of l) if (d.state !== 'going') loads.delete(d.id); post('loadsClear'); drawLoads(); } }, 'Clear list') : null, el('button.btn', { style: 'margin-right:8px', onclick: () => torFile.click() }, 'Open a torrent file'), torFile, el('button.btn', { onclick: () => show('loads') }, 'Done')),
+    el('p', {}, 'This list is forgotten when you quit. The files stay. To download a magnet link, click it or paste it in the address bar.'),
     ...(l.length ? l.map(d => el('div.ld', {}, el('b', { dir: 'auto' }, d.name), el('small', {}, [d.from, say(d)].filter(Boolean).join(' · ')), d.state === 'going' ? el('button.btn', { onclick: () => post('loadDo', { id: d.id, text: 'stop' }) }, 'Cancel') : d.state === 'done' || d.state === 'saved' ? el('button.btn', { onclick: () => post('loadDo', { id: d.id, text: 'show' }) }, 'Show in Finder') : null,
       d.state === 'going' ? el('progress', d.size > 0 ? { max: d.size, value: d.got } : {}) : null)) : [el('p', {}, 'Nothing downloaded yet.')]));
 }
 
 // ---- tour
 const TOUR = [
-  ['shield', 'Private from the start', 'Cookies stay in memory and go when you leave a site. Trackers are blocked. There is no history list, and nothing is sent anywhere without being listed in the privacy ledger.', '#shield'],
+  ['shield', 'Private from the start', 'Cookies stay in memory and go when you leave a site. Trackers and dangerous sites are blocked. There is no history list, and nothing is sent anywhere without being listed in the privacy ledger.', '#shield'],
   ['chat', 'An assistant that does things', 'Ask a question, or tell it what to do: “Compare these three laptops”, “Fill in this form with me”. It asks before it reads a site, and before anything big. It runs on your own OpenRouter key, or on an AI on this Mac.', '#aside'],
   ['spark', 'Pictures, speech, video and more', 'Choose another kind of AI here and fill in its form. The expected cost is shown before you press the button. Or simply ask for a picture in the chat.', '#other'],
   ['star-on', 'One button for bookmarks', 'Keep a page, save it for later, or visit it once and forget it. Drag bookmarks to reorder them, or onto a folder.', '#star'],
@@ -1293,7 +1346,7 @@ let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.hidd
 
 // ---- messages from Go
 window.kc = {
-  tabs(d) { const sw = d.active !== active; tabs = d.tabs; panes = d.panes || []; active = d.active; mark = d.mark; if (sw) { closeMenu(); closeSug(); $('#site').hidden = $('#find').hidden = true; } draw(); if (sw && cur().term && !busy && !panel) setTimeout(() => T.get(active)?.x.focus(), 60); },
+  tabs(d) { const sw = d.active !== active; tabs = d.tabs; panes = d.panes || []; active = d.active; mark = d.mark; if (sw) { closeMenu(); closeSug(); $('#site').hidden = $('#find').hidden = $('#caution').hidden = true; } draw(); if (sw && cur().term && !busy && !panel) setTimeout(() => T.get(active)?.x.focus(), 60); },
   quote: drawQuote,
   browsers(l) { found = l; if (panel === 'settings') drawSettings(); },
   imported(t) { imported = t; if (panel === 'settings') drawSettings(); else toast(t); },
@@ -1358,11 +1411,17 @@ window.kc = {
     if (panel === 'loads') drawLoads();
   },
   notice: toast,
+  shield(d) { const was = shield.own; shield = d; if (!ownBox.value.trim() || ownBox.value === was) ownBox.value = d.own; if (panel === 'settings') drawSettings(); },
+  media: drawMedia,
+  torrent(d) { const t = $('#torr'); t.querySelector('span').replaceChildren(el('b', { dir: 'auto' }, d.name), `${[' ', d.size ? kb(d.size) : '', d.files > 1 ? d.files + ' files' : ''].filter(x => x.trim()).map((x, i) => (i ? ', ' : ' ') + x).join('')}. Torrents come from other people’s computers. Everyone sharing this one can see your IP address, and parts you have are passed on until it is complete.` + (d.programs?.length ? ` It contains programs: ${d.programs.join(', ')}.` : '')); t.hidden = false; layout(); },
+  caution(d) { $('#caution .ttl').textContent = d.text; $('#caution').hidden = false; layout(); },
+  capture(d) { const t = $('#capt'); t.hidden = !d; if (d) t.querySelector('span').textContent = d.all ? `Everything has loaded (${kb(d.got)}). Save it now.` : d.got ? `Saving as it plays: ${kb(d.got)} so far. Let it run to the end.` : 'Press play on the page. It is saved as it plays.'; layout(); },
+  recording(d) { clearInterval(recTick); const t = $('#recb'); t.hidden = !d; if (d) { recAt = Date.now(); t.querySelector('button').disabled = false; const say = () => t.querySelector('span').textContent = `Recording ${d.sound ? 'sound' : 'picture and sound'} of ${d.site}: ${clock((Date.now() - recAt) / 1000)}`; say(); recTick = setInterval(say, 1000); } layout(); },
   closePanels,
   erased() { loads.clear(); $('#loadb i')?.remove(); past = []; drawQuote(null); clearChat(); closeForm(); closePanels(); toast('Erased'); },
   menu(c) {
     const bar = BARS.find(b => b.key === c); if (bar) return save({ [c]: S[c] === 'off' ? bar.home : 'off' });
-    if (c === 'location') focusUrl(); else if (c === 'update') $('#upd').click(); else if (c === 'bookmark') $('#star').click(); else if (c === 'settings' || c === 'ledger' || c === 'remote') show(c); else if (c === 'downloads') show('loads'); else if (c === 'sidebar') toggleSide(); else if (c === 'erase') erase();
+    if (c === 'location') focusUrl(); else if (c === 'update') $('#upd').click(); else if (c === 'bookmark') $('#star').click(); else if (c === 'settings' || c === 'ledger' || c === 'remote') show(c); else if (c === 'downloads') show('loads'); else if (c === 'media') openMedia(); else if (c === 'sidebar') toggleSide(); else if (c === 'erase') erase();
     else if (c === 'find') { find.hidden = false; layout(); raw('focus'); setTimeout(() => { fi.focus(); fi.select(); }, 60); } else if (c === 'findnext') doFind(); else if (c === 'findprev') doFind(1);
   },
   agent(e) {

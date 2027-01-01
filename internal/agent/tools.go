@@ -123,7 +123,12 @@ func list(a map[string]any, k string) (out []string) {
 func (a *Agent) step(ctx context.Context, name string, args map[string]any) output {
 	id := a.id()
 	a.emit(Event{Type: "step", ID: id, Text: label(name, args)})
-	out, err := a.tool(ctx, name, args)
+	out, err := output{}, error(nil)
+	if why := a.offLimits(name); why != "" {
+		err = errors.New("the browser does not let you read or use this page: " + why + " Tell the user")
+	} else {
+		out, err = a.tool(ctx, name, args)
+	}
 	if err != nil {
 		out.failed = !errors.Is(err, errDeclined)
 		out.text = "Error: " + err.Error()
@@ -133,6 +138,19 @@ func (a *Agent) step(ctx context.Context, name string, args map[string]any) outp
 	}
 	a.emit(Event{Type: "stepdone", ID: id, Ok: err == nil, Text: map[bool]string{true: "", false: clip(fmt.Sprint(err), 200)}[err == nil]})
 	return out
+}
+
+// offLimits keeps the assistant from reading or using a dangerous page, even one that
+// the user chose to open.
+func (a *Agent) offLimits(name string) string {
+	switch name {
+	case "list_tabs", "open_tab", "navigate", "web_search", "look_up", "show_plan", "switch_tab", "close_tab", "make_media", "open_terminal", "run_command", "read_terminal", "terminal_keys":
+		return ""
+	}
+	if t, err := a.cur(); err == nil && t.Term == "" {
+		return a.Browser.Danger(t.URL)
+	}
+	return ""
 }
 
 func label(name string, a map[string]any) string {
@@ -301,6 +319,9 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 		}
 		if !strings.Contains(u, "://") && u != "" {
 			u = "https://" + u
+		}
+		if why := b.Danger(u); why != "" {
+			return output{}, errors.New("the browser keeps you away from this address: " + why + " Do not try another way to reach it. Tell the user")
 		}
 		v, n, err := checkURL(u)
 		if err != nil {

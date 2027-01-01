@@ -8,6 +8,8 @@ package platform
 import (
 	"context"
 	"io"
+
+	"github.com/jamalxcode/kuwaitcocktail/internal/media"
 )
 
 // Event is something the engine or window reports. Events are delivered in order
@@ -37,6 +39,14 @@ const (
 	EvSelect   = "select"   // the user chose an AI action for the selected text; Data says which
 	EvWinFront = "winfront" // the user went to this window
 	EvWinClose = "winclose" // a window was closed
+	EvGate     = "gate"     // a page wants to open; waits for Answer, where "" lets it
+	EvRisk     = "risk"     // a download begins; waits for Answer: a warning, after "!" if serious, or "-" to drop it
+	EvPass     = "pass"     // the user is about to type a password
+	EvScam     = "scam"     // the page reads like a fake virus warning
+	EvPopBlock = "popblock" // a second window for one click was refused
+	EvRecEnd   = "recend"   // the system ended the recording; data says why
+	EvMagnet   = "magnet"   // a link to a torrent
+	EvPlayed   = "played"   // data the page gave its player, while Capture is on
 )
 
 // Secrets stores credentials encrypted, bound to this machine's hardware. An
@@ -131,6 +141,25 @@ type Host interface {
 
 	// Save asks the user where to put a file, and writes it there.
 	Save(name string, data []byte)
+	// SavePath only asks; "" means the user changed their mind.
+	SavePath(ctx context.Context, name, msg string) (string, error)
+	Reveal(path string) // in the file manager
+	Busy(jobs int)      // that quitting would cut short
+	Mark(path string)   // as coming from the web, so that the system checks it before it opens
+
+	Answer(question int, s string) // to EvGate and EvRisk
+	// Rules adds a named set of blocking rules to all tabs, known by id. Without rules
+	// it uses the one compiled before, or fails; without id it removes the set.
+	Rules(ctx context.Context, name, id, rules string) error
+	// Capture reloads the page and reports what it feeds its player, until turned off.
+	Capture(tab int, on bool)
+	// Film records a tab and this browser's sound, or only the sound. With crop it
+	// follows the largest video on the page. It returns once it has begun.
+	Film(ctx context.Context, tab int, crop, sound bool, path string) error
+	// StopFilm finishes the file and reports whether any sound was heard.
+	StopFilm(ctx context.Context) (heard bool, err error)
+	// Convert joins pieces into one MP4, or their sound into one M4A.
+	Convert(ctx context.Context, pieces []media.Piece, out string, sound bool) error
 
 	// Containers are isolated in-memory cookie jars. Nothing in them reaches disk.
 	OpenTab(tab, container int, blockTrackers, fraudWarning bool)

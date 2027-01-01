@@ -4,6 +4,7 @@ package settings
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -77,11 +78,16 @@ type Settings struct {
 	Toured        bool              `json:"toured"`      // has seen the tour
 	BookmarkBar   string            `json:"bookmarkBar"` // a side in Sides
 	ToolsBar      string            `json:"toolsBar"`
-	TabBar        string            `json:"tabBar"`     // top or bottom
-	TabLayout     string            `json:"tabLayout"`  // one, grid, cols, rows or main
-	AutoUpdate    bool              `json:"autoUpdate"` // look for a new version once a day
-	LastCheck     int64             `json:"lastCheck"`  // Unix time
-	Latest        string            `json:"latest"`     // newest version seen
+	TabBar        string            `json:"tabBar"`      // top or bottom
+	TabLayout     string            `json:"tabLayout"`   // one, grid, cols, rows or main
+	Lists         map[string]bool   `json:"lists"`       // blocklists in use, by guard.Source
+	ListUpdates   bool              `json:"listUpdates"` // refresh them daily
+	Mistypes      bool              `json:"mistypes"`    // stop at mistyped and fake addresses
+	ShortLinks    bool              `json:"shortLinks"`  // show where short links go first
+	HomeShield    bool              `json:"homeShield"`  // keep websites from devices at home
+	AutoUpdate    bool              `json:"autoUpdate"`  // look for a new version once a day
+	LastCheck     int64             `json:"lastCheck"`   // Unix time
+	Latest        string            `json:"latest"`      // newest version seen
 	ReopenTabs    bool              `json:"reopenTabs"`
 	AutoBookmarks bool              `json:"autoBookmarks"` // save a website on its second visit
 	Favorites     []Favorite        `json:"favorites"`     // moved to the encrypted bookmarks; read once
@@ -92,6 +98,7 @@ func Defaults() Settings {
 		Model: "auto", Router: "anthropic/claude-haiku-5.5", Slots: map[string]string{},
 		Approval: ApproveSensitive, AskShare: true, HidePersonal: true, ZDR: true, DenyTraining: true,
 		Search: "duckduckgo", BlockTrackers: true, CookieMinutes: 5, SidebarWidth: 400, AutoBookmarks: true, TaskLimit: 1, AutoUpdate: true,
+		Lists: map[string]bool{"threats": true, "shops": true, "ads": true}, ListUpdates: true, Mistypes: true, ShortLinks: true, HomeShield: true,
 		BookmarkBar: "top", ToolsBar: "left", TabBar: "bottom", TabLayout: "one",
 		Favorites: []Favorite{}, AIs: []AI{}, Language: "English", LocalURL: "http://127.0.0.1:11434",
 	}
@@ -134,6 +141,9 @@ func (s *Settings) fix() {
 		if s.Slots[k] == "" {
 			s.Slots[k] = v
 		}
+	}
+	if s.Lists == nil {
+		s.Lists = d.Lists
 	}
 	if s.Model == "" {
 		s.Model = "auto"
@@ -191,11 +201,15 @@ func (s *Settings) fix() {
 	s.AIs = append(pins, recent...)
 }
 
+// Dir is where the browser keeps its files.
+func (st *Store) Dir() string { return filepath.Dir(st.path) }
+
 // Get returns a copy that is safe to keep.
 func (st *Store) Get() Settings {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	s := st.s
+	s.Lists = maps.Clone(st.s.Lists)
 	s.Slots = map[string]string{}
 	for k, v := range st.s.Slots {
 		s.Slots[k] = v

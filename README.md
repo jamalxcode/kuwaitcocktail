@@ -134,6 +134,9 @@ The rest is automatic. A website you visit twice, at least 30 minutes apart, is 
 - **Groups.** Right-click a tab to put it in a group or to group all tabs by website. Click a group's label to fold it, right-click it to rename, ungroup or close it. Tabs the assistant opens for a task get a group of their own.
 - **Windows.** ⌘N opens another window. Right-click a tab to move it to its own. The assistant, bookmarks and settings are shared by all of them.
 - **Downloads** (⌥⌘L) lists this session's downloads, with progress, *Cancel* and *Show in Finder*. Each one first asks where to save it.
+- **Save video and sound** (⌥⌘S, or the film button) lists what the page plays. *Save video* makes an MP4, *Save sound* an M4A. Files and HLS streams are fetched directly. Players that are fed in parts, as on most large video sites, are saved as they play: the page reloads, you let it run, and press *Save now*. Anything a site protects with DRM or encryption is refused. What you may save is between you and the site.
+- **Record** is in the same menu: only the video, the whole page, or only sound. It films this browser's own window and nothing else, and keeps going when the window is covered. While you look at another tab, the last picture stays. The sound is everything this browser plays. macOS asks once for *Screen & System Audio Recording*. Protected video comes out black.
+- **Torrents.** Click a magnet link or a .torrent file, paste a magnet link in the address bar, or choose *Open a torrent file* in Downloads. Nothing is sent before you press *Download*. From then on, everyone sharing the torrent can see your IP address, and the parts you have are passed on until yours is complete; then sharing stops. Pieces collect in a folder ending in `.kctorrent` next to the place you chose. If you quit halfway, start the same torrent in the same place to continue; *Cancel* deletes them. Only torrents over TCP with version 1 links work.
 
 Drag either bar by its dotted handle to the top, left, right or bottom. Settings also sets the side, or hides them.
 
@@ -149,6 +152,7 @@ Each site has its own colour and letter, used on its tab and bookmarks. Real sit
 - **Staying signed in** is off everywhere until you choose it for a site. That site's cookies are then kept encrypted, like the API key, and used in all tabs except *Visit once*. Anyone using this Mac under your account is signed in too. *Settings* lists these sites; *Erase everything* signs you out of all of them.
 - **Reopening tabs** after quitting is off by default. When on, the addresses and titles of open tabs are kept encrypted. *Visit once* tabs are never included.
 - **The address bar** names the page on screen. While a page tries to load another site, its own address stays.
+- **Dangerous and fake sites.** Every address is checked on this Mac before it opens; nobody is asked about it. The lists are [HaGeZi's](https://github.com/hagezi/dns-blocklists) (GPL-3.0), downloaded once a day from GitHub and, for brand-new sites, jsDelivr. They see your IP address and nothing else, and each download is in the ledger. Their makers do not sign them, so the browser relies on HTTPS, refuses a list that is suddenly small, and never lets one block a well-known site. Other checks look for mistyped addresses, lookalike letters and well-known names in the wrong place. Short links are looked up without cookies, and that lookup is in the ledger. *Open anyway* is remembered until you quit, *Always allow* is kept encrypted. All of it can be turned off in Settings.
 - **Updates.** Once a day the browser asks GitHub for this project's changelog and lights up the update button in the tools bar if there is a newer version. Pressing it downloads that version from GitHub, checks the developer's signature, and installs it when you press *Restart now*. Nothing is downloaded or installed until you press. Each request is listed in the ledger and sends nothing about you beyond your IP address. *Settings → Look for updates every day* turns the daily check off; the button still works.
 - **OpenRouter routing** asks for zero-data-retention providers that do not train on requests. Both are on by default. No video model and few image models offer zero retention; their forms say so and need your permission for each request.
 - **Bookmarks** are encrypted on disk the same way as the API key. To notice a second visit, the file also lists the names of sites visited once and when, for up to 90 days; no page addresses or titles. *Settings → Bookmark websites I visit twice* turns this off and deletes the list; *Erase everything* deletes the list too. On a Mac without a Secure Enclave, bookmarks last only until you quit.
@@ -169,7 +173,7 @@ Websites you visit still see your IP address and make their own requests. The sh
 
 ## Shortcuts
 
-⌘T new tab · ⌘N new window · ⌥⌘L downloads · ⌥⌘T terminal · ⌥⌘R remote computers · ⌘L address · ⇧⌘H home page · ⌘E AI sidebar · ⌘. stop AI · ⌘D bookmark · ⌘F find · ⇧⌘T reopen tab · ⇧⌘L ledger · ⇧⌘B bookmark bar · ⇧⌘K tools bar · ⇧⌘⌫ erase everything
+⌘T new tab · ⌘N new window · ⌥⌘L downloads · ⌥⌘S save or record · ⌥⌘T terminal · ⌥⌘R remote computers · ⌘L address · ⇧⌘H home page · ⌘E AI sidebar · ⌘. stop AI · ⌘D bookmark · ⌘F find · ⇧⌘T reopen tab · ⇧⌘L ledger · ⇧⌘B bookmark bar · ⇧⌘K tools bar · ⇧⌘⌫ erase everything
 
 ## Code
 
@@ -203,6 +207,8 @@ Set `VERSION` in the `Makefile`, add the version to `CHANGELOG.md`, then run `ma
 All icons in the browser are 3D scenes rendered on a Mac with `swift assets/icons/render.swift internal/ui/icons`. Run it again after changing the script.
 
 ## Terminal emulator
+
+Torrents use [rain](https://github.com/cenkalti/rain) under the MIT licence.
 
 `internal/ui/xterm` is [xterm.js](https://xtermjs.org), used under the MIT licence in that folder. It is built in, not downloaded.
 

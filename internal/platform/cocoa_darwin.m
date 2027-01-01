@@ -1,6 +1,7 @@
 #import <AVFoundation/AVFoundation.h>
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/QuartzCore.h>
+#import <ScreenCaptureKit/ScreenCaptureKit.h>
 #import <WebKit/WebKit.h>
 #import <objc/runtime.h>
 #include "cocoa.h"
@@ -25,7 +26,20 @@ static NSMutableDictionary<NSNumber *, Tab *> *tabs;
 static NSMutableDictionary<NSNumber *, WKWebsiteDataStore *> *stores;
 static NSString *pageJS, *rulesJSON, *uiHTML;
 static WKContentRuleList *ruleList;
+static NSMutableDictionary<NSString *, WKContentRuleList *> *extraRules; // by name; "ads" goes with the tracker blocker
+// Questions the browser answers: may this page open, is this download safe.
+static NSMutableDictionary<NSNumber *, void (^)(NSString *)> *questions;
+static int nextQuestion = 1;
+static void ask(const char *kind, int tab, NSDictionary *about, void (^then)(NSString *)) {
+  int q = nextQuestion++;
+  questions[@(q)] = then;
+  NSMutableDictionary *d = [about mutableCopy];
+  d[@"id"] = @(q);
+  emitJ(kind, tab, d);
+}
 static WKContentWorld *world;
+static BOOL kcFilming(void);
+static int busyJobs; // the browser is saving or downloading
 static int nextPopup = 1000000;
 static NSEvent *lastDown;
 
@@ -129,6 +143,10 @@ static void placeTabs(Win *w);
 @property(strong) NSMutableDictionary<NSNumber *, WKFrameInfo *> *frames;
 @property int nextFrame;
 @property(strong) NSURL *shown; // address of the document on screen
+@property int dialogs;            // this document opened
+@property(copy) NSString *mute;   // a site whose messages the user has had enough of
+@property NSTimeInterval popped;  // when it last opened a window
+@property BOOL capture;           // what the page feeds its player is being saved
 @property(strong) NSAlert *alert;
 @property(strong) NSTextField *field;
 @property(copy) void (^finish)(BOOL ok, NSString *text);
@@ -229,10 +247,15 @@ static NSArray *watched(void) {
                                            inContentWorld:world]];
   [ucc addUserScript:[[WKUserScript alloc]
                          initWithSource:@"try{Object.defineProperty(Navigator.prototype,'globalPrivacyControl',{get:()=>true,configurable:true})}catch(e){}"
+                                         // Sites may not ask to send notifications.
+                                         @"try{if(window.Notification){Object.defineProperty(Notification,'permission',{get:()=>'denied'});Notification.requestPermission=f=>{f&&f('denied');return Promise.resolve('denied')}}}catch(e){}"
+                                         @"try{if(window.PushManager)PushManager.prototype.subscribe=()=>Promise.reject(new DOMException('Not allowed','NotAllowedError'))}catch(e){}"
                           injectionTime:WKUserScriptInjectionTimeAtDocumentStart
                        forMainFrameOnly:NO
                          inContentWorld:WKContentWorld.pageWorld]];
   if (block && ruleList) [ucc addContentRuleList:ruleList];
+  for (NSString *k in extraRules)
+    if (block || ![k isEqual:@"ads"]) [ucc addContentRuleList:extraRules[k]];
   cfg.userContentController = ucc;
 
   NSView *stage = keyWin().stage; // moved to the right window when it is shown
@@ -295,7 +318,12 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
 
 - (void)userContentController:(WKUserContentController *)c didReceiveScriptMessage:(WKScriptMessage *)m {
   if (m.webView != _wv) return;
+  if ([m.name isEqual:@"kcPlay"]) {
+    if (self.capture && [m.body isKindOfClass:NSDictionary.class]) emit("played", _ident, J(m.body));
+    return;
+  }
   if ([m.body isEqual:@"signin"]) return emit("signin", _ident, @"");
+  if ([m.body isEqual:@"pass"] || [m.body isEqual:@"scam"]) return emit([m.body UTF8String], _ident, m.frameInfo.securityOrigin.host ?: @"");
   if (m.frameInfo.mainFrame) return;
   if (_frames.count >= 200) [_frames removeAllObjects];
   _frames[@(++_nextFrame)] = m.frameInfo;
@@ -322,9 +350,13 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
       emitJ("newtab", _ident, @{@"url" : u.absoluteString ?: @"", @"front" : @((a.modifierFlags & NSEventModifierFlagShift) != 0)});
       return done(WKNavigationActionPolicyCancel, p);
     }
-    return done(WKNavigationActionPolicyAllow, p);
+    if (![s hasPrefix:@"http"] || (a.targetFrame && !a.targetFrame.mainFrame)) return done(WKNavigationActionPolicyAllow, p);
+    // The browser checks where every page goes, redirects included.
+    return ask("gate", _ident, @{@"url" : u.absoluteString ?: @"", @"from" : a.sourceFrame.securityOrigin.host ?: @"", @"link" : @(a.navigationType == WKNavigationTypeLinkActivated)},
+               ^(NSString *no) { done(no.length ? WKNavigationActionPolicyCancel : WKNavigationActionPolicyAllow, p); });
   }
   done(WKNavigationActionPolicyCancel, p);
+  if ([s isEqual:@"magnet"]) return emit("magnet", _ident, u.absoluteString ?: @"");
   // Never hand data to another app silently.
   NSURL *app = u ? [NSWorkspace.sharedWorkspace URLForApplicationToOpenURL:u] : nil;
   if (!app || [s isEqual:@"file"] || [s isEqual:@"javascript"]) return;
@@ -353,6 +385,8 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
 - (void)webView:(WKWebView *)w didCommitNavigation:(WKNavigation *)n {
   [_frames removeAllObjects];
   _shown = w.URL;
+  _dialogs = 0;
+  if (![_mute isEqual:w.URL.host]) _mute = nil;
   emit("commit", _ident, w.URL.absoluteString);
   [self state];
 }
@@ -402,6 +436,12 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
                forNavigationAction:(WKNavigationAction *)a
                     windowFeatures:(WKWindowFeatures *)f {
   BOOL block = ruleList != nil && [objc_getAssociatedObject(w, "block") boolValue];
+  NSTimeInterval now = NSProcessInfo.processInfo.systemUptime; // one window for each click
+  if (now - _popped < 1) {
+    emit("popblock", _ident, w.URL.host ?: @"");
+    return nil;
+  }
+  _popped = now;
   int i = nextPopup++;
   Tab *t = [[Tab alloc] initWithId:i container:_container config:cfg block:block];
   objc_setAssociatedObject(t.wv, "block", @(block), OBJC_ASSOCIATION_RETAIN);
@@ -413,8 +453,13 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
 
 - (void)dialog:(NSString *)kind msg:(NSString *)msg def:(NSString *)def frame:(WKFrameInfo *)f done:(void (^)(BOOL, NSString *))done {
   [self endDialog:NO text:nil];
-  NSString *host = f.securityOrigin.host.length ? f.securityOrigin.host : @"This page";
+  NSString *host = f.securityOrigin.host.length ? f.securityOrigin.host : @"This page", *site = self.wv.URL.host;
+  if (self.mute && [self.mute isEqual:site]) return done(NO, nil);
   NSAlert *al = [NSAlert new];
+  if (++self.dialogs > 2) {
+    al.showsSuppressionButton = YES;
+    al.suppressionButton.title = @"Stop this site from opening more messages";
+  }
   al.messageText = [NSString stringWithFormat:@"%@ says", host];
   al.informativeText = msg.length > 2000 ? [msg substringToIndex:2000] : (msg ?: @"");
   [al addButtonWithTitle:@"OK"];
@@ -431,6 +476,7 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
   __weak Tab *me = self;
   [al beginSheetModalForWindow:self.win
              completionHandler:^(NSModalResponse r) {
+               if (al.suppressionButton.state == NSControlStateValueOn) me.mute = site;
                if (me.alert == al) [me endDialog:r == NSAlertFirstButtonReturn text:me.field.stringValue];
              }];
 }
@@ -481,9 +527,17 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
   objc_setAssociatedObject(d, "load", l, OBJC_ASSOCIATION_RETAIN);
   objc_setAssociatedObject(l, "tab", self, OBJC_ASSOCIATION_RETAIN); // outlive the tab until done
 }
+// macOS checks files marked like this before they first open. The mark does not say
+// where the file came from, which would be a trace of browsing.
+static void quarantine(NSURL *u) {
+  [u setResourceValue:@{(id)kLSQuarantineAgentNameKey : @"Kuwait Cocktail", (id)kLSQuarantineTypeKey : (id)kLSQuarantineTypeWebDownload}
+               forKey:NSURLQuarantinePropertiesKey
+                error:nil];
+}
 static void endLoad(WKDownload *d, NSString *state, NSString *error) {
   Load *l = objc_getAssociatedObject(d, "load");
   if (!l.d) return;
+  if (l.to && [state isEqual:@"done"]) quarantine(l.to);
   if (l.to) [l tell:state error:error];
   l.d = nil;
   objc_setAssociatedObject(l, "tab", nil, OBJC_ASSOCIATION_RETAIN);
@@ -492,10 +546,36 @@ static void endLoad(WKDownload *d, NSString *state, NSString *error) {
     decideDestinationUsingResponse:(NSURLResponse *)r
                  suggestedFilename:(NSString *)name
                  completionHandler:(void (^)(NSURL *))done {
+  // Hidden marks can make "fdp.app" read as "ppa.pdf".
+  name = [[name ?: @"download" componentsSeparatedByCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"]]
+      componentsJoinedByString:@""];
+  ask("risk", self.ident, @{@"name" : name, @"mime" : r.MIMEType ?: @"", @"url" : r.URL.absoluteString ?: @""}, ^(NSString *bad) {
+    if ([bad isEqual:@"-"]) {
+      done(nil);
+      return endLoad(d, @"stopped", nil);
+    }
+    BOOL trap = [bad hasPrefix:@"!"];
+    if (trap) bad = [bad substringFromIndex:1];
+    if (!trap) return [self save:d from:r name:name note:bad done:done];
+    NSAlert *al = [NSAlert new];
+    al.alertStyle = NSAlertStyleCritical;
+    al.messageText = @"This download may be a trap";
+    al.informativeText = bad;
+    [al addButtonWithTitle:@"Don’t Download"];
+    [al addButtonWithTitle:@"Download Anyway"];
+    [al beginSheetModalForWindow:self.win
+               completionHandler:^(NSModalResponse m) {
+                 if (m == NSAlertSecondButtonReturn) return onMain(^{ [self save:d from:r name:name note:bad done:done]; });
+                 done(nil);
+                 endLoad(d, @"stopped", nil);
+               }];
+  });
+}
+- (void)save:(WKDownload *)d from:(NSURLResponse *)r name:(NSString *)name note:(NSString *)note done:(void (^)(NSURL *))done {
   NSSavePanel *p = [NSSavePanel savePanel];
-  p.nameFieldStringValue = name ?: @"download";
+  p.nameFieldStringValue = name;
   p.directoryURL = [NSFileManager.defaultManager URLsForDirectory:NSDownloadsDirectory inDomains:NSUserDomainMask].firstObject;
-  p.message = [NSString stringWithFormat:@"Download from %@", r.URL.host ?: @"this page"];
+  p.message = [NSString stringWithFormat:@"Download from %@%@%@", r.URL.host ?: @"this page", note.length ? @"\n" : @"", note];
   [p beginSheetModalForWindow:self.win
             completionHandler:^(NSModalResponse m) {
               if (m != NSModalResponseOK) {
@@ -556,7 +636,11 @@ static void endLoad(WKDownload *d, NSString *state, NSString *error) {
 - (void)menu:(NSMenuItem *)i { emit("menu", keyWin().ident, i.representedObject); }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)a { return YES; }
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)a {
-  if (!loading()) return NSTerminateNow;
+  if (kcFilming()) { // finish the file first
+    emit("recend", 0, @"it was saved. Quit again to close the browser");
+    return NSTerminateCancel;
+  }
+  if (!loading() && !busyJobs) return NSTerminateNow;
   NSAlert *al = [NSAlert new];
   al.messageText = @"A download is still running";
   al.informativeText = @"Quitting stops it.";
@@ -608,6 +692,7 @@ static void buildMenu(void) {
   item(m, @"Close Tab", @"close", @"w", C);
   [m addItemWithTitle:@"Close Window" action:@selector(performClose:) keyEquivalent:@"W"];
   item(m, @"Downloads", @"downloads", @"l", C | NSEventModifierFlagOption);
+  item(m, @"Save Video or Sound…", @"media", @"s", C | NSEventModifierFlagOption);
   item(m, @"Print…", @"print", @"p", C);
   m = sub(bar, @"Edit");
   [m addItemWithTitle:@"Undo" action:NSSelectorFromString(@"undo:") keyEquivalent:@"z"];
@@ -746,6 +831,8 @@ void kcRun(const char *html, const char *js, const char *rules, const char *rule
     stores = [NSMutableDictionary new];
     loads = [NSMutableDictionary new];
     wins = [NSMutableDictionary new];
+    questions = [NSMutableDictionary new];
+    extraRules = [NSMutableDictionary new];
     world = [WKContentWorld worldWithName:@"kc"];
     bridge = [UIBridge new];
     NSApp.delegate = bridge;
@@ -779,7 +866,8 @@ void kcRun(const char *html, const char *js, const char *rules, const char *rule
                             completionHandler:^(WKContentRuleList *l, NSError *e) {
                               if (l) return ready(l, nil);
                               [store getAvailableContentRuleListIdentifiers:^(NSArray<NSString *> *old) {
-                                for (NSString *o in old) [store removeContentRuleListForIdentifier:o completionHandler:^(NSError *x){}];
+                                for (NSString *o in old)
+                                  if (![o hasPrefix:@"kcx-"]) [store removeContentRuleListForIdentifier:o completionHandler:^(NSError *x){}];
                                 [store compileContentRuleListForIdentifier:ident encodedContentRuleList:rulesJSON completionHandler:ready];
                               }];
                             }];
@@ -802,6 +890,370 @@ void kcSave(const char *name, const void *data, long n) {
                 [newLoad(p.URL, @"") tell:ok ? @"saved" : @"failed" error:e.localizedDescription];
               }];
   });
+}
+// kcSavePath asks where to put a file that is still to be made.
+void kcSavePath(const char *name, const char *msg, int token) {
+  NSString *s = S(name), *t = S(msg);
+  onMain(^{
+    NSSavePanel *p = [NSSavePanel savePanel];
+    p.nameFieldStringValue = s;
+    p.message = t;
+    p.directoryURL = [NSFileManager.defaultManager URLsForDirectory:NSDownloadsDirectory inDomains:NSUserDomainMask].firstObject;
+    [p beginSheetModalForWindow:keyWin().win completionHandler:^(NSModalResponse m) { reply(token, m == NSModalResponseOK ? p.URL.path : @"", nil); }];
+  });
+}
+void kcReveal(const char *path) {
+  NSURL *u = [NSURL fileURLWithPath:S(path)];
+  onMain(^{ [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[ u ]]; });
+}
+void kcAnswer(int q, const char *s) {
+  NSString *a = S(s);
+  onMain(^{
+    void (^f)(NSString *) = questions[@(q)];
+    [questions removeObjectForKey:@(q)];
+    if (f) f(a);
+  });
+}
+// kcRules adds a named list of blocking rules to every tab, or takes it away. Without
+// rules it only looks for the list compiled earlier under this identifier.
+void kcRules(const char *name, const char *ident, const char *rules, int token) {
+  NSString *n = S(name), *i = [NSString stringWithFormat:@"kcx-%@-%@", n, S(ident)], *js = S(rules), *mine = [NSString stringWithFormat:@"kcx-%@-", n];
+  BOOL drop = !*ident;
+  onMain(^{
+    WKContentRuleListStore *store = WKContentRuleListStore.defaultStore;
+    void (^swap)(WKContentRuleList *) = ^(WKContentRuleList *l) {
+      WKContentRuleList *old = extraRules[n];
+      extraRules[n] = l;
+      for (Tab *t in tabs.allValues) {
+        WKUserContentController *u = t.wv.configuration.userContentController;
+        if (old) [u removeContentRuleList:old];
+        if (l && (![n isEqual:@"ads"] || [objc_getAssociatedObject(t.wv, "block") boolValue])) [u addContentRuleList:l];
+      }
+      [store getAvailableContentRuleListIdentifiers:^(NSArray<NSString *> *all) {
+        for (NSString *o in all)
+          if ([o hasPrefix:mine] && !(l && [o isEqual:i])) [store removeContentRuleListForIdentifier:o completionHandler:^(NSError *x){}];
+      }];
+    };
+    if (drop) {
+      swap(nil);
+      return reply(token, @"", nil);
+    }
+    void (^ready)(WKContentRuleList *, NSError *) = ^(WKContentRuleList *l, NSError *e) {
+      if (!l) return reply(token, nil, e.userInfo[NSHelpAnchorErrorKey] ?: e.localizedDescription ?: @"not there");
+      swap(l);
+      reply(token, @"", nil);
+    };
+    if (js.length) [store compileContentRuleListForIdentifier:i encodedContentRuleList:js completionHandler:ready];
+    else [store lookUpContentRuleListForIdentifier:i completionHandler:ready];
+  });
+}
+
+// ---- saving video and sound
+
+static NSString *const captureJS = @"(()=>{"
+"if(window.__kcp)return;Object.defineProperty(window,'__kcp',{value:1});"
+"const post=o=>{try{webkit.messageHandlers.kcPlay.postMessage(o)}catch(e){}},ids=new WeakMap();let next=1+Math.floor(Math.random()*1e12);"
+"const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};"
+"for(const M of [window.MediaSource,window.ManagedMediaSource]){if(!M)continue;"
+"const ok=M.isTypeSupported.bind(M);M.isTypeSupported=t=>!/webm/i.test(t)&&ok(t);" // so that the site sends MP4
+"const add=M.prototype.addSourceBuffer;M.prototype.addSourceBuffer=function(t){const b=add.call(this,t);ids.set(b,next);post({id:next++,type:String(t)});return b};"
+"const end=M.prototype.endOfStream;M.prototype.endOfStream=function(...a){if(!a.length)post({end:1});return end.apply(this,a)}}"
+"const S=window.SourceBuffer&&SourceBuffer.prototype,T=window.ManagedSourceBuffer&&ManagedSourceBuffer.prototype;"
+"for(const P of [S,T]){if(!P||!Object.hasOwn(P,'appendBuffer'))continue;const f=P.appendBuffer;P.appendBuffer=function(d){"
+"const u=ArrayBuffer.isView(d)?new Uint8Array(d.buffer,d.byteOffset,d.byteLength):new Uint8Array(d),id=ids.get(this);"
+"if(id)for(let i=0;i<u.length;i+=786432)post({id,data:b64(u.subarray(i,i+786432))});return f.call(this,d)}}"
+"if(window.navigator.requestMediaKeySystemAccess)document.addEventListener('encrypted',()=>post({drm:1}),true);"
+"})()";
+
+// kcCapture reloads the page so that what it feeds its player is also kept, or stops that.
+void kcCapture(int tab, bool on) {
+  onMain(^{
+    Tab *t = tabs[@(tab)];
+    if (!t || t.capture == on) return;
+    t.capture = on;
+    WKUserContentController *u = t.wv.configuration.userContentController;
+    NSMutableArray<WKUserScript *> *all = [u.userScripts mutableCopy];
+    if (on) [all addObject:[[WKUserScript alloc] initWithSource:captureJS injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:NO inContentWorld:WKContentWorld.pageWorld]];
+    else [all filterUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(WKUserScript *s, NSDictionary *d) { return ![s.source isEqual:captureJS]; }]];
+    [u removeScriptMessageHandlerForName:@"kcPlay" contentWorld:WKContentWorld.pageWorld]; // other pages never see it
+    if (on) {
+      WeakHandler *h = [WeakHandler new];
+      h.target = t;
+      [u addScriptMessageHandler:h contentWorld:WKContentWorld.pageWorld name:@"kcPlay"];
+    }
+    [u removeAllUserScripts];
+    for (WKUserScript *s in all) [u addUserScript:s];
+    if (on) [t.wv reload];
+  });
+}
+
+// ---- recording
+
+// Records one tab from the window server's picture of this browser's own window; no other
+// window is ever in it. While the tab is out of sight its last picture stays.
+@interface Filmer : NSObject <SCStreamOutput, SCStreamDelegate>
+@property(strong) Tab *tab;
+@property BOOL crop, sound, over;
+@property(strong) SCStream *stream;
+@property(strong) SCStreamConfiguration *conf;
+@property(strong) AVAssetWriter *writer;
+@property(strong) AVAssetWriterInput *video, *audio;
+@property(strong) dispatch_queue_t queue;
+@property(strong) NSTimer *timer;
+@property NSInteger window;
+@property NSRect rect;
+@property BOOL seen;  // the tab is on screen
+@property BOOL heard; // anything but silence
+@property CMTime last;
+@property NSSize size;
+@end
+static Filmer *filmer;
+static BOOL kcFilming(void) { return filmer != nil; }
+
+@implementation Filmer
+- (NSRect)area { // of the page in its window, from the top left
+  WKWebView *w = self.tab.wv;
+  NSRect r = [w convertRect:w.bounds toView:nil];
+  r.origin.y = w.window.frame.size.height - NSMaxY(r);
+  return r;
+}
+- (void)follow:(void (^)(void))then {
+  WKWebView *w = self.tab.wv;
+  if (!self.crop) {
+    self.rect = self.area;
+    return then();
+  }
+  [w evaluateJavaScript:@"(()=>{let b=null,n=0;for(const v of document.querySelectorAll('video')){const r=v.getBoundingClientRect(),x=Math.max(0,r.left),y=Math.max(0,r.top),w=Math.min(innerWidth,r.right)-x,h=Math.min(innerHeight,r.bottom)-y;if(w>80&&h>60&&w*h>n){n=w*h;b=[x/innerWidth,y/innerHeight,w/innerWidth,h/innerHeight]}}return b})()"
+                inFrame:nil
+         inContentWorld:world
+      completionHandler:^(id v, NSError *e) {
+        NSRect a = self.area;
+        if ([v isKindOfClass:NSArray.class] && [v count] == 4) {
+          NSArray<NSNumber *> *n = v;
+          a = NSMakeRect(a.origin.x + n[0].doubleValue * a.size.width, a.origin.y + n[1].doubleValue * a.size.height, n[2].doubleValue * a.size.width, n[3].doubleValue * a.size.height);
+        }
+        self.rect = NSIntegralRect(a);
+        then();
+      }];
+}
+- (void)tick {
+  WKWebView *w = self.tab.wv;
+  self.seen = w.window && !w.isHiddenOrHasHiddenAncestor;
+  if (!self.seen || self.sound) return;
+  NSRect was = self.rect;
+  [self follow:^{
+    if (self.over || !w.window) return;
+    if (!NSEqualRects(was, self.rect)) {
+      self.conf.sourceRect = self.rect;
+      [self.stream updateConfiguration:self.conf completionHandler:nil];
+    }
+    if (w.window.windowNumber != self.window) { // gone full screen, or moved to another window
+      self.window = w.window.windowNumber;
+      [self filter:^(SCContentFilter *f, NSError *e) { if (f) [self.stream updateContentFilter:f completionHandler:nil]; }];
+    }
+  }];
+}
+- (void)filter:(void (^)(SCContentFilter *, NSError *))then {
+  NSInteger n = self.window;
+  [SCShareableContent getShareableContentExcludingDesktopWindows:YES
+                                             onScreenWindowsOnly:NO
+                                               completionHandler:^(SCShareableContent *c, NSError *e) {
+                                                 for (SCWindow *w in c.windows)
+                                                   if (w.windowID == n) return then([[SCContentFilter alloc] initWithDesktopIndependentWindow:w], nil);
+                                                 then(nil, e);
+                                               }];
+}
+- (void)stream:(SCStream *)s didOutputSampleBuffer:(CMSampleBufferRef)b ofType:(SCStreamOutputType)type {
+  if (self.over || !CMSampleBufferDataIsReady(b)) return;
+  CMTime at = CMSampleBufferGetPresentationTimeStamp(b);
+  BOOL pic = type == SCStreamOutputTypeScreen;
+  if (pic) {
+    NSArray *info = (__bridge NSArray *)CMSampleBufferGetSampleAttachmentsArray(b, NO);
+    if (self.sound || !self.seen || !info.count || [info[0][SCStreamFrameInfoStatus] integerValue] != SCFrameStatusComplete) return;
+  }
+  if (!pic && !self.heard) {
+    CMBlockBufferRef d = CMSampleBufferGetDataBuffer(b);
+    size_t n = 0;
+    char *p = NULL;
+    if (d && CMBlockBufferGetDataPointer(d, 0, NULL, &n, &p) == noErr)
+      for (size_t i = 0; i + 4 <= n && !self.heard; i += 16)
+        if (fabsf(*(float *)(p + i)) > 1e-4) self.heard = YES;
+  }
+  if (self.writer.status == AVAssetWriterStatusUnknown) {
+    if (!pic && !self.sound) return; // begins with a picture
+    [self.writer startWriting];
+    [self.writer startSessionAtSourceTime:at];
+  }
+  AVAssetWriterInput *in = pic ? self.video : self.audio;
+  if (self.writer.status == AVAssetWriterStatusWriting && in.readyForMoreMediaData && [in appendSampleBuffer:b]) self.last = CMTimeMaximum(self.last, at);
+}
+- (void)stream:(SCStream *)s didStopWithError:(NSError *)e {
+  onMain(^{ if (!self.over) emit("recend", self.tab.ident, e.localizedDescription ?: @""); });
+}
+- (void)end:(void (^)(NSError *))then {
+  [self.timer invalidate];
+  [self.stream stopCaptureWithCompletionHandler:^(NSError *x) {
+    dispatch_async(self.queue, ^{
+      self.over = YES;
+      if (self.writer.status != AVAssetWriterStatusWriting)
+        return then(self.writer.error ?: [NSError errorWithDomain:@"kc" code:1 userInfo:@{NSLocalizedDescriptionKey : self.sound ? @"No sound was heard" : @"Nothing was shown"}]);
+      [self.video markAsFinished];
+      [self.audio markAsFinished];
+      [self.writer endSessionAtSourceTime:CMTimeAdd(self.last, CMTimeMake(1, 30))];
+      [self.writer finishWritingWithCompletionHandler:^{ then(self.writer.status == AVAssetWriterStatusCompleted ? nil : self.writer.error); }];
+    });
+  }];
+}
+@end
+
+void kcFilm(int tab, bool crop, bool sound, const char *path, int token) {
+  NSURL *to = [NSURL fileURLWithPath:S(path)];
+  onMain(^{
+    Tab *t = tabs[@(tab)];
+    if (!t.wv.window) return reply(token, nil, @"Bring the tab to the front first");
+    if (filmer) return reply(token, nil, @"A recording is already running");
+    if (!CGPreflightScreenCaptureAccess() && !CGRequestScreenCaptureAccess())
+      return reply(token, nil, @"macOS needs your permission for this: allow Kuwait Cocktail in System Settings → Privacy & Security → Screen & System Audio Recording, then open the browser again");
+    Filmer *r = filmer = [Filmer new];
+    r.tab = t;
+    r.crop = crop;
+    r.sound = sound;
+    r.seen = YES;
+    r.last = kCMTimeZero;
+    r.window = t.wv.window.windowNumber;
+    r.queue = dispatch_queue_create("kc.record", DISPATCH_QUEUE_SERIAL);
+    void (^fail)(NSString *) = ^(NSString *s) { onMain(^{ filmer = nil; reply(token, nil, s); }); };
+    double scale = t.wv.window.backingScaleFactor;
+    [r follow:^{
+      NSSize z = r.rect.size;
+      double k = MIN(scale, 2560 / MAX(1, MAX(z.width, z.height)));
+      r.size = NSMakeSize(MAX(2, (int)(z.width * k) / 2 * 2), MAX(2, (int)(z.height * k) / 2 * 2));
+      [r filter:^(SCContentFilter *f, NSError *e) {
+        if (!f) return fail(e.localizedDescription ?: @"The window could not be found");
+        SCStreamConfiguration *c = r.conf = [SCStreamConfiguration new];
+        c.capturesAudio = YES;
+        c.sampleRate = 48000;
+        c.channelCount = 2;
+        c.showsCursor = NO;
+        c.minimumFrameInterval = sound ? CMTimeMake(1, 1) : CMTimeMake(1, 60);
+        c.width = sound ? 16 : r.size.width;
+        c.height = sound ? 16 : r.size.height;
+        c.scalesToFit = YES;
+        c.preservesAspectRatio = YES;
+        c.queueDepth = 6;
+        if (!sound) c.sourceRect = r.rect;
+        NSError *x = nil;
+        r.writer = [AVAssetWriter assetWriterWithURL:to fileType:sound ? AVFileTypeAppleM4A : AVFileTypeMPEG4 error:&x];
+        if (!r.writer) return fail(x.localizedDescription);
+        if (!sound) {
+          r.video = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeVideo
+                                                       outputSettings:@{AVVideoCodecKey : AVVideoCodecTypeH264, AVVideoWidthKey : @(r.size.width), AVVideoHeightKey : @(r.size.height),
+                                                                        AVVideoCompressionPropertiesKey : @{AVVideoAverageBitRateKey : @(MAX(2000000, r.size.width * r.size.height * 5))}}];
+          r.video.expectsMediaDataInRealTime = YES;
+          [r.writer addInput:r.video];
+        }
+        r.audio = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeAudio
+                                                     outputSettings:@{AVFormatIDKey : @(kAudioFormatMPEG4AAC), AVSampleRateKey : @48000, AVNumberOfChannelsKey : @2, AVEncoderBitRateKey : @192000}];
+        r.audio.expectsMediaDataInRealTime = YES;
+        [r.writer addInput:r.audio];
+        r.stream = [[SCStream alloc] initWithFilter:f configuration:c delegate:r];
+        if (![r.stream addStreamOutput:r type:SCStreamOutputTypeScreen sampleHandlerQueue:r.queue error:&x] || ![r.stream addStreamOutput:r type:SCStreamOutputTypeAudio sampleHandlerQueue:r.queue error:&x])
+          return fail(x.localizedDescription);
+        [r.stream startCaptureWithCompletionHandler:^(NSError *e) {
+          if (e) return fail(e.localizedDescription);
+          onMain(^{
+            r.timer = [NSTimer scheduledTimerWithTimeInterval:.4 repeats:YES block:^(NSTimer *t) { [r tick]; }];
+            reply(token, @"", nil);
+          });
+        }];
+      }];
+    }];
+  });
+}
+void kcFilmStop(int token) {
+  onMain(^{
+    Filmer *r = filmer;
+    if (!r) return reply(token, nil, @"Nothing is being recorded");
+    [r end:^(NSError *e) { onMain(^{ filmer = nil; reply(token, e ? nil : r.heard ? @"" : @"silent", e.localizedDescription); }); }];
+  });
+}
+
+// kcConvert joins pieces of picture and sound into one MP4, or only the sound into M4A.
+// Nothing is encoded again unless the pieces cannot be joined as they are.
+void kcConvert(const char *js, const char *out, bool sound, int token) {
+  NSArray<NSDictionary *> *pieces = [NSJSONSerialization JSONObjectWithData:[S(js) dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+  NSURL *to = [NSURL fileURLWithPath:S(out)];
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    AVMutableComposition *c = [AVMutableComposition composition];
+    AVMutableCompositionTrack *v = nil, *a = nil;
+    NSMutableDictionary<NSNumber *, NSValue *> *ends = [NSMutableDictionary new];
+    NSError *e = nil;
+    double first = -1;
+    for (NSDictionary *p in pieces) {
+      double at = [p[@"at"] doubleValue];
+      if (at >= 0 && (first < 0 || at < first)) first = at;
+    }
+    for (NSDictionary *p in pieces) {
+      AVURLAsset *x = [AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:p[@"path"]] options:@{AVURLAssetPreferPreciseDurationAndTimingKey : @YES}];
+      double when = [p[@"at"] doubleValue];
+      NSValue *end = ends[p[@"track"]];
+      CMTime at = when >= 0 ? CMTimeMakeWithSeconds(when - first, 90000) : end ? end.CMTimeValue : kCMTimeZero;
+      CMTime last = end ? end.CMTimeValue : kCMTimeZero;
+      for (AVMediaType k in @[ AVMediaTypeVideo, AVMediaTypeAudio ]) {
+        BOOL pic = [k isEqual:AVMediaTypeVideo];
+        AVAssetTrack *s = pic && sound ? nil : [x tracksWithMediaType:k].firstObject;
+        if (!s) continue;
+        AVMutableCompositionTrack *d = pic ? v : a;
+        if (!d) {
+          d = [c addMutableTrackWithMediaType:k preferredTrackID:kCMPersistentTrackID_Invalid];
+          if (pic) {
+            v = d;
+            d.preferredTransform = s.preferredTransform;
+          } else {
+            a = d;
+          }
+        }
+        CMTime t = CMTimeAdd(at, s.timeRange.start);
+        if (CMTimeCompare(t, CMTimeRangeGetEnd(d.timeRange)) < 0 && d.segments.count) t = CMTimeRangeGetEnd(d.timeRange);
+        NSError *x1 = nil;
+        if (![d insertTimeRange:s.timeRange ofTrack:s atTime:t error:&x1]) e = x1;
+        last = CMTimeMaximum(last, CMTimeAdd(t, s.timeRange.duration));
+      }
+      ends[p[@"track"]] = [NSValue valueWithCMTime:last];
+    }
+    if (!v && !a) return reply(token, nil, e ? e.localizedDescription : sound ? @"There is no sound in it that this Mac can read" : @"This Mac can’t read this kind of video");
+#pragma clang diagnostic pop
+    NSArray *ways = sound ? @[ AVAssetExportPresetAppleM4A ] : @[ AVAssetExportPresetPassthrough, AVAssetExportPresetHighestQuality ];
+    __block void (^try)(NSUInteger) = nil;
+    void (^go)(NSUInteger) = ^(NSUInteger i) {
+      [NSFileManager.defaultManager removeItemAtURL:to error:nil];
+      AVAssetExportSession *s = [[AVAssetExportSession alloc] initWithAsset:c presetName:ways[i]];
+      s.outputURL = to;
+      s.outputFileType = sound ? AVFileTypeAppleM4A : AVFileTypeMPEG4;
+      s.shouldOptimizeForNetworkUse = YES;
+      if (!s) {
+        try = nil;
+        return reply(token, nil, @"This Mac can’t convert this");
+      }
+      [s exportAsynchronouslyWithCompletionHandler:^{
+        if (s.status == AVAssetExportSessionStatusCompleted) {
+          try = nil;
+          return reply(token, @"", nil);
+        }
+        if (i + 1 < ways.count) return try(i + 1);
+        try = nil;
+        reply(token, nil, s.error.localizedDescription ?: @"This could not be converted");
+      }];
+    };
+    try = go;
+    go(0);
+  });
+}
+void kcBusy(int n) { onMain(^{ busyJobs = n; }); }
+void kcMark(const char *path) { // files from websites are checked by macOS before they open
+  @autoreleasepool { quarantine([NSURL fileURLWithPath:S(path)]); }
 }
 void kcQuit(void) { onMain(^{ [NSApp terminate:nil]; }); }
 void kcEvalUI(int win, const char *js) {

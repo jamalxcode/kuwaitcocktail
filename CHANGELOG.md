@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.9.0 – 2027-01-01
+
+Video and sound
+- Save video, or only its sound, from a page: files, streams, and players that are fed in parts, which are saved as they play. The film button in the tools bar, or ⌥⌘S.
+- Record a tab while it plays: only the video, the whole page, or only the sound. macOS asks for permission the first time.
+- Streams that a site protects are refused.
+
+Torrents
+- Download magnet links and .torrent files. Click one, paste a magnet link in the address bar, or open a file from Downloads. The browser first says what it is and that others can see your IP address, and starts nothing before you agree.
+
+Dangerous and fake sites
+- Lists of dangerous sites, fake shops, and more ads and trackers, updated daily. Lists of gambling, adult and brand-new sites are optional, and you can add your own list or a hosts file.
+- A page that says why a site was stopped, with ways back, on, or to the address you meant.
+- Questions mistyped addresses, lookalike letters, well-known names in the wrong place, and unknown “banks” reached through a link.
+- Shows where a short link goes before opening it.
+- A caution before you type a password on a site you have never been to.
+- Hides fake virus warnings, stops repeated pop-ups and message boxes, and refuses requests to send notifications.
+- Warns about downloads that are programs made to look like documents. macOS now checks downloaded programs before they first open.
+- Websites can no longer reach devices on your home network.
+- The assistant cannot open, read or use a dangerous site, even one you opened yourself.
+
 ## 0.8.0 – 2027-01-01
 
 Assistant

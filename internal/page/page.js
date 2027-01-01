@@ -363,12 +363,37 @@
       scan(document.documentElement, window, 0, 0);
       return out;
     },
+    // Video and sound on this page, and playlists it loaded.
+    players() {
+      const out = [], lists = [], all = [], seen = new Set();
+      const scan = r => { for (const e of r.querySelectorAll('*')) { if (e.shadowRoot) scan(e.shadowRoot); if (/^(VIDEO|AUDIO)$/.test(e.tagName)) all.push(e); } };
+      scan(document);
+      const web = u => { try { return new URL(u, location.href).href; } catch { return ''; } };
+      for (const m of all) {
+        const src = m.currentSrc || m.src || web(m.querySelector('source')?.getAttribute('src') || ''), r = m.getBoundingClientRect();
+        if (!src && !m.srcObject || seen.has(src)) continue;
+        seen.add(src);
+        out.push({ sound: m.tagName === 'AUDIO' || (m.readyState > 0 && !m.videoWidth), src, live: !!m.srcObject && !src || m.duration === Infinity, secs: isFinite(m.duration) ? m.duration : 0, locked: !!(m.mediaKeys || m.webkitKeys), size: Math.round(r.width * r.height), high: m.videoHeight || 0, title: clean(m.title || m.getAttribute('aria-label') || '') });
+      }
+      for (const e of performance.getEntriesByType('resource')) if (/\.m3u8(\?|#|$)/i.test(e.name) && !lists.includes(e.name)) lists.push(e.name);
+      for (const a of document.querySelectorAll('a[href]')) if (/\.(mp3|m4a|aac|wav|flac|ogg|oga|opus|mp4|m4v|mov|webm)(\?|#|$)/i.test(a.href) && !seen.has(a.href) && out.length < 40) { seen.add(a.href); out.push({ sound: /\.(mp3|m4a|aac|wav|flac|ogg|oga|opus)(\?|#|$)/i.test(a.href), src: a.href, link: true, secs: 0, size: 0, high: 0, title: cut(a.innerText || a.title, 80) }); }
+      const og = k => document.querySelector(`meta[property="og:${k}"]`)?.content || '';
+      return { url: location.href, title: clean(og('title') || document.title), agent: navigator.userAgent, players: out, lists: lists.slice(-20) };
+    },
     hosts() {
       const o = {};
       for (const e of performance.getEntriesByType('resource')) { try { const h = new URL(e.name).host; if (h) o[h] = (o[h] || 0) + 1; } catch { } }
       return o;
     },
   };
+  // A password field in use on a site that is new to the user deserves a word of caution.
+  let warned = false;
+  addEventListener('focusin', e => { if (!warned && e.isTrusted && e.target?.type === 'password') { warned = true; webkit.messageHandlers.kc.postMessage('pass'); } }, true);
+  // Pages that pretend to be a virus alarm: an alarm, and someone to call or something to install.
+  const alarm = /\b(your|this) (mac|macbook|computer|pc|iphone|ipad|device|system|browser) (is|has been|may be|was|might be) (\w+ )?(infected|blocked|locked|hacked|compromised|damaged)|\b(viruses|trojans?|spyware|malware|threats) (were |was |have been |has been )?(found|detected)|\b(apple|microsoft|windows|macos|defender) (security|support|virus) (alert|warning|center)|(do not|don.t) (shut ?down|restart|turn off) (your|this)/i;
+  const lure = /\(?\b8[0-9]{2}\)?[-. ]?[0-9]{3}[-. ]?[0-9]{4}\b|call (now|us|apple|microsoft|support|immediately)|(scan|clean|repair|remove) (now|virus)|(install|download|update) (now|the|your)|[0-9]+ minutes? and [0-9]+ seconds?/i;
+  const look = () => { const t = document.body?.innerText || ''; if (t.length < 5000 && alarm.test(t) && lure.test(t)) { webkit.messageHandlers.kc.postMessage('scam'); return true; } };
+  if (window === window.top) addEventListener('load', () => look() || setTimeout(() => look() || setTimeout(look, 4000), 1200));
   // Tell the browser this frame exists so it can be read and controlled too.
   if (window !== window.top) webkit.messageHandlers.kc.postMessage(doc);
 })();

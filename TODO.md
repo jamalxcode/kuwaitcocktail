@@ -7,6 +7,10 @@ Open work, most useful first within each group. Finished work is in the [changel
 - [ ] Measure real models on everyday tasks: quality, speed and cost. Automated tests use a scripted stand-in.
 - [ ] Try one real model of each specialized kind. Automated tests use a stand-in.
 - [ ] Try the microphone, a real download and importing from real browsers by hand. Automated tests leave those alone.
+- [ ] Save and record from real video sites by hand, and check that a recording has sound in the installed app.
+- [ ] Download a real torrent by hand, such as a Linux image. Automated tests share one between two programs on the same Mac.
+- [ ] Watch for false alarms from the lists of dangerous sites and the checks for mistyped addresses.
+- [ ] Save captioned, encrypted-but-free (AES-128) and HEVC streams.
 - [ ] Try a real AI in Ollama and in LM Studio.
 - [ ] Try remote terminals against a real second Mac and a Windows PC.
 - [ ] Check by hand with a real mouse: dragging tabs and bars, resizing the sidebar, full screen.

@@ -508,6 +508,19 @@ func (b *Book) Merge(raw string) (added int, err error) {
 	return
 }
 
+// Sites lists the sites the user keeps pages of, and those seen once.
+func (b *Book) Sites() (kept, seen []string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, it := range b.d.Items {
+		kept = append(kept, it.Site)
+	}
+	for s := range b.d.Seen {
+		seen = append(seen, s)
+	}
+	return
+}
+
 // List returns everything saved, in the user's order and then most visited first, and
 // the excluded sites.
 func (b *Book) List() ([]Item, []string) {

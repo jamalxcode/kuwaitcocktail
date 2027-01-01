@@ -4,7 +4,7 @@ package platform
 
 /*
 #cgo CFLAGS: -fobjc-arc -mmacosx-version-min=14.5 -Wno-unguarded-availability-new
-#cgo LDFLAGS: -mmacosx-version-min=14.5 -framework Cocoa -framework WebKit -framework QuartzCore -framework AVFoundation
+#cgo LDFLAGS: -mmacosx-version-min=14.5 -framework Cocoa -framework WebKit -framework QuartzCore -framework AVFoundation -framework CoreMedia -framework CoreVideo -framework ScreenCaptureKit
 #include <stdlib.h>
 #include "cocoa.h"
 */
@@ -22,6 +22,7 @@ import (
 	"sync"
 	"unsafe"
 
+	"github.com/jamalxcode/kuwaitcocktail/internal/media"
 	"github.com/jamalxcode/kuwaitcocktail/internal/page"
 )
 
@@ -149,6 +150,37 @@ func (cocoa) StopRecord(ctx context.Context) ([]byte, error) {
 		return nil, err
 	}
 	return base64.StdEncoding.DecodeString(s)
+}
+func (cocoa) SavePath(ctx context.Context, name, msg string) (string, error) {
+	return await(ctx, func(t C.int) { with(name, func(n *C.char) { with(msg, func(m *C.char) { C.kcSavePath(n, m, t) }) }) })
+}
+func (cocoa) Busy(n int)               { C.kcBusy(C.int(n)) }
+func (cocoa) Reveal(path string)       { with(path, func(p *C.char) { C.kcReveal(p) }) }
+func (cocoa) Mark(path string)         { with(path, func(p *C.char) { C.kcMark(p) }) }
+func (cocoa) Answer(q int, s string)   { with(s, func(c *C.char) { C.kcAnswer(C.int(q), c) }) }
+func (cocoa) Capture(tab int, on bool) { C.kcCapture(C.int(tab), C.bool(on)) }
+func (cocoa) Film(ctx context.Context, tab int, crop, sound bool, path string) error {
+	_, err := await(ctx, func(t C.int) {
+		with(path, func(p *C.char) { C.kcFilm(C.int(tab), C.bool(crop), C.bool(sound), p, t) })
+	})
+	return err
+}
+func (cocoa) StopFilm(ctx context.Context) (bool, error) {
+	s, err := await(ctx, func(t C.int) { C.kcFilmStop(t) })
+	return s != "silent", err
+}
+func (cocoa) Rules(ctx context.Context, name, id, rules string) error {
+	_, err := await(ctx, func(t C.int) {
+		with(name, func(n *C.char) { with(id, func(i *C.char) { with(rules, func(r *C.char) { C.kcRules(n, i, r, t) }) }) })
+	})
+	return err
+}
+func (cocoa) Convert(ctx context.Context, pieces []media.Piece, out string, sound bool) error {
+	b, _ := json.Marshal(pieces)
+	_, err := await(ctx, func(t C.int) {
+		with(string(b), func(p *C.char) { with(out, func(o *C.char) { C.kcConvert(p, o, C.bool(sound), t) }) })
+	})
+	return err
 }
 func (cocoa) SetInsets(win int, i Insets) {
 	C.kcInsets(C.int(win), C.double(i.Top), C.double(i.Right), C.double(i.Bottom), C.double(i.Left))

@@ -134,8 +134,14 @@ func (f *fake) Screenshot(context.Context, int) ([]byte, error) {
 	err := jpeg.Encode(&b, m, nil)
 	return b.Bytes(), err
 }
-func (f *fake) Settle(context.Context, int)    {}
-func (f *fake) Visible(int) bool               { return false }
+func (f *fake) Settle(context.Context, int) {}
+func (f *fake) Visible(int) bool            { return false }
+func (f *fake) Danger(u string) string {
+	if strings.Contains(u, "trap.example") {
+		return "On a list of dangerous sites."
+	}
+	return ""
+}
 func (f *fake) Navigate(_ int, u string) error { f.url = u; return nil }
 func (f *fake) Call(_ context.Context, _, frame int, fn string, _, out any) error {
 	if fn == "personal" {

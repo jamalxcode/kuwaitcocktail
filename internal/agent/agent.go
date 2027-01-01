@@ -40,6 +40,8 @@ type Browser interface {
 	Activate(tab int) error
 	Close(tab int) error
 	Navigate(tab int, url string) error
+	// Danger says why an address is off limits to the assistant, or "".
+	Danger(url string) string
 	Command(tab int, name string) error
 	Settle(ctx context.Context, tab int)
 	Call(ctx context.Context, tab, frame int, fn string, args, out any) error

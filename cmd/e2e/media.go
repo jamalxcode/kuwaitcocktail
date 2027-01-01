@@ -1,0 +1,262 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/jamalxcode/kuwaitcocktail/internal/browser"
+	"github.com/jamalxcode/kuwaitcocktail/internal/guard"
+	"github.com/jamalxcode/kuwaitcocktail/internal/platform"
+	"github.com/jamalxcode/kuwaitcocktail/internal/settings"
+)
+
+// saving answers the save panel, so that nobody has to.
+type saving struct {
+	platform.Host
+	dir string
+}
+
+func (s saving) SavePath(_ context.Context, name, _ string) (string, error) {
+	return filepath.Join(s.dir, name), nil
+}
+
+const playerPage = `<!doctype html><title>Player</title><video id="v" controls muted width="640" height="360"></video><script>
+const ms=new MediaSource();v.src=URL.createObjectURL(ms);ms.onsourceopen=async()=>{
+const all=await Promise.all(['v.mp4','a.mp4'].map(f=>fetch(f).then(r=>r.arrayBuffer())));
+const bufs=[ms.addSourceBuffer('video/mp4; codecs="avc1.64000c"'),ms.addSourceBuffer('audio/mp4; codecs="mp4a.40.2"')];
+await Promise.all(bufs.map((b,i)=>new Promise(r=>{b.onupdateend=r;b.appendBuffer(all[i])})));ms.endOfStream();v.play().catch(()=>{})}</script>`
+
+// probe returns what ffprobe says of a file: its length and kinds of track.
+func probe(p string) string {
+	b, err := exec.Command("ffprobe", "-v", "error", "-show_entries", "format=duration:stream=codec_type", "-of", "csv=p=0", p).CombinedOutput()
+	if err != nil {
+		return err.Error() + string(b)
+	}
+	return strings.Join(strings.Fields(string(b)), " ")
+}
+
+// mediaPart saves video and sound from pages, and meets bad addresses. Nothing leaves
+// the machine: the bad addresses are stopped before they are looked up.
+func mediaPart(out string) {
+	dir, _ := os.MkdirTemp("", "kc-e2e-media")
+	files := http.FileServer(http.Dir("internal/media/testdata"))
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		html := func(s string) { w.Header().Set("Content-Type", "text/html; charset=utf-8"); io.WriteString(w, s) }
+		switch r.URL.Path {
+		case "/file":
+			http.SetCookie(w, &http.Cookie{Name: "pass", Value: "1", Path: "/"})
+			html(`<!doctype html><title>A / film</title><video src="/member.mp4" width="640" height="360" controls></video><a href="/song.mp3">A song</a>`)
+		case "/member.mp4":
+			if c, err := r.Cookie("pass"); err != nil || c.Value != "1" {
+				http.Error(w, "members only", 403)
+				return
+			}
+			http.ServeFile(w, r, "internal/media/testdata/v.mp4")
+		case "/hls":
+			html(`<!doctype html><title>Stream</title><video src="/ts.m3u8" width="640" height="360" controls></video>`)
+		case "/mse":
+			html(playerPage)
+		case "/locked.m3u8":
+			io.WriteString(w, "#EXTM3U\n#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"skd://x\"\n#EXTINF:2,\nts0.ts\n#EXT-X-ENDLIST\n")
+		case "/locked":
+			html(`<!doctype html><title>Locked</title><video src="/locked.m3u8" width="640" height="360"></video>`)
+		case "/tor":
+			html(`<!doctype html><title>Tor</title><a id="m" href="magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Free+film">Magnet</a> <a id="t" href="/free.torrent">File</a>`)
+		case "/free.torrent":
+			if _, err := r.Cookie("pass"); err != nil {
+				http.Error(w, "members only", 403)
+				return
+			}
+			w.Header().Set("Content-Type", "application/x-bittorrent")
+			io.WriteString(w, "d4:infod6:lengthi5000000e4:name13:Free song.mp312:piece lengthi16384e6:pieces0:ee")
+		case "/scam":
+			html(`<!doctype html><title>!!</title><h1>WARNING: Your Mac is infected with 3 viruses</h1><p>Call Apple Support now: (800) 555-0199</p>`)
+		case "/pops":
+			html(`<!doctype html><title>Pops</title><script>document.title='notes='+(window.Notification?Notification.permission:'none')+' bridge='+!!window.webkit?.messageHandlers?.kcPlay</script>`)
+		default:
+			files.ServeHTTP(w, r)
+		}
+	}))
+	st, _ := settings.Open(dir)
+	st.Update(func(s *settings.Settings) { s.Toured = true })
+	native, err := platform.New()
+	if err != nil {
+		fmt.Println(err)
+		os.Exit(1)
+	}
+	host := saving{native, filepath.Join(dir, "saved")}
+	os.Mkdir(host.dir, 0o755)
+	app := browser.New(host, st, memory{}, "http://127.0.0.1:1")
+	ready := make(chan bool, 1)
+	app.OnUIReady = func() { ready <- true }
+	ui := func(cmd string, kv ...any) {
+		m := map[string]any{"cmd": cmd}
+		for i := 0; i < len(kv); i += 2 {
+			m[kv[i].(string)] = kv[i+1]
+		}
+		b, _ := json.Marshal(m)
+		app.HandleUI(string(b))
+	}
+	go func() {
+		defer func() {
+			fmt.Printf("\n%d failed\n", failed)
+			os.RemoveAll(dir)
+			os.Exit(min(failed, 1))
+		}()
+		select {
+		case <-ready:
+		case <-time.After(20 * time.Second):
+			check(false, "media part starts")
+			return
+		}
+		time.Sleep(600 * time.Millisecond)
+		eval := func(js string) string { // reads the interface by way of a setting
+			native.EvalUI("save({search:'x'+(()=>{try{return " + js + "}catch(e){return 'error '+e}})()})")
+			for range 40 {
+				time.Sleep(50 * time.Millisecond)
+				if s := st.Get().Search; strings.HasPrefix(s, "x") {
+					st.Update(func(s *settings.Settings) { s.Search = "duckduckgo" })
+					return s[1:]
+				}
+			}
+			return ""
+		}
+		open := func(p string) {
+			ui("go", "text", srv.URL+p)
+			time.Sleep(1300 * time.Millisecond)
+		}
+		look := func() string {
+			native.EvalUI("closeMenu();post('media')")
+			time.Sleep(700 * time.Millisecond)
+			return eval("$('#pop').innerText")
+		}
+		wait := func(name string) string {
+			p := filepath.Join(host.dir, name)
+			for range 150 {
+				if _, err := os.Stat(p); err == nil {
+					time.Sleep(100 * time.Millisecond)
+					return p
+				}
+				time.Sleep(100 * time.Millisecond)
+			}
+			return "no " + name + "; downloads: " + eval("JSON.stringify([...loads.values()])")
+		}
+		_, noProbe := exec.LookPath("ffprobe")
+		sound := func(p, want, kinds, what string) {
+			if _, err := os.Stat(p); err != nil {
+				check(false, what, p)
+			} else if noProbe == nil {
+				got := probe(p)
+				check(strings.Contains(got, want) && strings.Count(got, "video") == strings.Count(kinds, "v") && strings.Count(got, "audio") == strings.Count(kinds, "a"), what, got)
+			}
+		}
+
+		open("/file")
+		txt := look()
+		shot(host, 0, out+"/media-menu.jpg")
+		check(strings.Contains(txt, "Save video") && strings.Contains(txt, "A song"), "video and sound on a page are listed", txt)
+		ui("mediaSave", "id", 0)
+		sound(wait("A film.mp4"), "6.0", "v", "a video file is saved, with the site’s cookie")
+		open("/hls")
+		look()
+		ui("mediaSave", "id", 0)
+		sound(wait("Stream.mp4"), "6.", "va", "a stream is saved as one file")
+		ui("mediaSave", "id", 0, "on", true)
+		sound(wait("Stream.m4a"), "6.", "a", "only its sound is saved")
+		open("/mse")
+		txt = look()
+		check(strings.Contains(txt, "Saved as it plays"), "a player fed in parts is recognised", txt)
+		ui("mediaSave", "id", 0)
+		time.Sleep(3 * time.Second)
+		shot(host, 0, out+"/capture.jpg")
+		ui("mediaEnd", "on", true)
+		sound(wait("Player.mp4"), "6.", "va", "a player fed in parts is saved")
+		open("/locked")
+		look()
+		ui("mediaSave", "id", 0)
+		time.Sleep(900 * time.Millisecond)
+		l := eval("[...loads.values()].at(-1).error")
+		check(strings.Contains(l, "protects"), "a protected stream is refused", l)
+
+		open("/tor") // offered only; nothing is fetched from anyone
+		tab := app.Agent.Browser.Tabs()[0].ID
+		native.RunScript(context.Background(), tab, "document.querySelector('#m').click()")
+		time.Sleep(600 * time.Millisecond)
+		txt = eval("$('#torr').hidden+' '+$('#torr').innerText")
+		shot(host, 0, out+"/torrent.jpg")
+		check(strings.HasPrefix(txt, "false Free film") && strings.Contains(txt, "IP address"), "a magnet link asks first", txt)
+		ui("torrentNo")
+		native.RunScript(context.Background(), tab, "document.querySelector('#t').click()")
+		time.Sleep(900 * time.Millisecond)
+		txt = eval("$('#torr').innerText")
+		check(strings.Contains(txt, "Free song.mp3") && strings.Contains(txt, "MB"), "a torrent file is opened instead of saved", txt)
+		ui("torrentNo")
+		native.EvalUI("$('#torr').hidden=true;layout()")
+
+		if os.Getenv("KC_RECORD") != "" { // only where macOS already allows it
+			os.Remove(filepath.Join(host.dir, "Player.mp4"))
+			open("/mse")
+			out1, e1 := native.RunScript(context.Background(), app.Agent.Browser.Tabs()[0].ID, "const v=document.querySelector('video');v.muted=false;v.volume=.05;v.loop=true;await v.play().catch(e=>{v.err=String(e)});await new Promise(r=>setTimeout(r,500));return [v.muted,v.volume,v.paused,v.currentTime,v.err,v.webkitAudioDecodedByteCount].join()")
+			fmt.Println("player:", out1, e1, "(silent in a test: macOS credits its sound to the program that started it)")
+			ui("record", "id", 1)
+			time.Sleep(4 * time.Second)
+			shot(host, 0, out+"/recording.jpg")
+			ui("recordStop")
+			p := wait("Player.mp4")
+			time.Sleep(time.Second)
+			fmt.Println("recording:", probe(p))
+			b, _ := os.ReadFile(p)
+			os.WriteFile(out+"/recording.mp4", b, 0o644)
+		}
+
+		open("/pops")
+		txt = eval("cur().title")
+		check((strings.Contains(txt, "notes=denied") || strings.Contains(txt, "notes=none")) && strings.Contains(txt, "bridge=false"), "sites cannot ask to send notifications", txt)
+
+		// Addresses
+		native.EvalUI("closeMenu()")
+		warned := func() string { return eval("cur().warn?.kind+' '+$('#fail').innerText.replaceAll('\\n',' ')") }
+		ui("go", "text", "https://gogle.com/", "on", true)
+		time.Sleep(700 * time.Millisecond)
+		txt = warned()
+		shot(host, 0, out+"/warn-typo.jpg")
+		check(strings.HasPrefix(txt, "typo") && strings.Contains(txt, "Go to google.com"), "a mistyped address is questioned", txt)
+		ui("retreat")
+		time.Sleep(300 * time.Millisecond)
+		txt = eval("cur().url+' '+$('#fail').hidden")
+		check(strings.HasSuffix(txt, "/pops true"), "go back returns to the page before", txt)
+		ui("go", "text", "https://paypal.com.login-check.xyz/")
+		time.Sleep(600 * time.Millisecond)
+		txt = warned()
+		shot(host, 0, out+"/warn-fake.jpg")
+		check(strings.HasPrefix(txt, "brand"), "a well-known name in the wrong place is stopped", txt)
+		ui("ownList", "text", "0.0.0.0 blocked.example.com\n")
+		time.Sleep(600 * time.Millisecond)
+		ui("go", "text", "https://www.blocked.example.com/")
+		time.Sleep(600 * time.Millisecond)
+		txt = warned()
+		check(strings.HasPrefix(txt, "own"), "the user’s own list is used", txt)
+		why := app.Agent.Browser.Danger("https://blocked.example.com/x")
+		check(why != "", "the assistant may not go there")
+		r, c := context.WithTimeout(context.Background(), 20*time.Second)
+		id := guard.ID([]byte("e2e"))
+		check(native.Rules(r, "threats", id, guard.Rules([]string{"a.com"})) == nil && native.Rules(r, "threats", id, "") == nil && native.Rules(r, "home", guard.ID([]byte("h")), guard.HomeRules()) == nil, "WebKit takes the lists and remembers them")
+		native.Rules(r, "threats", "", "")
+		time.Sleep(500 * time.Millisecond)
+		check(native.Rules(r, "threats", id, "") != nil, "a list that was turned off is deleted")
+		c()
+		native.EvalUI("kc.menu('settings');setTimeout(()=>{[...document.querySelectorAll('#settings h2')].find(h=>h.textContent.startsWith('Dangerous')).scrollIntoView()},100)")
+		time.Sleep(700 * time.Millisecond)
+		shot(host, 0, out+"/settings-shield.jpg")
+	}()
+	app.Run()
+}

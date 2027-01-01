@@ -16,6 +16,7 @@ import (
 
 	"github.com/jamalxcode/kuwaitcocktail/internal/agent"
 	"github.com/jamalxcode/kuwaitcocktail/internal/bookmarks"
+	"github.com/jamalxcode/kuwaitcocktail/internal/guard"
 	"github.com/jamalxcode/kuwaitcocktail/internal/platform"
 	"github.com/jamalxcode/kuwaitcocktail/internal/privacy"
 	"github.com/jamalxcode/kuwaitcocktail/internal/settings"
@@ -25,15 +26,16 @@ import (
 const keyName = "openrouter"
 
 type tab struct {
-	ID       int     `json:"id"`
-	URL      string  `json:"url"`
-	Title    string  `json:"title"`
-	Loading  bool    `json:"loading"`
-	Progress float64 `json:"progress"`
-	Back     bool    `json:"back"`
-	Forward  bool    `json:"forward"`
-	Secure   bool    `json:"secure"`
-	Err      string  `json:"err"`
+	ID       int            `json:"id"`
+	URL      string         `json:"url"`
+	Title    string         `json:"title"`
+	Loading  bool           `json:"loading"`
+	Progress float64        `json:"progress"`
+	Back     bool           `json:"back"`
+	Forward  bool           `json:"forward"`
+	Secure   bool           `json:"secure"`
+	Err      string         `json:"err"`
+	Warn     *guard.Verdict `json:"warn"` // why it was stopped
 
 	Term   string `json:"term"` // the computer, if this is a terminal
 	Remote bool   `json:"remote"`
@@ -45,6 +47,8 @@ type tab struct {
 	container   int // 0 until the first page is opened
 	dialog, msg string
 	web         string // address of the web page on screen, which may still be the previous one
+	typed       bool   // the user typed the address on its way
+	linked      bool   // opened by a link
 	pending     bool   // URL is where the user or the AI is going, not yet where the tab is
 	visit
 }
@@ -75,6 +79,8 @@ type App struct {
 	keeper
 	terminals
 	scores
+	shield
+	saver
 	madeMu   sync.Mutex
 	made     made
 	talk     talk
@@ -105,6 +111,7 @@ func New(h platform.Host, st *settings.Store, sec platform.Secrets, api string) 
 	}
 	a.openBook()
 	a.openKeeper()
+	a.openShield()
 	a.openComputers()
 	a.openResults()
 	a.openChats()
@@ -112,6 +119,7 @@ func New(h platform.Host, st *settings.Store, sec platform.Secrets, api string) 
 }
 
 func (a *App) Run() {
+	go sweepMedia()
 	go func() {
 		for range time.Tick(20 * time.Second) {
 			a.Sweep(time.Now())
@@ -119,6 +127,9 @@ func (a *App) Run() {
 			a.remind()
 			if a.updateDue(time.Now()) {
 				go a.checkUpdate(true)
+			}
+			if a.listsDue(time.Now()) {
+				go a.refresh(false)
 			}
 		}
 	}()
@@ -228,7 +239,7 @@ func (a *App) navigate(t *tab, url string) {
 		s := a.Store.Get()
 		a.Host.OpenTab(t.ID, t.container, s.BlockTrackers, s.FraudWarnings)
 	}
-	t.URL, t.Err, t.Loading, t.Title, t.pending = url, "", true, "", true
+	t.URL, t.Err, t.Warn, t.Loading, t.Title, t.pending = url, "", nil, true, "", true
 	if fresh && !t.Once && len(a.stays) > 0 && !slices.Contains(a.behind, t) {
 		a.signIn(t, url) // then navigates
 	} else {
@@ -282,6 +293,12 @@ func (a *App) closeTab(id int) {
 			continue
 		}
 		a.closeTerm(id)
+		if a.playing != nil && a.playing.tab == id {
+			go a.endCapture(true)
+		}
+		if a.rec != nil && a.rec.tab == id {
+			go a.stopRecording("")
+		}
 		w := a.wins[t.Win]
 		at := slices.Index(a.tabsOf(a.winOf(t)), t)
 		a.tabs = append(a.tabs[:i:i], a.tabs[i+1:]...)
@@ -391,6 +408,13 @@ func (a *App) Erase() {
 	clear(a.public)
 	clear(a.last)
 	a.saveStays()
+	for _, h := range a.traps.Allowed() {
+		a.traps.Disallow(h)
+	}
+	a.traps.Forget()
+	clear(a.new)
+	a.clips = nil
+	a.saveShield()
 	a.show()
 	a.mu.Unlock()
 	a.Ledger.Clear()
@@ -436,6 +460,26 @@ func (a *App) onEvent(e platform.Event) {
 	case platform.EvDownload:
 		a.loading(e.Data)
 		return
+	case platform.EvGate:
+		a.gate(e)
+		return
+	case platform.EvRecEnd:
+		go a.stopRecording(e.Data)
+		return
+	case platform.EvMagnet:
+		a.mu.Lock()
+		t := a.get(e.Tab)
+		if t != nil && slices.Contains(a.behind, t) {
+			t = nil // what the AI reads out of sight starts nothing
+		}
+		a.mu.Unlock()
+		if t != nil {
+			a.offerMagnet(t.Win, e.Data)
+		}
+		return
+	case platform.EvRisk:
+		a.risk(e)
+		return
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -447,7 +491,7 @@ func (a *App) onEvent(e platform.Event) {
 			a.Host.CloseTab(e.Tab)
 			return
 		}
-		t := &tab{ID: e.Tab, container: p.Container, Loading: true, Once: from.Once, web: from.web}
+		t := &tab{ID: e.Tab, container: p.Container, Loading: true, Once: from.Once, web: from.web, linked: true}
 		if slices.Contains(a.behind, from) {
 			a.behind = append(a.behind, t)
 			return
@@ -474,13 +518,17 @@ func (a *App) onEvent(e platform.Event) {
 		a.track(t)
 		a.push()
 	case platform.EvCommit:
+		if t.Warn != nil && e.Data == "about:blank" { // emptied on purpose
+			return
+		}
 		t.pending, t.URL = false, e.Data
 		if privacy.Site(e.Data) != "" { // about:blank and blob: pages belong to the one before
 			t.web = e.Data
+			a.arrived(t)
 		}
 		a.push()
 		if t.Err != "" {
-			t.Err = ""
+			t.Err, t.Warn = "", nil
 			a.show()
 		}
 	case platform.EvHalt: // stopped, or it became a download
@@ -488,6 +536,14 @@ func (a *App) onEvent(e platform.Event) {
 			t.pending, t.URL = false, t.web
 			a.push()
 		}
+	case platform.EvPass:
+		a.password(t, e.Data)
+	case platform.EvScam:
+		a.fake(t)
+	case platform.EvPopBlock:
+		a.toWin(t.Win, "notice", "A pop-up from "+privacy.Site(t.web)+" was stopped")
+	case platform.EvPlayed:
+		a.played(t.ID, e.Data)
 	case platform.EvSignIn:
 		delete(a.public, t.container)
 	case platform.EvNewTab:
@@ -496,12 +552,15 @@ func (a *App) onEvent(e platform.Event) {
 			Front bool
 		}
 		json.Unmarshal([]byte(e.Data), &n)
-		a.openIn(n.URL, n.Front, t.ID, t.Once)
+		a.openIn(n.URL, n.Front, t.ID, t.Once).linked = true
 	case platform.EvClosed:
 		a.closeTab(t.ID)
 	case platform.EvFail:
 		var f struct{ URL, Error string }
 		json.Unmarshal([]byte(e.Data), &f)
+		if t.Warn != nil {
+			return
+		}
 		t.Err, t.Loading, t.pending = f.Error, false, false
 		if f.URL != "" {
 			t.URL = f.URL
@@ -628,6 +687,10 @@ func (a *App) command(id int, cmd string) error {
 	if t == nil || t.container == 0 {
 		return errors.New("no page is open in that tab")
 	}
+	if t.Warn != nil && cmd == "back" {
+		a.retreat(t)
+		return nil
+	}
 	if t.Err != "" && cmd == "back" {
 		t.Err = ""
 		a.show()
@@ -667,7 +730,7 @@ func (a *App) handle(win int, raw string) {
 	}
 	w := a.wins[win]
 	a.mu.Unlock()
-	if a.chatCommand(c.Cmd, c.ID, c.Text, c.On, c.Value) || a.backupCommand(c.Cmd, c.Text, c.Value) || a.termCommand(c.Cmd, c.Tab, c.ID, c.Text, c.Value) || a.makeCommand(win, c.Cmd, c.ID, c.Text, c.Value) {
+	if a.chatCommand(c.Cmd, c.ID, c.Text, c.On, c.Value) || a.backupCommand(c.Cmd, c.Text, c.Value) || a.termCommand(c.Cmd, c.Tab, c.ID, c.Text, c.Value) || a.makeCommand(win, c.Cmd, c.ID, c.Text, c.Value) || a.mediaCommand(win, c.Cmd, c.ID, c.Text, c.On) || a.torrentCommand(win, c.Cmd, c.Text) {
 		return
 	}
 	switch c.Cmd {
@@ -688,6 +751,13 @@ func (a *App) handle(win int, raw string) {
 		a.sendSettings()
 		a.sendUpdate()
 		a.replay(win)
+		a.ruleOnce.Do(func() {
+			go func() {
+				for _, n := range []string{"home", "own", "threats", "ads"} {
+					a.rule(n)
+				}
+			}()
+		})
 		go a.sendKeyState("")
 		if a.OnUIReady != nil {
 			a.OnUIReady()
@@ -752,10 +822,12 @@ func (a *App) handle(win int, raw string) {
 		a.deleteBook()
 		return
 	case "settings":
+		was := a.Store.Get()
 		if err := a.Store.Update(func(s *settings.Settings) { json.Unmarshal(c.Value, s) }); err != nil {
 			a.toUI("notice", "Settings could not be saved: "+err.Error())
 		}
 		a.sendSettings()
+		go a.listsChanged(was)
 		if !a.Store.Get().AutoBookmarks {
 			a.Book.ForgetVisits()
 		}
@@ -771,7 +843,7 @@ func (a *App) handle(win int, raw string) {
 	if t == nil {
 		t = a.get(a.active)
 	}
-	if t == nil || a.groupCommand(t, c.Cmd, c.Text, text(c.Value)) {
+	if t == nil || a.shieldCommand(t, c.Cmd, c.Text) || a.groupCommand(t, c.Cmd, c.Text, text(c.Value)) {
 		return
 	}
 	switch c.Cmd {
@@ -789,6 +861,7 @@ func (a *App) handle(win int, raw string) {
 		}
 		go a.sendBook()
 		go a.remind()
+		a.sendShield()
 		a.toUI("computers", map[string]any{"list": a.computers})
 		a.toUI("results", map[string]any{"results": a.results, "tips": a.tips()})
 	case "layout":
@@ -819,6 +892,7 @@ func (a *App) handle(win int, raw string) {
 			a.open(Resolve(c.Text, a.Store.Get().Search), true, t.ID)
 			return
 		}
+		t.typed, t.linked = c.On, false
 		a.navigate(t, Resolve(c.Text, a.Store.Get().Search))
 		delete(a.public, t.container) // the user is using this tab now
 	case "open":

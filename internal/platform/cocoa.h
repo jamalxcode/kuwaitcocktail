@@ -5,6 +5,16 @@ void kcRun(const char *html, const char *pageJS, const char *rules, const char *
 void kcTabsMenu(const char *titles, int active);
 void kcTabsMenuText(int token);
 void kcQuit(void);
+void kcSavePath(const char *name, const char *msg, int token);
+void kcReveal(const char *path);
+void kcBusy(int n);
+void kcMark(const char *path);
+void kcAnswer(int question, const char *s);
+void kcRules(const char *name, const char *ident, const char *rules, int token);
+void kcFilm(int tab, bool crop, bool sound, const char *path, int token);
+void kcFilmStop(int token);
+void kcCapture(int tab, bool on);
+void kcConvert(const char *pieces, const char *out, bool sound, int token);
 void kcSave(const char *name, const void *data, long n);
 void kcEvalUI(int win, const char *js); // 0 is every window
 void kcOpenWindow(int win);

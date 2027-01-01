@@ -71,7 +71,18 @@ Sites opened in separate tabs get separate in-memory stores. Data goes a few min
 The API key, bookmarks, kept sign-ins and saved tabs are each encrypted with AES-256-GCM, under a key derived with a private key that never leaves the chip. There is no keychain, password or Touch ID, and no plaintext fallback. **Cost:** files cannot be moved to another Mac, and malware already running as the user could ask the enclave too. The README describes that limit.
 
 ### Trackers are blocked by a built-in list
-The list is compiled into the app, so the browser never downloads one, which would reveal when it is running. It uses whole hosts and simple paths from EasyList and EasyPrivacy, and the lists' own exceptions. WebKit compiles it once, in about two seconds, and keeps the result. **Cost:** it is only as new as the build.
+The list is compiled into the app, so this protection works from the first page and without a download. It uses whole hosts and simple paths from EasyList and EasyPrivacy, and the lists' own exceptions. WebKit compiles it once, in about two seconds, and keeps the result. **Cost:** it is only as new as the build.
+
+### Dangerous sites come from downloaded lists
+Threat lists go stale within days, so a built-in one would be theatre. The browser downloads HaGeZi's lists once a day and matches on this Mac. The alternative, asking a service about each address, would tell someone where the user goes. **Cost:** GitHub sees once a day that this IP address fetched a list, and it is in the ledger. The lists carry no signatures. We accept HTTPS plus checks on the contents: a minimum size, no sudden collapse, plain names only, and a built-in set of well-known sites that no list can block.
+
+One place decides about every page, redirects included: WebKit asks before each navigation and waits for the browser's answer. Parts of pages are blocked by WebKit's own rules instead, which cost nothing at run time. Lookalike and mistype checks compare with about 400 well-known sites and the user's bookmarks. Mistypes are only questioned in addresses the user typed, and never when the word is an everyday one, because false alarms teach people to press *Open anyway*.
+
+### Video is saved, never unlocked
+Files and HLS are fetched with the page's own cookies. Transport streams are rewritten as MP4 in Go, and AVFoundation joins tracks and extracts sound, so there is no ffmpeg to ship. Players that are fed in parts are saved by watching what the page hands to its player, only in a tab where the user asked, after a reload; other pages cannot see that this exists. Encryption and DRM are refused rather than worked around. Recording uses ScreenCaptureKit on the browser's own window. It needs a macOS permission, and is the only way that works for everything else.
+
+### Torrents use a library
+The protocol has many parts that only fail in the wild, so this is one of the few places with a dependency: rain, which is small, MIT-licensed and written in Go. Its remote control is off and other people’s computers cannot connect to it, only the other way round; the cost is somewhat fewer people to download from. One UDP port is open while a torrent runs, for the shared directory that finds people. Sharing ends with the download. A page can send people to a magnet link, so each one waits for a click in the browser's own interface.
 
 ### One question about money
 The task pauses at a limit the user sets. Old pages are dropped from the chat in groups rather than one at a time, because providers only discount text that is the same from the start.

@@ -323,6 +323,12 @@ func make(_ name: String) -> (SCNNode, V) {
             for (i, k) in [0xff5f57, 0xfebc2e, 0x28c840].enumerated() { w.addChildNode(node(SCNSphere(radius: 0.085), gloss(k), V(-0.8 + CGFloat(i) * 0.24, 0.55, 0.11))) }; return w }
         let a = win(0x6d8b99), b = win(0x1c8f83); a.position = V(-0.38, 0.4, -0.35); b.position = V(0.38, -0.35, 0.3); n.addChildNode(a); n.addChildNode(b)
         return (n, V(0.14, -0.34, 0))
+    case "film":
+        n.addChildNode(node(box(2.7, 1.9, 0.5, 0.16), gloss(0x1b2f38)))
+        for y in [-0.76, 0.76] as [CGFloat] { for i in 0..<5 { n.addChildNode(node(box(0.3, 0.22, 0.1, 0.05), mat(0xffffff, rough: 0.4), V(-1.08 + CGFloat(i) * 0.54, y, 0.24))) } }
+        n.addChildNode(node(box(2.3, 1.08, 0.1, 0.06), gloss(0x35c3ff), V(0, 0, 0.24)))
+        n.addChildNode(node(solid(poly([(-0.3, 0.42), (0.48, 0), (-0.3, -0.42)]), 0.2, 0.07), gloss(0xff7a1a), V(0, 0, 0.4)))
+        return (n, V(0.12, -0.36, 0))
     case "compare":
         for (x, c, z) in [(-0.78, 0x2f6fd0, -0.1), (0.78, 0xff7a1a, 0.1)] as [(CGFloat, Int, CGFloat)] {
             n.addChildNode(node(box(1.32, 2.3, 0.3, 0.16), gloss(c), V(x, 0, z)))
@@ -350,7 +356,7 @@ let studio = NSImage(size: NSSize(width: 1024, height: 512), flipped: false) { r
 }
 
 let out = CommandLine.arguments[1], big = 512
-let bar = ["find", "out", "in", "print", "spark", "term", "remote", "undo", "list", "trash", "update", "tabs-low", "tabs-top", "side-left", "side-right", "view-one", "view-grid", "view-cols", "view-rows", "view-main", "load", "window"]
+let bar = ["find", "out", "in", "print", "spark", "term", "remote", "undo", "list", "trash", "update", "tabs-low", "tabs-top", "side-left", "side-right", "view-one", "view-grid", "view-cols", "view-rows", "view-main", "load", "film", "window"]
 let small = ["back", "fwd", "down", "up", "x", "plus", "ok", "stop", "re", "shield", "shield-bad", "star", "star-on", "clock", "ghost", "key", "bell", "no", "gear", "new", "chat", "house", "mic", "folder", "compare", "chats"]
 let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
 for name in bar + small {

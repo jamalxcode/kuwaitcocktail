@@ -128,6 +128,10 @@ func main() {
 		live(os.Args[1:], out)
 		return
 	}
+	if os.Getenv("KC_PART") == "media" {
+		mediaPart(out)
+		return
+	}
 	frame := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/slow" {
 			select {

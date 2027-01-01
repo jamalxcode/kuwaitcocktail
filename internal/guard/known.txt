@@ -1,0 +1,24 @@
+# Widely used and well-known addresses. Mistyped and imitated ones are compared with these.
+# "!" marks names that scams imitate most.
+google.com! youtube.com facebook.com! instagram.com! whatsapp.com! twitter.com x.com wikipedia.org reddit.com amazon.com! yahoo.com! bing.com duckduckgo.com
+netflix.com! linkedin.com! microsoft.com! office.com! live.com outlook.com! hotmail.com microsoftonline.com! skype.com github.com! gitlab.com stackoverflow.com apple.com! icloud.com!
+tiktok.com! snapchat.com! pinterest.com telegram.org! signal.org discord.com! twitch.tv spotify.com! soundcloud.com vimeo.com dailymotion.com zoom.us dropbox.com! adobe.com!
+paypal.com! stripe.com wise.com! revolut.com! westernunion.com! moneygram.com coinbase.com! binance.com! kraken.com! blockchain.com! metamask.io! ledger.com! trezor.io! bybit.com okx.com crypto.com
+ebay.com! aliexpress.com! alibaba.com temu.com shein.com! walmart.com target.com bestbuy.com etsy.com ikea.com nike.com! adidas.com! zara.com hm.com namshi.com! ounass.com noon.com! farfetch.com asos.com
+amazon.ae amazon.sa amazon.co.uk amazon.de amazon.fr amazon.in amazon.ca google.com.kw google.com.sa google.ae google.co.uk apple.news
+booking.com! airbnb.com! expedia.com! agoda.com! trivago.com skyscanner.com skyscanner.net tripadvisor.com! hotels.com trip.com kayak.com uber.com! careem.com! talabat.com! deliveroo.com
+dhl.com! fedex.com! ups.com! usps.com! aramex.com! royalmail.com smsaexpress.com postaplus.com
+bbc.com bbc.co.uk cnn.com nytimes.com theguardian.com reuters.com bloomberg.com forbes.com aljazeera.com aljazeera.net alarabiya.net skynewsarabia.com washingtonpost.com wsj.com ft.com economist.com apnews.com
+weather.com accuweather.com imdb.com espn.com fandom.com quora.com medium.com wordpress.com wordpress.org blogger.com tumblr.com canva.com notion.so figma.com slack.com trello.com atlassian.com salesforce.com
+openai.com! chatgpt.com! anthropic.com claude.ai! claude.com perplexity.ai openrouter.ai! huggingface.co gemini.google.com mistral.ai deepseek.com midjourney.com
+cloudflare.com godaddy.com! namecheap.com squarespace.com wix.com shopify.com! mozilla.org opera.com brave.com vivaldi.com archive.org python.org golang.org go.dev npmjs.com docker.com homebrew.sh
+samsung.com! huawei.com! xiaomi.com sony.com playstation.com! xbox.com! nintendo.com steampowered.com! steamcommunity.com! epicgames.com! roblox.com! minecraft.net ea.com ubisoft.com
+chase.com! bankofamerica.com! wellsfargo.com! citibank.com! citi.com capitalone.com! americanexpress.com! hsbc.com! barclays.co.uk! lloydsbank.com! natwest.com! santander.com! visa.com! mastercard.com!
+schwab.com fidelity.com! vanguard.com interactivebrokers.com robinhood.com! etoro.com! tradingview.com investing.com marketwatch.com morningstar.com
+nbk.com! kfh.com! bankboubyan.com! burgan.com! gulfbank.com.kw e-gulfbank.com! cbk.com eahli.com! abk.com.kw! warbabank.com! kib.com.kw! ibank.com.kw cbk.gov.kw knet.com.kw! kpay.com.kw! boursakuwait.com.kw myfatoorah.com! tap.company!
+e.gov.kw! paci.gov.kw! moi.gov.kw! moh.gov.kw! mof.gov.kw moe.edu.kw moj.gov.kw mosal.gov.kw csc.gov.kw baladia.gov.kw mew.gov.kw! kuna.net.kw ku.edu.kw paaet.edu.kw sahel.gov.kw! meta.e.gov.kw kuwaitairways.com! jazeeraairways.com! kuwaitairport.gov.kw
+zain.com! kw.zain.com ooredoo.com.kw! stc.com.kw! xcite.com! eureka.com.kw blink.com.kw lulu.com.kw thesultancenter.com alshaya.com q84sale.com! opensooq.com boutiqaat.com! jarir.com alqabas.com alraimedia.com aljarida.com alanba.com.kw kuwaittimes.com arabtimesonline.com timeskuwait.com mubasher.info argaam.com
+alrajhibank.com.sa! alahli.com! riyadbank.com! emiratesnbd.com! bankfab.com! adcb.com! mashreq.com! qnb.com! dohabank.qa! bankmuscat.com! nbbonline.com! emirates.com! qatarairways.com! etihad.com! flydubai.com saudia.com! gulfair.com absher.sa!
+proton.me! protonmail.com! tutanota.com fastmail.com zoho.com gmx.com gmx.net mail.com mail.ru yandex.com yandex.ru baidu.com qq.com weibo.com naver.com line.me vk.com
+udemy.com coursera.org khanacademy.org duolingo.com ted.com goodreads.com nationalgeographic.com nasa.gov who.int un.org webmd.com mayoclinic.org healthline.com nih.gov
+irs.gov! gov.uk usa.gov cra-arc.gc.ca europa.eu startpage.com kagi.com ecosia.org maps.me translate.goog

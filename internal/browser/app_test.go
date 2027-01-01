@@ -15,19 +15,24 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jamalxcode/kuwaitcocktail/internal/media"
 	"github.com/jamalxcode/kuwaitcocktail/internal/platform"
 	"github.com/jamalxcode/kuwaitcocktail/internal/settings"
 )
 
 type host struct {
 	platform.Host
-	opened  int
-	removed chan string
-	jar     map[int][]platform.Cookie
-	gone    []string
-	menu    []string
-	saved   []string
-	wins    []int
+	opened    int
+	removed   chan string
+	jar       map[int][]platform.Cookie
+	gone      []string
+	menu      []string
+	saved     []string
+	wins      []int
+	answers   []string
+	rules     map[string]string
+	folder    string
+	capturing bool
 }
 
 func (h *host) EvalUI(string)                  {}
@@ -101,7 +106,44 @@ func (h *host) SetCookies(_ context.Context, c int, drop, set []platform.Cookie)
 	h.jar[c] = append(slices.DeleteFunc(h.jar[c], func(k platform.Cookie) bool { return slices.Contains(drop, k) }), set...)
 	return nil
 }
-func (h *host) CloseTab(int)                  {}
+func (h *host) CloseTab(int) {}
+func (h *host) Call(context.Context, int, int, string, any) (string, error) {
+	return "", errors.New("no page")
+}
+func (h *host) Busy(int)               {}
+func (h *host) Mark(string)            {}
+func (h *host) Capture(_ int, on bool) { boxMu.Lock(); h.capturing = on; boxMu.Unlock() }
+func (h *host) Answer(q int, s string) {
+	boxMu.Lock()
+	h.answers = append(h.answers, s)
+	boxMu.Unlock()
+}
+func (h *host) Rules(_ context.Context, name, id, rules string) error {
+	boxMu.Lock()
+	defer boxMu.Unlock()
+	if id != "" && rules == "" {
+		return errors.New("not there")
+	}
+	if h.rules == nil {
+		h.rules = map[string]string{}
+	}
+	h.rules[name] = rules
+	return nil
+}
+func (h *host) Film(_ context.Context, _ int, _, _ bool, p string) error {
+	return os.WriteFile(p, []byte("film"), 0o600)
+}
+func (h *host) StopFilm(context.Context) (bool, error) { return true, nil }
+func (h *host) SavePath(_ context.Context, name, _ string) (string, error) {
+	return filepath.Join(h.folder, name), nil
+}
+func (h *host) Convert(_ context.Context, p []media.Piece, out string, sound bool) error {
+	b, err := os.ReadFile(p[0].Path)
+	if err == nil {
+		err = os.WriteFile(out, b, 0o600)
+	}
+	return err
+}
 func (h *host) Save(n string, _ []byte)       { h.saved = append(h.saved, n) }
 func (h *host) DropContainer(int)             {}
 func (h *host) SetPopover(int, platform.Rect) {}

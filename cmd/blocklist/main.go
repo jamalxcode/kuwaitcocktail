@@ -1,5 +1,6 @@
 // Command blocklist refreshes internal/browser/blocklist.txt from EasyPrivacy and
-// EasyList. Run with: make blocklist. The browser itself never downloads lists.
+// EasyList. Run with: make blocklist. The lists of
+// dangerous sites are different: the browser downloads those (internal/guard).
 package main
 
 import (
