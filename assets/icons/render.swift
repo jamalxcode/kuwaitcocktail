@@ -329,6 +329,13 @@ func make(_ name: String) -> (SCNNode, V) {
         n.addChildNode(node(box(2.3, 1.08, 0.1, 0.06), gloss(0x35c3ff), V(0, 0, 0.24)))
         n.addChildNode(node(solid(poly([(-0.3, 0.42), (0.48, 0), (-0.3, -0.42)]), 0.2, 0.07), gloss(0xff7a1a), V(0, 0, 0.4)))
         return (n, V(0.12, -0.36, 0))
+    case "float":
+        n.addChildNode(node(box(2.7, 1.9, 0.3, 0.16), gloss(0x1b2f38), V(-0.1, 0.12, -0.2)))
+        n.addChildNode(node(box(2.3, 1.5, 0.1, 0.06), gloss(0xbfd0d8), V(-0.1, 0.12, -0.04)))
+        n.addChildNode(node(box(1.66, 1.14, 0.26, 0.12), gloss(0x1b2f38), V(0.66, -0.56, 0.5)))
+        n.addChildNode(node(box(1.38, 0.86, 0.1, 0.05), gloss(0x35c3ff), V(0.66, -0.56, 0.62)))
+        n.addChildNode(node(solid(poly([(-0.2, 0.28), (0.32, 0), (-0.2, -0.28)]), 0.16, 0.05), gloss(0xff7a1a), V(0.66, -0.56, 0.74)))
+        return (n, V(0.12, -0.36, 0))
     case "compare":
         for (x, c, z) in [(-0.78, 0x2f6fd0, -0.1), (0.78, 0xff7a1a, 0.1)] as [(CGFloat, Int, CGFloat)] {
             n.addChildNode(node(box(1.32, 2.3, 0.3, 0.16), gloss(c), V(x, 0, z)))
@@ -356,7 +363,7 @@ let studio = NSImage(size: NSSize(width: 1024, height: 512), flipped: false) { r
 }
 
 let out = CommandLine.arguments[1], big = 512
-let bar = ["find", "out", "in", "print", "spark", "term", "remote", "undo", "list", "trash", "update", "tabs-low", "tabs-top", "side-left", "side-right", "view-one", "view-grid", "view-cols", "view-rows", "view-main", "load", "film", "window"]
+let bar = ["find", "out", "in", "print", "spark", "term", "remote", "undo", "list", "trash", "update", "tabs-low", "tabs-top", "side-left", "side-right", "view-one", "view-grid", "view-cols", "view-rows", "view-main", "load", "film", "float", "window"]
 let small = ["back", "fwd", "down", "up", "x", "plus", "ok", "stop", "re", "shield", "shield-bad", "star", "star-on", "clock", "ghost", "key", "bell", "no", "gear", "new", "chat", "house", "mic", "folder", "compare", "chats"]
 let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
 for name in bar + small {

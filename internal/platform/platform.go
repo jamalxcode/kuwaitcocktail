@@ -46,6 +46,7 @@ const (
 	EvPopBlock = "popblock" // a second window for one click was refused
 	EvRecEnd   = "recend"   // the system ended the recording; data says why
 	EvMagnet   = "magnet"   // a link to a torrent
+	EvFloat    = "float"    // a video went out of its page or came back
 	EvPlayed   = "played"   // data the page gave its player, while Capture is on
 )
 
@@ -147,7 +148,10 @@ type Host interface {
 	Busy(jobs int)      // that quitting would cut short
 	Mark(path string)   // as coming from the web, so that the system checks it before it opens
 
-	Answer(question int, s string) // to EvGate and EvRisk
+	// Answer replies to EvGate and EvRisk. To let a page open with something left out,
+	// it is "~" and "a" for the ad blocker, "c" for the one of
+	// cookie banners, "n" for the noise against fingerprinting.
+	Answer(question int, s string)
 	// Rules adds a named set of blocking rules to all tabs, known by id. Without rules
 	// it uses the one compiled before, or fails; without id it removes the set.
 	Rules(ctx context.Context, name, id, rules string) error

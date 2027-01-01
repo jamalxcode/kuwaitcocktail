@@ -65,6 +65,9 @@ type Settings struct {
 	DenyTraining  bool              `json:"denyTraining"`
 	Search        string            `json:"search"`
 	BlockTrackers bool              `json:"blockTrackers"`
+	BlockAds      bool              `json:"blockAds"`
+	HideBanners   bool              `json:"hideBanners"` // cookie banners
+	Disguise      bool              `json:"disguise"`    // blur what identifies this computer
 	FraudWarnings bool              `json:"fraudWarnings"`
 	CookieMinutes int               `json:"cookieMinutes"` // grace after leaving a site
 	SidebarWidth  int               `json:"sidebarWidth"`
@@ -97,7 +100,7 @@ func Defaults() Settings {
 	s := Settings{
 		Model: "auto", Router: "anthropic/claude-haiku-5.5", Slots: map[string]string{},
 		Approval: ApproveSensitive, AskShare: true, HidePersonal: true, ZDR: true, DenyTraining: true,
-		Search: "duckduckgo", BlockTrackers: true, CookieMinutes: 5, SidebarWidth: 400, AutoBookmarks: true, TaskLimit: 1, AutoUpdate: true,
+		Search: "duckduckgo", BlockTrackers: true, BlockAds: true, HideBanners: true, Disguise: true, CookieMinutes: 5, SidebarWidth: 400, AutoBookmarks: true, TaskLimit: 1, AutoUpdate: true,
 		Lists: map[string]bool{"threats": true, "shops": true, "ads": true}, ListUpdates: true, Mistypes: true, ShortLinks: true, HomeShield: true,
 		BookmarkBar: "top", ToolsBar: "left", TabBar: "bottom", TabLayout: "one",
 		Favorites: []Favorite{}, AIs: []AI{}, Language: "English", LocalURL: "http://127.0.0.1:11434",

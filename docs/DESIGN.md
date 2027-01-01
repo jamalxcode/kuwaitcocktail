@@ -73,6 +73,12 @@ The API key, bookmarks, kept sign-ins and saved tabs are each encrypted with AES
 ### Trackers are blocked by a built-in list
 The list is compiled into the app, so this protection works from the first page and without a download. It uses whole hosts and simple paths from EasyList and EasyPrivacy, and the lists' own exceptions. WebKit compiles it once, in about two seconds, and keeps the result. **Cost:** it is only as new as the build.
 
+### Ads and banners are WebKit's work
+EasyList's filters are turned into WebKit's own rules, so blocking happens outside the page, costs nothing in scripts and tells pages nothing. Filters that would need a script in the page are left out. One invalid selector would void its whole group, so those are dropped when the list is made. Hiding a cookie banner is not consent, but some pages wait for an answer, so the browser presses *Reject* on the makers it knows by exact name; guessing from button text could press *Accept*.
+
+### The disguise is WebKit's, not ours
+Scripts that fake canvas or audio can be noticed by the page and miss workers, which makes a browser easier to recognize. WebKit has the noise Safari uses in private windows, and the browser turns it on for each page. **Cost:** the switch is not in WebKit's public headers. The browser asks whether it exists before using it, so a later macOS without it loses the feature, and the tests would show that. Floating video uses a switch of the same kind.
+
 ### Dangerous sites come from downloaded lists
 Threat lists go stale within days, so a built-in one would be theatre. The browser downloads HaGeZi's lists once a day and matches on this Mac. The alternative, asking a service about each address, would tell someone where the user goes. **Cost:** GitHub sees once a day that this IP address fetched a list, and it is in the ledger. The lists carry no signatures. We accept HTTPS plus checks on the contents: a minimum size, no sudden collapse, plain names only, and a built-in set of well-known sites that no list can block.
 

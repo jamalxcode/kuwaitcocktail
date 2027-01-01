@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jamalxcode/kuwaitcocktail/internal/adblock"
 	"github.com/jamalxcode/kuwaitcocktail/internal/guard"
 	"github.com/jamalxcode/kuwaitcocktail/internal/platform"
 	"github.com/jamalxcode/kuwaitcocktail/internal/privacy"
@@ -22,23 +23,28 @@ import (
 // shield is what stands between the user and bad addresses. Fields other than traps
 // are guarded by App.mu.
 type shield struct {
-	traps     guard.Guard
-	dir       string
-	own       string          // the user's own list, as written
-	new       map[string]bool // sites of this session → first visit ever
-	listsErr  map[string]string
-	listsBusy bool
-	listsTry  time.Time // used by the ticker only
-	loaded    chan struct{}
-	ruleOnce  sync.Once
-	ruleMu    sync.Mutex // one change of rules at a time
+	traps                            guard.Guard
+	dir                              string
+	own                              string          // the user's own list, as written
+	new                              map[string]bool // sites of this session → first visit ever
+	listsErr                         map[string]string
+	listsBusy                        bool
+	listsTry                         time.Time // used by the ticker only
+	loaded                           chan struct{}
+	ruleOnce                         sync.Once
+	ruleMu                           sync.Mutex    // one change of rules at a time
+	adsReady                         chan struct{} // closed once the ad blocker is in use; nil before it is started
+	adSites, bannerSites, plainSites []string      // where ads, cookie banners, or no disguise, are wanted
 }
 
 const guardName = "guard"
 
 type sealed struct {
-	Allow []string `json:"allow"`
-	Own   string   `json:"own"`
+	Allow   []string `json:"allow"`
+	Own     string   `json:"own"`
+	Ads     []string `json:"ads,omitempty"`
+	Plain   []string `json:"plain,omitempty"`
+	Banners []string `json:"banners,omitempty"`
 }
 
 func (a *App) openShield() {
@@ -54,7 +60,7 @@ func (a *App) openShield() {
 	for _, h := range s.Allow {
 		a.traps.Allow(h, true)
 	}
-	a.own = s.Own
+	a.own, a.adSites, a.bannerSites, a.plainSites = s.Own, s.Ads, s.Banners, s.Plain
 	lists := a.Store.Get().Lists
 	go func() {
 		defer close(a.loaded)
@@ -71,8 +77,8 @@ func (a *App) saveShield() {
 	a.persist(guardName, func() string {
 		a.mu.Lock()
 		defer a.mu.Unlock()
-		s := sealed{a.traps.Allowed(), a.own}
-		if len(s.Allow) == 0 && s.Own == "" {
+		s := sealed{a.traps.Allowed(), a.own, a.adSites, a.plainSites, a.bannerSites}
+		if len(s.Allow)+len(s.Ads)+len(s.Banners)+len(s.Plain) == 0 && s.Own == "" {
 			return ""
 		}
 		b, _ := json.Marshal(s)
@@ -96,6 +102,15 @@ func (a *App) gate(e platform.Event) {
 	json.Unmarshal([]byte(e.Data), &q)
 	<-a.loaded // the lists are read at launch, within a moment
 	a.mu.Lock()
+	ready := a.adsReady
+	a.mu.Unlock()
+	if ready != nil { // takes seconds once after an update of the browser
+		select {
+		case <-ready:
+		case <-time.After(10 * time.Second):
+		}
+	}
+	a.mu.Lock()
 	defer a.mu.Unlock()
 	t := a.get(e.Tab)
 	if t == nil {
@@ -113,7 +128,11 @@ func (a *App) gate(e platform.Event) {
 		go a.unshorten(t.ID, q.URL)
 	}
 	if v == nil {
-		a.Host.Answer(q.ID, "")
+		ease := a.eased(q.URL)
+		if ease != "" {
+			ease = "~" + ease
+		}
+		a.Host.Answer(q.ID, ease)
 		return
 	}
 	a.Host.Answer(q.ID, v.Kind)
@@ -315,6 +334,16 @@ func (a *App) shieldCommand(t *tab, cmd, text string) bool {
 		a.sendShield()
 		a.toUI("notice", fmt.Sprintf("Your list now holds %d addresses", n))
 		go a.rule("own")
+	case "siteAds", "siteBanners", "sitePlain": // on for the site, or lifted
+		what := map[string]string{"siteAds": "a", "siteBanners": "c", "sitePlain": "n"}[cmd]
+		if text != "" { // from the settings
+			a.ease(what, text, false)
+			break
+		}
+		if t.container != 0 && t.Err == "" {
+			a.ease(what, privacy.Site(t.web), !strings.Contains(a.eased(t.web), what))
+			a.command(t.ID, "reload")
+		}
 	case "listsNow":
 		go a.refresh(true)
 	case "shield":
@@ -350,7 +379,7 @@ func (a *App) sendShield() {
 	for _, s := range guard.Sources {
 		l = append(l, guard.State{Source: s, On: on[s.ID], Count: meta[s.ID].Count, Time: meta[s.ID].Time, Error: a.listsErr[s.ID]})
 	}
-	a.toUI("shield", map[string]any{"lists": l, "allowed": append([]string{}, a.traps.Allowed()...), "own": a.own, "busy": a.listsBusy})
+	a.toUI("shield", map[string]any{"lists": l, "allowed": append([]string{}, a.traps.Allowed()...), "ads": append([]string{}, a.adSites...), "banners": append([]string{}, a.bannerSites...), "plain": append([]string{}, a.plainSites...), "own": a.own, "busy": a.listsBusy})
 }
 
 // listsDue reports whether the daily download should run. Like the update check, builds
@@ -425,6 +454,14 @@ func (a *App) listsChanged(was settings.Settings) {
 	if was.HomeShield != now.HomeShield {
 		a.rule("home")
 	}
+	if was.BlockAds != now.BlockAds {
+		a.rule("easyads")
+		a.rule("easyhide")
+	}
+	if was.HideBanners != now.HideBanners {
+		a.rule("bannerblock")
+		a.rule("bannerhide")
+	}
 	missing := false
 	meta := guard.Meta(a.dir)
 	for _, s := range guard.Sources {
@@ -458,6 +495,14 @@ func (a *App) rule(name string) {
 		a.mu.Lock()
 		src = []byte(a.own)
 		a.mu.Unlock()
+	case "easyads", "easyhide":
+		if s.BlockAds {
+			src = []byte("1" + name + adblock.List) // the number changes with the code that makes the rules
+		}
+	case "bannerblock", "bannerhide":
+		if s.HideBanners {
+			src = []byte("1" + name + adblock.Cookies)
+		}
 	case "threats", "ads":
 		if s.Lists[name] {
 			src, _ = os.ReadFile(guard.File(a.dir, name))
@@ -466,8 +511,17 @@ func (a *App) rule(name string) {
 		return
 	}
 	make := func() string {
-		if name == "home" {
+		switch name {
+		case "home":
 			return string(src)
+		case "easyads":
+			return adblock.Block(adblock.List)
+		case "easyhide":
+			return adblock.Hide(adblock.List)
+		case "bannerblock":
+			return adblock.Block(adblock.Cookies)
+		case "bannerhide":
+			return adblock.Hide(adblock.Cookies)
 		}
 		var l []string
 		guard.Parse(strings.NewReader(string(src)), func(h string) { l = append(l, h) })
@@ -486,6 +540,9 @@ func (a *App) rule(name string) {
 				a.mu.Lock()
 				a.listsErr[name] = "WebKit could not use the list: " + err.Error()
 				a.mu.Unlock()
+				if strings.HasPrefix(name, "easy") || strings.HasPrefix(name, "banner") {
+					a.toUI("notice", "The ad and banner blocker could not start: "+err.Error())
+				}
 			}
 			return
 		}

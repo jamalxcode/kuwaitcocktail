@@ -74,6 +74,7 @@ type App struct {
 	janitor   privacy.Janitor
 	dirty     bool
 	noBlock   bool // the content blocker failed to start
+	floating  int  // the tab whose video is in a window of its own
 	OnUIReady func()
 	marks
 	keeper
@@ -293,6 +294,10 @@ func (a *App) closeTab(id int) {
 			continue
 		}
 		a.closeTerm(id)
+		if a.floating == id {
+			a.floating = 0
+			a.toUI("floating", false)
+		}
 		if a.playing != nil && a.playing.tab == id {
 			go a.endCapture(true)
 		}
@@ -462,6 +467,9 @@ func (a *App) onEvent(e platform.Event) {
 		return
 	case platform.EvGate:
 		a.gate(e)
+		return
+	case platform.EvFloat:
+		a.floated(e.Tab, e.Data)
 		return
 	case platform.EvRecEnd:
 		go a.stopRecording(e.Data)
@@ -752,8 +760,16 @@ func (a *App) handle(win int, raw string) {
 		a.sendUpdate()
 		a.replay(win)
 		a.ruleOnce.Do(func() {
+			ready := make(chan struct{})
+			a.mu.Lock()
+			a.adsReady = ready
+			a.mu.Unlock()
 			go func() {
-				for _, n := range []string{"home", "own", "threats", "ads"} {
+				for _, n := range []string{"home", "easyads", "easyhide", "bannerblock", "bannerhide"} {
+					a.rule(n)
+				}
+				close(ready)
+				for _, n := range []string{"own", "threats", "ads"} {
 					a.rule(n)
 				}
 			}()
@@ -1018,6 +1034,7 @@ func (a *App) siteReport() {
 	a.mu.Lock()
 	t := *a.get(a.active)
 	stay := a.stays[privacy.Site(t.URL)] != nil
+	lifted := a.eased(t.URL)
 	a.mu.Unlock()
 	if t.container == 0 {
 		return
@@ -1037,7 +1054,8 @@ func (a *App) siteReport() {
 	if stored == nil {
 		stored = []string{}
 	}
-	a.toUI("site", map[string]any{"site": site, "stay": stay, "third": third, "stored": stored, "minutes": a.Store.Get().CookieMinutes})
+	a.toUI("site", map[string]any{"site": site, "stay": stay, "third": third, "stored": stored, "minutes": a.Store.Get().CookieMinutes,
+		"ads": strings.Contains(lifted, "a"), "banners": strings.Contains(lifted, "c"), "plain": strings.Contains(lifted, "n")})
 }
 
 // control is the agent's view of the browser.

@@ -147,6 +147,20 @@
   addEventListener('input', e => { const t = e.composedPath()[0]; if (t?.tagName === 'INPUT' && isSecret(t)) signin(); }, true);
   addEventListener('submit', e => { if ([...(e.target.elements || [])].some(x => x.tagName === 'INPUT' && isSecret(x) && x.value)) signin(); }, true);
 
+  let out = null, quiet = false; // the video in a window of its own; we took it back ourselves
+  const say = s => webkit.messageHandlers.kc.postMessage(s);
+  const worth = v => { const r = v.getBoundingClientRect(); return (r.width * r.height || 1) * (v.paused ? 1 : 1e7); };
+  const videos = () => {
+    const l = [], scan = r => { for (const e of r.querySelectorAll('*')) { if (e.shadowRoot) scan(e.shadowRoot); if (e.tagName === 'VIDEO' && e.readyState > 0 && e.videoWidth) l.push(e); } };
+    scan(document);
+    return l.sort((a, b) => worth(b) - worth(a));
+  };
+
+  let declining = false;
+  const NO = ['#onetrust-reject-all-handler', '#CybotCookiebotDialogBodyButtonDecline', '#CybotCookiebotDialogBodyLevelButtonLevelOptinDeclineAll', '#didomi-notice-disagree-button', '.didomi-continue-without-agreeing',
+    '.cmplz-btn.cmplz-deny', '.cky-btn-reject', '.iubenda-cs-reject-btn', '.klaro .cn-decline', '.osano-cm-denyAll', '#truste-consent-required', '#axeptio_btn_dismiss', '#tarteaucitronAllDenied2', '.fc-cta-do-not-consent',
+    '#cookiescript_reject', '.moove-gdpr-infobar-reject-btn', '.sp_choice_type_13', '#wt-cli-reject-btn', '.cm__btn[data-role="necessary"]', '[data-borlabs-cookie-actions="refuse"]'].join();
+
   const setNative = (el, v) => {
     const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement : HTMLInputElement;
     Object.getOwnPropertyDescriptor(proto.prototype, 'value').set.call(el, v);
@@ -380,6 +394,39 @@
       const og = k => document.querySelector(`meta[property="og:${k}"]`)?.content || '';
       return { url: location.href, title: clean(og('title') || document.title), agent: navigator.userAgent, players: out, lists: lists.slice(-20) };
     },
+    // How good a video is for the floating window: the one that plays, then the largest.
+    floatable() { const v = videos()[0]; return v ? worth(v) : 0; },
+    async float() {
+      const v = videos()[0];
+      if (!v) throw new Error('it is gone');
+      v.disablePictureInPicture = false;
+      if (!v.webkitSupportsPresentationMode?.('picture-in-picture')) throw new Error('its player does not allow it');
+      if (v.paused) await v.play().catch(() => { });
+      if (out !== v) {
+        out = v;
+        v.addEventListener('webkitpresentationmodechanged', () => {
+          const mode = v.webkitPresentationMode;
+          if (mode === 'picture-in-picture') { out = v; say('floaton'); }
+          // Closing the window pauses it; sending it back does not.
+          else if (out === v) { out = null; setTimeout(() => say(v.paused || quiet ? 'floatoff' : 'floatback'), 200); }
+        });
+      }
+      quiet = false;
+      v.webkitSetPresentationMode('picture-in-picture');
+    },
+    // Presses "reject" on the cookie banners of well-known makers, never anything else.
+    decline() {
+      if (declining) return;
+      declining = true;
+      let tries = 0, pressed = 0;
+      const look = () => {
+        const b = document.querySelector(NO) || document.querySelector('#usercentrics-root')?.shadowRoot?.querySelector('[data-testid="uc-deny-all-button"]');
+        if (b && document.readyState !== 'loading') { b.click(); if (++pressed === 3) return; }
+        if (++tries < 24) setTimeout(look, b ? 1000 : tries < 8 ? 250 : 750);
+      };
+      look();
+    },
+    unfloat() { quiet = true; out?.webkitSetPresentationMode('inline'); },
     hosts() {
       const o = {};
       for (const e of performance.getEntriesByType('resource')) { try { const h = new URL(e.name).host; if (h) o[h] = (o[h] || 0) + 1; } catch { } }

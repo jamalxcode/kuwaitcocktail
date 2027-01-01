@@ -25,7 +25,7 @@ make run        # build for this Mac and open it
 make dmg        # universal (Apple silicon + Intel) disk image
 make test       # unit tests
 make e2e        # drives real WebKit with a scripted AI; nothing leaves the machine
-make blocklist  # refresh the tracker list; needs a rebuild afterwards
+make blocklist  # refresh the tracker, ad and banner lists; needs a rebuild afterwards
 ```
 
 Output goes to `build/`. Builds are ad-hoc signed, so other Macs show a warning the first time (see above). Set `IDENTITY="Developer ID Application: …"` to sign properly.
@@ -136,6 +136,7 @@ The rest is automatic. A website you visit twice, at least 30 minutes apart, is 
 - **Downloads** (⌥⌘L) lists this session's downloads, with progress, *Cancel* and *Show in Finder*. Each one first asks where to save it.
 - **Save video and sound** (⌥⌘S, or the film button) lists what the page plays. *Save video* makes an MP4, *Save sound* an M4A. Files and HLS streams are fetched directly. Players that are fed in parts, as on most large video sites, are saved as they play: the page reloads, you let it run, and press *Save now*. Anything a site protects with DRM or encryption is refused. What you may save is between you and the site.
 - **Record** is in the same menu: only the video, the whole page, or only sound. It films this browser's own window and nothing else, and keeps going when the window is covered. While you look at another tab, the last picture stays. The sound is everything this browser plays. macOS asks once for *Screen & System Audio Recording*. Protected video comes out black.
+- **Float** a video over other windows with the button in the tools bar or ⌥⌘P, and keep browsing in any tab or app. Its own button for going back also brings its tab to the front.
 - **Torrents.** Click a magnet link or a .torrent file, paste a magnet link in the address bar, or choose *Open a torrent file* in Downloads. Nothing is sent before you press *Download*. From then on, everyone sharing the torrent can see your IP address, and the parts you have are passed on until yours is complete; then sharing stops. Pieces collect in a folder ending in `.kctorrent` next to the place you chose. If you quit halfway, start the same torrent in the same place to continue; *Cancel* deletes them. Only torrents over TCP with version 1 links work.
 
 Drag either bar by its dotted handle to the top, left, right or bottom. Settings also sets the side, or hides them.
@@ -148,7 +149,11 @@ Each site has its own colour and letter, used on its tab and bookmarks. Real sit
 - **Moving data between sites.** Once the chat holds content from one site, you are asked before the AI puts longer text into the address or fields of another site you did not name. Very small amounts can still slip under the limit.
 - **Personal details** on pages and in terminals (emails, phone numbers, ID numbers, cards, bank accounts) are replaced with labels such as `[email-1]` before anything is sent, and covered in screenshots. The AI can fill them in without seeing them, and asks you if it must see one. What you write in the chat is sent as written. Detection goes by pattern, so names and street addresses are not hidden, unusual formats can be missed, and text inside pictures is not recognised. *Settings → Hide personal details* turns it off.
 - **Passwords and card fields** are replaced with "secret, filled" before a page is read. Frames from sites you have not agreed to are covered with grey.
-- **Cookies** and all site data live in memory. They are removed a few minutes after no tab is on that site (1 to 60, default 5), when its tab closes, and at quit. Different sites opened in separate tabs get separate cookie jars. Third-party cookies and more than 60,000 tracker and ad hosts are blocked; the list is built in and never downloaded by the browser. If the blocker cannot start, pages are not opened.
+- **Cookies** and all site data live in memory. They are removed a few minutes after no tab is on that site (1 to 60, default 5), when its tab closes, and at quit. Different sites opened in separate tabs get separate cookie jars. Third-party cookies and about 12,000 tracker hosts and paths are blocked; the list is built in and never downloaded by the browser. Trackers that are on no list, or that a site runs itself, can still get through. If the blocker cannot start, pages are not opened.
+- **Ads** are stopped before they load, and the boxes they leave are closed. A site's own promotions may stay.
+- **Cookie banners** are hidden. On those of well-known makers the browser also presses *Reject*, and never anything else. A page that seems stuck may be waiting for its banner.
+- **Disguise.** Sites can recognize a computer by how it draws pictures and makes sound. WebKit adds noise to both, as in Safari's private windows, different for each site and session, and reports the size of the page as that of the screen. Your IP address, language and time zone stay visible, so this is not anonymity.
+- The shield in the address bar turns any of these three off for one site. Those choices are kept encrypted.
 - **Staying signed in** is off everywhere until you choose it for a site. That site's cookies are then kept encrypted, like the API key, and used in all tabs except *Visit once*. Anyone using this Mac under your account is signed in too. *Settings* lists these sites; *Erase everything* signs you out of all of them.
 - **Reopening tabs** after quitting is off by default. When on, the addresses and titles of open tabs are kept encrypted. *Visit once* tabs are never included.
 - **The address bar** names the page on screen. While a page tries to load another site, its own address stays.
@@ -183,6 +188,7 @@ Websites you visit still see your IP address and make their own requests. The sh
 | `internal/platform/vault` | Secure Enclave key storage (Swift, for CryptoKit) |
 | `internal/page/page.js` | Reads and operates pages from an isolated JavaScript world |
 | `internal/agent` | Model loop, tools, router, approval policy, OpenRouter client |
+| `internal/adblock` | EasyList filters as WebKit rules |
 | `internal/browser` | Tabs, cookie jars, commands from the UI |
 | `internal/bookmarks` | Bookmark rules: visits, clean-up, reminders, folders, import and export |
 | `internal/privacy` | Ledger and cookie expiry |
@@ -198,9 +204,9 @@ Set `VERSION` in the `Makefile`, add the version to `CHANGELOG.md`, then run `ma
 
 `make release` signs the disk image with the private key in `~/.config/kuwaitcocktail/update.key`, which is never in this repository. Keep a backup: if it is lost, existing copies cannot accept another update and must be replaced by hand. A fork needs its own key (`go run ./cmd/sign -new`) in `internal/browser/install.go`.
 
-## Tracker list
+## Tracker, ad and banner lists
 
-`internal/browser/blocklist.txt` is derived from [EasyList and EasyPrivacy](https://easylist.to) by The EasyList authors, used under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), and stays under that licence. It is as new as the build; `make blocklist` refreshes it.
+`internal/browser/blocklist.txt` and the two lists in `internal/adblock` are derived from [EasyList and EasyPrivacy](https://easylist.to) (with its cookie list) by The EasyList authors, used under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), and stay under that licence. They are as new as the build; `make blocklist` refreshes them.
 
 ## Icons
 

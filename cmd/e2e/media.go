@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/jamalxcode/kuwaitcocktail/internal/browser"
@@ -35,6 +36,31 @@ const all=await Promise.all(['v.mp4','a.mp4'].map(f=>fetch(f).then(r=>r.arrayBuf
 const bufs=[ms.addSourceBuffer('video/mp4; codecs="avc1.64000c"'),ms.addSourceBuffer('audio/mp4; codecs="mp4a.40.2"')];
 await Promise.all(bufs.map((b,i)=>new Promise(r=>{b.onupdateend=r;b.appendBuffer(all[i])})));ms.endOfStream();v.play().catch(()=>{})}</script>`
 
+// calmPage has ads, and recognizes the computer the way trackers do. FRAME is the same
+// page on another site.
+const calmPage = `<!doctype html><title>wait</title><div class="ad-slot" id="slot">BUY THIS</div><script src="/ad-shield/e/1.js"></script><p>News</p><div id="onetrust-banner-sdk">Cookies? <button onclick="document.body.dataset.said='yes'">OK</button><button id="onetrust-reject-all-handler" onclick="document.body.dataset.said='no'">Reject</button></div>FRAME<script>
+const H=a=>{let h=0;for(const x of a)h=(h*31+x)|0;return h};
+const draw="const g=c.getContext('2d');g.fillStyle='#f60';g.fillRect(10,10,100.5,50);g.fillStyle='#069';g.font='18px Arial';g.fillText('Cwm fjord',5,40);const d=g.getImageData(0,0,300,150).data;let h=0;for(const x of d)h=(h*31+x)|0;";
+(async()=>{const c=document.createElement('canvas');c.width=300;c.height=150;const pic=new Function('c',draw+'return h')(c);
+const o=new OfflineAudioContext(1,5000,44100),s=o.createOscillator(),k=o.createDynamicsCompressor();s.type='triangle';s.frequency.value=10000;s.connect(k);k.connect(o.destination);s.start();
+const snd=H(new Uint8Array(new Float32Array((await o.startRendering()).getChannelData(0)).buffer));
+const wk=await new Promise(r=>{const w=new Worker(URL.createObjectURL(new Blob(["const c=new OffscreenCanvas(300,150);"+draw+"postMessage(h)"])));w.onmessage=m=>r(m.data);setTimeout(()=>r('none'),1500)});
+await new Promise(r=>setTimeout(r,700));
+const me={pic,snd,wk,screen:screen.width+'x'+screen.height,page:innerWidth,shown:document.querySelector('#slot').offsetHeight>0,banner:document.querySelector('#onetrust-banner-sdk').offsetHeight>0,said:document.body.dataset.said||''};
+if(top!==window)return parent.postMessage(me,'*');
+if(document.querySelector('iframe'))me.frame=await new Promise(r=>{onmessage=m=>r(m.data);setTimeout(()=>r(null),3000)});
+document.title=JSON.stringify(me)})()</script>`
+
+type seenBy struct {
+	Pic, Snd, Wk int64
+	Screen       string
+	Page         int
+	Shown        bool
+	Banner       bool
+	Said         string
+	Frame        *seenBy
+}
+
 // probe returns what ffprobe says of a file: its length and kinds of track.
 func probe(p string) string {
 	b, err := exec.Command("ffprobe", "-v", "error", "-show_entries", "format=duration:stream=codec_type", "-of", "csv=p=0", p).CombinedOutput()
@@ -49,6 +75,8 @@ func probe(p string) string {
 func mediaPart(out string) {
 	dir, _ := os.MkdirTemp("", "kc-e2e-media")
 	files := http.FileServer(http.Dir("internal/media/testdata"))
+	var ads atomic.Int32
+	var other string // the same server under another name, so another site
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		html := func(s string) { w.Header().Set("Content-Type", "text/html; charset=utf-8"); io.WriteString(w, s) }
 		switch r.URL.Path {
@@ -78,6 +106,16 @@ func mediaPart(out string) {
 			}
 			w.Header().Set("Content-Type", "application/x-bittorrent")
 			io.WriteString(w, "d4:infod6:lengthi5000000e4:name13:Free song.mp312:piece lengthi16384e6:pieces0:ee")
+		case "/calm":
+			html(strings.Replace(calmPage, "FRAME", `<iframe src="`+other+`/calm-in"></iframe>`, 1))
+		case "/calm-in":
+			html(strings.Replace(calmPage, "FRAME", "", 1))
+		case "/ad-shield/e/1.js":
+			ads.Add(1)
+		case "/float":
+			html(`<!doctype html><title>Float</title><p>Text</p><iframe src="` + other + `/float-in" width="660" height="380"></iframe>`)
+		case "/float-in":
+			html(`<!doctype html><title>In</title><video src="/v.mp4" width="640" height="360" muted loop autoplay playsinline disablepictureinpicture></video>`)
 		case "/scam":
 			html(`<!doctype html><title>!!</title><h1>WARNING: Your Mac is infected with 3 viruses</h1><p>Call Apple Support now: (800) 555-0199</p>`)
 		case "/pops":
@@ -86,6 +124,7 @@ func mediaPart(out string) {
 			files.ServeHTTP(w, r)
 		}
 	}))
+	other = strings.Replace(srv.URL, "127.0.0.1", "localhost", 1)
 	st, _ := settings.Open(dir)
 	st.Update(func(s *settings.Settings) { s.Toured = true })
 	native, err := platform.New()
@@ -160,7 +199,13 @@ func mediaPart(out string) {
 			}
 		}
 
-		open("/file")
+		ui("go", "text", srv.URL+"/file") // the first page waits until the blocker is ready
+		for range 100 {
+			if eval("cur().title") == "A / film" {
+				break
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
 		txt := look()
 		shot(host, 0, out+"/media-menu.jpg")
 		check(strings.Contains(txt, "Save video") && strings.Contains(txt, "A song"), "video and sound on a page are listed", txt)
@@ -216,6 +261,73 @@ func mediaPart(out string) {
 			fmt.Println("recording:", probe(p))
 			b, _ := os.ReadFile(p)
 			os.WriteFile(out+"/recording.mp4", b, 0o644)
+		}
+
+		// Ads, and recognizing this Mac
+		calm := func() (s seenBy) {
+			for range 50 {
+				if json.Unmarshal([]byte(eval("cur().title")), &s) == nil {
+					return
+				}
+				time.Sleep(100 * time.Millisecond)
+			}
+			check(false, "the test page answers", eval("cur().title+cur().err"))
+			return
+		}
+		ui("go", "text", srv.URL+"/calm")
+		time.Sleep(time.Second)
+		one := calm()
+		check(ads.Load() == 0 && !one.Shown, "an ad is not loaded and its box is gone", fmt.Sprint(ads.Load(), one.Shown))
+		check(!one.Banner && one.Said == "no" && one.Frame != nil && one.Frame.Said == "no", "a cookie banner is hidden and told no, in frames too", fmt.Sprintf("%+v %+v", one, one.Frame))
+		ui("go", "text", other+"/calm-in")
+		time.Sleep(time.Second)
+		two := calm()
+		ui("go", "text", srv.URL+"/calm")
+		time.Sleep(time.Second)
+		calm()
+		ui("site")
+		time.Sleep(600 * time.Millisecond)
+		txt = eval("$('#site').innerText")
+		shot(host, 0, out+"/site.jpg")
+		check(strings.Contains(txt, "Ad blocker") && strings.Contains(txt, "Disguise this Mac"), "both can be turned off for a site", txt)
+		ui("sitePlain")
+		time.Sleep(1200 * time.Millisecond)
+		bare := calm()
+		ui("siteAds")
+		ui("siteBanners")
+		time.Sleep(1200 * time.Millisecond)
+		with := calm()
+		check(with.Banner && with.Said == "", "banners appear where the user wants them", fmt.Sprintf("%+v", with))
+		check(one.Pic != bare.Pic && one.Snd != bare.Snd && one.Wk != bare.Wk, "drawings and sound carry noise, in workers too", fmt.Sprintf("%+v %+v", one, bare))
+		check(one.Pic != two.Pic && one.Snd != two.Snd, "two sites see two different computers", fmt.Sprintf("%+v %+v", one, two))
+		check(one.Frame != nil && bare.Frame != nil && one.Frame.Pic != bare.Frame.Pic, "a frame sees noise too", fmt.Sprintf("%+v %+v", one.Frame, bare.Frame))
+		check(one.Screen != bare.Screen, "the size of the screen is hidden", one.Screen+" "+bare.Screen)
+		check(ads.Load() > 0 && with.Shown, "ads appear where the user allows them", fmt.Sprint(ads.Load(), with.Shown))
+		ui("siteAds")
+		ui("siteBanners")
+		ui("sitePlain")
+		time.Sleep(1200 * time.Millisecond)
+		n := ads.Load()
+		ui("nav", "text", "reload")
+		time.Sleep(1200 * time.Millisecond)
+		again := calm()
+		check(!again.Shown && ads.Load() == n && again.Pic != bare.Pic, "and both can be turned on again", fmt.Sprintf("%+v", again))
+
+		if os.Getenv("KC_FLOAT") != "" { // shows a small window for a few seconds
+			open("/float")
+			time.Sleep(time.Second)
+			ui("float")
+			time.Sleep(2500 * time.Millisecond)
+			txt = eval("$('#floatb').title")
+			check(strings.HasPrefix(txt, "Put"), "a video in a frame floats, even if its page forbids it", txt+eval("$('#toast')?.innerText"))
+			ui("new")
+			time.Sleep(1500 * time.Millisecond)
+			check(strings.HasPrefix(eval("$('#floatb').title"), "Put"), "and stays while another tab is used")
+			ui("float")
+			time.Sleep(2 * time.Second)
+			check(strings.HasPrefix(eval("$('#floatb').title"), "Float"), "and goes back")
+			ui("close")
+			time.Sleep(300 * time.Millisecond)
 		}
 
 		open("/pops")

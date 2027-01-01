@@ -26,7 +26,7 @@ static NSMutableDictionary<NSNumber *, Tab *> *tabs;
 static NSMutableDictionary<NSNumber *, WKWebsiteDataStore *> *stores;
 static NSString *pageJS, *rulesJSON, *uiHTML;
 static WKContentRuleList *ruleList;
-static NSMutableDictionary<NSString *, WKContentRuleList *> *extraRules; // by name; "ads" goes with the tracker blocker
+static NSMutableDictionary<NSString *, WKContentRuleList *> *extraRules; // by name
 // Questions the browser answers: may this page open, is this download safe.
 static NSMutableDictionary<NSNumber *, void (^)(NSString *)> *questions;
 static int nextQuestion = 1;
@@ -146,6 +146,7 @@ static void placeTabs(Win *w);
 @property int dialogs;            // this document opened
 @property(copy) NSString *mute;   // a site whose messages the user has had enough of
 @property NSTimeInterval popped;  // when it last opened a window
+@property(copy) NSString *without; // blockers the user lifted for this site
 @property BOOL capture;           // what the page feeds its player is being saved
 @property(strong) NSAlert *alert;
 @property(strong) NSTextField *field;
@@ -214,6 +215,21 @@ static void watchLoads(void) {
   }];
 }
 
+// Parts of WebKit that Safari uses but that are not in its headers. Each is asked for
+// before use, so that a version without it only loses the feature.
+@interface WKWebpagePreferences (Safari)
+- (void)_setNetworkConnectionIntegrityPolicy:(NSUInteger)p;
+@end
+@interface WKPreferences (Safari)
+- (void)_setAllowsPictureInPictureMediaPlayback:(BOOL)on;
+@end
+static const NSUInteger fingerprintNoise = 1 << 6; // noise in drawings and sound, and no screen size
+
+// The letter under which the user can lift a set of rules for a site; see Answer.
+static NSString *letter(NSString *rules) {
+  return @{@"ads" : @"a", @"easyads" : @"a", @"easyhide" : @"a", @"bannerblock" : @"c", @"bannerhide" : @"c"}[rules] ?: @"?";
+}
+
 static NSArray *watched(void) {
   return @[ @"URL", @"title", @"loading", @"estimatedProgress", @"canGoBack", @"canGoForward", @"hasOnlySecureContent" ];
 }
@@ -255,7 +271,7 @@ static NSArray *watched(void) {
                          inContentWorld:WKContentWorld.pageWorld]];
   if (block && ruleList) [ucc addContentRuleList:ruleList];
   for (NSString *k in extraRules)
-    if (block || ![k isEqual:@"ads"]) [ucc addContentRuleList:extraRules[k]];
+    [ucc addContentRuleList:extraRules[k]];
   cfg.userContentController = ucc;
 
   NSView *stage = keyWin().stage; // moved to the right window when it is shown
@@ -281,6 +297,24 @@ static NSArray *watched(void) {
   [stage addSubview:_pane];
   for (NSString *k in watched()) [_wv addObserver:self forKeyPath:k options:0 context:NULL];
   return self;
+}
+
+- (void)blockWithout:(NSString *)now {
+  NSString *was = _without ?: @"";
+  _without = now;
+  WKUserContentController *u = _wv.configuration.userContentController;
+  for (NSString *k in extraRules)
+  {
+    BOOL before = [was containsString:letter(k)], off = [now containsString:letter(k)];
+    if (off && !before) [u removeContentRuleList:extraRules[k]];
+    if (!off && before) [u addContentRuleList:extraRules[k]];
+  }
+}
+
+// decline says no to the cookie banners it knows, in a frame or the page itself.
+- (void)decline:(WKFrameInfo *)f {
+  if (!_without || [_without containsString:@"c"]) return;
+  [_wv evaluateJavaScript:@"__kc.decline()" inFrame:f inContentWorld:world completionHandler:nil];
 }
 
 - (NSWindow *)win { return _wv.window ?: keyWin().win; }
@@ -323,10 +357,12 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
     return;
   }
   if ([m.body isEqual:@"signin"]) return emit("signin", _ident, @"");
+  if ([m.body isKindOfClass:NSString.class] && [m.body hasPrefix:@"float"]) return emit("float", _ident, m.body);
   if ([m.body isEqual:@"pass"] || [m.body isEqual:@"scam"]) return emit([m.body UTF8String], _ident, m.frameInfo.securityOrigin.host ?: @"");
   if (m.frameInfo.mainFrame) return;
   if (_frames.count >= 200) [_frames removeAllObjects];
   _frames[@(++_nextFrame)] = m.frameInfo;
+  [self decline:m.frameInfo];
 }
 
 // -- navigation
@@ -353,7 +389,13 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
     if (![s hasPrefix:@"http"] || (a.targetFrame && !a.targetFrame.mainFrame)) return done(WKNavigationActionPolicyAllow, p);
     // The browser checks where every page goes, redirects included.
     return ask("gate", _ident, @{@"url" : u.absoluteString ?: @"", @"from" : a.sourceFrame.securityOrigin.host ?: @"", @"link" : @(a.navigationType == WKNavigationTypeLinkActivated)},
-               ^(NSString *no) { done(no.length ? WKNavigationActionPolicyCancel : WKNavigationActionPolicyAllow, p); });
+               ^(NSString *no) {
+                 if (no.length && ![no hasPrefix:@"~"]) return done(WKNavigationActionPolicyCancel, p);
+                 [self blockWithout:no ?: @""];
+                 if (![no containsString:@"n"] && [p respondsToSelector:@selector(_setNetworkConnectionIntegrityPolicy:)])
+                   [p _setNetworkConnectionIntegrityPolicy:fingerprintNoise];
+                 done(WKNavigationActionPolicyAllow, p);
+               });
   }
   done(WKNavigationActionPolicyCancel, p);
   if ([s isEqual:@"magnet"]) return emit("magnet", _ident, u.absoluteString ?: @"");
@@ -389,6 +431,7 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
   if (![_mute isEqual:w.URL.host]) _mute = nil;
   emit("commit", _ident, w.URL.absoluteString);
   [self state];
+  [self decline:nil];
 }
 - (void)fail:(NSError *)e {
   if (e.code == NSURLErrorCancelled || e.code == 102 || e.code == 204) return emit("halt", _ident, @""); // cancelled, became a download, plug-in
@@ -693,6 +736,7 @@ static void buildMenu(void) {
   [m addItemWithTitle:@"Close Window" action:@selector(performClose:) keyEquivalent:@"W"];
   item(m, @"Downloads", @"downloads", @"l", C | NSEventModifierFlagOption);
   item(m, @"Save Video or Sound…", @"media", @"s", C | NSEventModifierFlagOption);
+  item(m, @"Float Video", @"float", @"p", C | NSEventModifierFlagOption);
   item(m, @"Print…", @"print", @"p", C);
   m = sub(bar, @"Edit");
   [m addItemWithTitle:@"Undo" action:NSSelectorFromString(@"undo:") keyEquivalent:@"z"];
@@ -927,7 +971,7 @@ void kcRules(const char *name, const char *ident, const char *rules, int token) 
       for (Tab *t in tabs.allValues) {
         WKUserContentController *u = t.wv.configuration.userContentController;
         if (old) [u removeContentRuleList:old];
-        if (l && (![n isEqual:@"ads"] || [objc_getAssociatedObject(t.wv, "block") boolValue])) [u addContentRuleList:l];
+        if (l && ![t.without ?: @"" containsString:letter(n)]) [u addContentRuleList:l];
       }
       [store getAvailableContentRuleListIdentifiers:^(NSArray<NSString *> *all) {
         for (NSString *o in all)
@@ -1349,6 +1393,7 @@ void kcOpenTab(int tab, int c, bool block, bool fraud) {
     cfg.upgradeKnownHostsToHTTPS = YES;
     cfg.preferences.javaScriptCanOpenWindowsAutomatically = NO;
     cfg.preferences.fraudulentWebsiteWarningEnabled = fraud;
+    if ([cfg.preferences respondsToSelector:@selector(_setAllowsPictureInPictureMediaPlayback:)]) [cfg.preferences _setAllowsPictureInPictureMediaPlayback:YES];
     if (@available(macOS 12.3, *)) cfg.preferences.elementFullscreenEnabled = YES;
     cfg.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeAudio;
     Tab *t = [[Tab alloc] initWithId:tab container:c config:cfg block:block];

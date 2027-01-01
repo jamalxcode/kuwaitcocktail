@@ -27,7 +27,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 .ib { width: 30px; height: 28px; display: grid; place-items: center; flex: none; }
 .ib svg { width: 20px; height: 20px; filter: drop-shadow(0 1px 1px #0003); transition: scale .12s; } .ib:hover:not(:disabled) svg { scale: 1.1; } .ib:active:not(:disabled) svg { scale: .94; }
 .ib:hover:not(:disabled) { background: var(--hover); }
-.ib.on { color: var(--accent); }
+.ib.on { color: var(--accent); } #floatb.on { background: var(--hover); border-radius: 9px; }
 #upd { position: relative; } #tools #upd { margin: 2px 0; } #upd.new { background: var(--accent); color: light-dark(#fff, #1c0d02); animation: lit 1.6s ease-out 3; }
 #upd.new:hover { background: color-mix(in srgb, var(--accent) 85%, var(--ink)); }
 @keyframes lit { from { box-shadow: 0 0 0 0 var(--accent); } to { box-shadow: 0 0 0 9px transparent; } }
@@ -68,7 +68,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 .tray { display: flex; align-items: center; gap: 8px; margin: 0 8px 6px; padding: 7px 10px; background: var(--panel); border-radius: 10px; }
 .tray input { flex: 0 1 300px; border: 1px solid var(--line); background: var(--raise); border-radius: 7px; padding: 4px 8px; user-select: text; -webkit-user-select: text; }
 #site { align-items: flex-start; }
-#site dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; flex: 1; max-height: 130px; overflow: auto; }
+#site dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; flex: 1; max-height: 240px; overflow: auto; align-items: center; }
 #site dt { color: var(--dim); } #site dd { margin: 0; user-select: text; -webkit-user-select: text; }
 
 #aside { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 11px 0 9px; margin-left: 3px; border-radius: 10px; color: var(--dim); flex: none; }
@@ -461,7 +461,7 @@ $('#views').append(...[['one', 'One tab'], ['grid', 'Grid of four tabs'], ['cols
 // ---- tools and bookmark bars
 const SIDES = [['top', 'Under the address bar'], ['left', 'Left side'], ['right', 'Right side'], ['bottom', 'Bottom'], ['off', 'Hidden']];
 const BARS = [{ id: '#marks', key: 'bookmarkBar', home: 'top' }, { id: '#tools', key: 'toolsBar', home: 'left' }];
-const TOOLS = [['find', 'Find on page (⌘F)', 1, () => kc.menu('find')], ['out', 'Zoom out (⌘−)', 1, () => post('nav', { text: 'zoomout' })], ['in', 'Zoom in (⌘+)', 1, () => post('nav', { text: 'zoomin' })], ['film', 'Save or record video and sound (⌥⌘S)', 1, () => openMedia()], ['print', 'Print (⌘P)', 1, () => post('nav', { text: 'print' })],
+const TOOLS = [['find', 'Find on page (⌘F)', 1, () => kc.menu('find')], ['out', 'Zoom out (⌘−)', 1, () => post('nav', { text: 'zoomout' })], ['in', 'Zoom in (⌘+)', 1, () => post('nav', { text: 'zoomin' })], ['film', 'Save or record video and sound (⌥⌘S)', 1, () => openMedia()], ['float', 'Float the video over other windows (⌥⌘P)', 1, () => post('float')], ['print', 'Print (⌘P)', 1, () => post('nav', { text: 'print' })],
   ['spark', 'Summarize with AI', 1, () => { toggleSide(true); send('Summarize this page'); }], null, ['term', 'New terminal (⌥⌘T)', 0, () => post('term')], ['remote', 'Remote computers (⌥⌘R)', 0, () => show('remote')], ['window', 'New window (⌘N)', 0, () => post('window')], ['load', 'Downloads (⌥⌘L)', 0, () => show('loads')], ['undo', 'Reopen closed tab (⇧⌘T)', 0, () => post('reopen')], ['list', 'Privacy ledger (⇧⌘L)', 0, () => show('ledger')], ['trash', 'Erase everything', 0, () => erase()]];
 const handle = () => el('div.h', { title: 'Drag to another side' }, icon('grip'));
 // Find also works on the browser's own pages; the other page tools only on websites.
@@ -534,7 +534,7 @@ for (const b of BARS) $(b.id).onpointerdown = e => {
   bar.onpointerup = bar.onpointercancel = () => { bar.onpointermove = bar.onpointerup = bar.onpointercancel = null; bar.classList.remove('drag'); if (S[b.key] !== from) save({ [b.key]: S[b.key] }); };
 };
 for (const b of BARS) $(b.id).onwheel = e => { if (!$(b.id).classList.contains('v') && !e.deltaX) $(b.id).scrollLeft += e.deltaY; };
-$('#tools').append(handle(), ...TOOLS.map(t => t ? el('button.ib', { ...(t[0] === 'load' ? { id: 'loadb' } : t[0] === 'film' ? { id: 'filmb' } : {}), title: t[1], 'aria-label': t[1].replace(/ \(.*/, ''), onclick: t[3], ...(t[2] ? { 'data-page': 1 } : {}) }, icon(t[0])) : el('div.sep')), el('button.ib', { id: 'flip', onclick: () => save({ toolsBar: S.toolsBar === 'left' ? 'right' : 'left' }) }, icon('side-left')), el('button.ib', { id: 'where', onclick: () => save({ tabBar: S.tabBar === 'top' ? 'bottom' : 'top' }) }, icon('tabs-low')));
+$('#tools').append(handle(), ...TOOLS.map(t => t ? el('button.ib', { ...(t[0] === 'load' ? { id: 'loadb' } : t[0] === 'film' ? { id: 'filmb' } : t[0] === 'float' ? { id: 'floatb' } : {}), title: t[1], 'aria-label': t[1].replace(/ \(.*/, ''), onclick: t[3], ...(t[2] ? { 'data-page': 1 } : {}) }, icon(t[0])) : el('div.sep')), el('button.ib', { id: 'flip', onclick: () => save({ toolsBar: S.toolsBar === 'left' ? 'right' : 'left' }) }, icon('side-left')), el('button.ib', { id: 'where', onclick: () => save({ tabBar: S.tabBar === 'top' ? 'bottom' : 'top' }) }, icon('tabs-low')));
 
 // ---- tabs & toolbar
 // Tabs with the same title on different sites also show the site.
@@ -812,8 +812,14 @@ function drawSettings() {
     row('Protect devices at home', 'Keeps websites from reaching your router, printer and other devices, or programs on this Mac.', sw('homeShield', S.homeShield)),
     row('Your own block list', 'One address on each line, or a hosts file. Encrypted on this Mac.', el('div.stack', {}, ownBox), el('div.stack', {}, el('button.btn', { onclick: () => post('ownList', { text: ownBox.value }) }, 'Save list'), el('button.btn', { onclick: () => ownFile.click() }, 'Add a file'), ownFile)),
     ...shield.allowed.map(h => row(h, 'You always allow this site.', el('button.btn', { onclick: () => post('disallow', { text: h }) }, 'Stop'))),
-    el('h2', {}, 'Trackers and bookmarks'),
-    row('Block trackers', 'Blocks more than 60,000 known trackers and ad hosts, and all third-party cookies. Applies to new tabs.', sw('blockTrackers', S.blockTrackers)),
+    el('h2', {}, 'Ads, trackers and bookmarks'),
+    row('Block ads', 'Stops ads before they load and closes the gaps they leave. If a site does not work, turn it off there with the shield in the address bar.', sw('blockAds', S.blockAds)),
+    ...shield.ads.map(h => row(h, 'Ads are allowed here.', el('button.btn', { onclick: () => post('siteAds', { text: h }) }, 'Block again'))),
+    row('Block cookie banners', 'Hides the questions about cookies. Banners of well-known makers are answered too, always with no. If a page seems stuck, its banner may be waiting; turn this off there with the shield.', sw('hideBanners', S.hideBanners)),
+    ...shield.banners.map(h => row(h, 'Cookie banners are shown here.', el('button.btn', { onclick: () => post('siteBanners', { text: h }) }, 'Hide again'))),
+    row('Block trackers', 'Blocks about 12,000 known trackers, and all third-party cookies. Trackers on no list can still get through. Applies to new tabs.', sw('blockTrackers', S.blockTrackers)),
+    row('Disguise this Mac', 'Sites can recognize a computer by how it draws pictures and makes sound. This adds noise to both, different for each site and session, and hides the size of your screen. Photo editors on the web may need it off; use the shield in the address bar.', sw('disguise', S.disguise)),
+    ...shield.plain.map(h => row(h, 'Sees this Mac without the disguise.', el('button.btn', { onclick: () => post('sitePlain', { text: h }) }, 'Disguise again'))),
     row('Fraudulent site warnings', 'Checks addresses against a list, which sends partial, hashed addresses to a safe-browsing service. Off means nothing is sent. Applies to new tabs.', sw('fraudWarnings', S.fraudWarnings)),
     row('Bookmark websites I visit twice', 'To notice a second visit, the browser keeps an encrypted list of site names you visited once, for up to 90 days. Turning this off deletes that list.', sw('autoBookmarks', S.autoBookmarks)),
     ...book.never.map(s => row(s, 'Never saved automatically', el('button.btn', { onclick: () => post('always', { text: s }) }, 'Allow again'))),
@@ -835,7 +841,7 @@ function drawSettings() {
 const field1 = (label, type = 'password') => el('input', { type, placeholder: label, ariaLabel: label, autocomplete: 'off', spellcheck: false });
 const bkPw = field1('Password'), bkPw2 = field1('Same password again'), bkIn = field1('Password of the backup'), localAt = field1('127.0.0.1:11434', 'text'); let localMsg = '';
 const bkFile = el('input', { type: 'file', hidden: true, onchange: async () => { const f = bkFile.files[0]; bkFile.value = ''; if (!f) return; if (f.size > 64 << 20) return toast('This is not a backup'); toast('Opening the backup'); post('restore', { text: bkIn.value, value: await f.text() }); bkIn.value = ''; } });
-let shield = { lists: [], allowed: [], own: '', busy: false };
+let shield = { lists: [], allowed: [], ads: [], banners: [], plain: [], own: '', busy: false };
 const sw2 = (name, k, on) => el('input.sw', { type: 'checkbox', checked: on, ariaLabel: k, onchange: e => save({ [name]: { [k]: e.target.checked } }) });
 const ownBox = el('textarea', { rows: 4, cols: 26, spellcheck: false, ariaLabel: 'Your own block list', placeholder: 'example.com' });
 const ownFile = el('input', { type: 'file', hidden: true, onchange: async () => { const f = ownFile.files[0]; ownFile.value = ''; if (!f) return; if (f.size > 20 << 20) return toast('This file is too large'); ownBox.value = (ownBox.value.trim() + '\n' + await f.text()).trim() + '\n'; post('ownList', { text: ownBox.value }); } });
@@ -1403,6 +1409,8 @@ window.kc = {
     const th = Object.entries(d.third).sort((a, b) => b[1] - a[1]);
     $('#site dl').replaceChildren(el('dt', {}, 'This site'), el('dd', {}, d.site), el('dt', {}, 'Also contacted'), el('dd', {}, th.length ? th.map(([h, n]) => `${h} (${n})`).join(', ') : 'No other sites'),
       el('dt', {}, 'Data in memory'), el('dd', {}, d.stored.length ? `${d.stored.join(', ')}. ${d.stay ? 'You stay signed in here, so it is kept encrypted.' : `Removed ${d.minutes} min after you leave, or when the tab closes.`}` : 'None'));
+    const here = (on, name, cmd) => [el('dt', {}, name), el('dd', {}, on ? 'On ' : 'Off ', el('button.btn', { onclick: () => { $('#site').hidden = true; layout(); post(cmd); } }, on ? 'Turn off for this site' : 'Turn on'))];
+    $('#site dl').append(...(S.blockAds ? here(!d.ads, 'Ad blocker', 'siteAds') : []), ...(S.hideBanners ? here(!d.banners, 'Cookie banners', 'siteBanners') : []), ...(S.disguise ? here(!d.plain, 'Disguise this Mac', 'sitePlain') : []));
     $('#site').hidden = false; layout();
   },
   download(d) {
@@ -1413,6 +1421,7 @@ window.kc = {
   notice: toast,
   shield(d) { const was = shield.own; shield = d; if (!ownBox.value.trim() || ownBox.value === was) ownBox.value = d.own; if (panel === 'settings') drawSettings(); },
   media: drawMedia,
+  floating(on) { const b = $('#floatb'); b.classList.toggle('on', on); b.title = on ? 'Put the video back in its page (⌥⌘P)' : 'Float the video over other windows (⌥⌘P)'; },
   torrent(d) { const t = $('#torr'); t.querySelector('span').replaceChildren(el('b', { dir: 'auto' }, d.name), `${[' ', d.size ? kb(d.size) : '', d.files > 1 ? d.files + ' files' : ''].filter(x => x.trim()).map((x, i) => (i ? ', ' : ' ') + x).join('')}. Torrents come from other people’s computers. Everyone sharing this one can see your IP address, and parts you have are passed on until it is complete.` + (d.programs?.length ? ` It contains programs: ${d.programs.join(', ')}.` : '')); t.hidden = false; layout(); },
   caution(d) { $('#caution .ttl').textContent = d.text; $('#caution').hidden = false; layout(); },
   capture(d) { const t = $('#capt'); t.hidden = !d; if (d) t.querySelector('span').textContent = d.all ? `Everything has loaded (${kb(d.got)}). Save it now.` : d.got ? `Saving as it plays: ${kb(d.got)} so far. Let it run to the end.` : 'Press play on the page. It is saved as it plays.'; layout(); },
@@ -1421,7 +1430,7 @@ window.kc = {
   erased() { loads.clear(); $('#loadb i')?.remove(); past = []; drawQuote(null); clearChat(); closeForm(); closePanels(); toast('Erased'); },
   menu(c) {
     const bar = BARS.find(b => b.key === c); if (bar) return save({ [c]: S[c] === 'off' ? bar.home : 'off' });
-    if (c === 'location') focusUrl(); else if (c === 'update') $('#upd').click(); else if (c === 'bookmark') $('#star').click(); else if (c === 'settings' || c === 'ledger' || c === 'remote') show(c); else if (c === 'downloads') show('loads'); else if (c === 'media') openMedia(); else if (c === 'sidebar') toggleSide(); else if (c === 'erase') erase();
+    if (c === 'location') focusUrl(); else if (c === 'update') $('#upd').click(); else if (c === 'bookmark') $('#star').click(); else if (c === 'settings' || c === 'ledger' || c === 'remote') show(c); else if (c === 'downloads') show('loads'); else if (c === 'media') openMedia(); else if (c === 'float') post('float'); else if (c === 'sidebar') toggleSide(); else if (c === 'erase') erase();
     else if (c === 'find') { find.hidden = false; layout(); raw('focus'); setTimeout(() => { fi.focus(); fi.select(); }, 60); } else if (c === 'findnext') doFind(); else if (c === 'findprev') doFind(1);
   },
   agent(e) {

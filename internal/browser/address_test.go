@@ -27,7 +27,7 @@ func TestRules(t *testing.T) {
 		Action  map[string]string `json:"action"`
 	}
 	raw := blockRules()
-	if err := json.Unmarshal([]byte(raw), &r); err != nil || len(r) < 50000 || len(r) > 150000 { // WebKit's limit
+	if err := json.Unmarshal([]byte(raw), &r); err != nil || len(r) < 10000 || len(r) > 150000 { // WebKit's limit
 		t.Fatal(err, len(r))
 	}
 	if r[len(r)-1].Action["type"] != "block-cookies" {
@@ -48,7 +48,7 @@ func TestRules(t *testing.T) {
 		}
 		return false
 	}
-	for _, u := range []string{"https://cdn.permutive.app/x.js", "https://www.google-analytics.com/collect", "https://ad.doubleclick.net/x", "https://cdn.piano.io/tracker/a"} {
+	for _, u := range []string{"https://cdn.permutive.app/x.js", "https://www.google-analytics.com/collect", "https://cdn.piano.io/tracker/a"} {
 		if !blocked(u) {
 			t.Error("not blocked:", u)
 		}

@@ -725,6 +725,8 @@ func (a *App) mediaCommand(win int, cmd string, id int, text string, on bool) bo
 	switch cmd {
 	case "media":
 		go a.findMedia(win)
+	case "float":
+		go a.float(win)
 	case "mediaSave":
 		go a.saveMedia(id, on)
 	case "record":

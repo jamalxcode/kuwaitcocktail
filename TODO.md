@@ -30,8 +30,8 @@ Open work, most useful first within each group. Finished work is in the [changel
 
 ## Project
 
-- [ ] Choose a licence for the code. Until then the default applies: others may read it but not reuse it. The tracker list keeps its own licence, CC BY-SA 3.0.
-- [ ] Refresh the tracker list before each release with `make blocklist`.
+- [ ] Choose a licence for the code. Until then the default applies: others may read it but not reuse it. The tracker, ad and banner lists keep their own licence, CC BY-SA 3.0.
+- [ ] Refresh the tracker, ad and banner lists before each release with `make blocklist`.
 
 ## Not planned
 

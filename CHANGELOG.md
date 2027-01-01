@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.10.0 – 2027-01-01
+
+Calmer pages
+- Blocks ads before they load and closes the gaps they leave, with about 80,000 of EasyList's filters.
+- Hides cookie banners. Those of well-known makers are also answered, always with no.
+- Disguises this Mac: noise in what sites draw and play to recognize a computer, different for each site and session, and no screen size.
+- Each of these can be turned off for one site with the shield in the address bar, or for all in Settings.
+
+Floating video
+- Float a video over other windows and keep browsing: the new button in the tools bar, or ⌥⌘P. Sending it back brings its tab to the front.
+
+Changed
+- Ad hosts moved from *Block trackers* to *Block ads*.
+
 ## 0.9.0 – 2027-01-01
 
 Video and sound
