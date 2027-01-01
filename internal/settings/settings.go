@@ -1,0 +1,151 @@
+// Package settings holds user preferences. Only preferences and favourites the
+// user explicitly saved are written to disk; the API key lives in the keychain.
+package settings
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"sync"
+)
+
+// Slots are the kinds of task the router can choose between. The user decides
+// which model serves each.
+var Slots = []Slot{
+	{"quick", "Quick", "Short answers, summaries, translation, simple questions", "anthropic/claude-haiku-5.5"},
+	{"browse", "Browsing", "Operating websites: clicking, forms, multi-step tasks across tabs", "anthropic/claude-sonnet-5.6"},
+	{"research", "Research & writing", "Comparing many sources, long documents, careful writing", "openai/gpt-6.2-sol"},
+	{"reason", "Deep thinking", "Hard reasoning, maths, code, or when another model got stuck", "anthropic/claude-opus-5.5"},
+	{"vision", "Vision", "Tasks that depend on how something looks: images, charts, maps, canvas apps", "google/gemini-3.8-flash"},
+}
+
+type Slot struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	About   string `json:"about"`
+	Default string `json:"default"`
+}
+
+const (
+	ApproveAll       = "all"       // ask before every action
+	ApproveSensitive = "sensitive" // ask before consequential actions
+	ApproveNone      = "none"      // full control
+)
+
+type Favorite struct {
+	Title string `json:"title"`
+	URL   string `json:"url"`
+}
+
+type Settings struct {
+	Model         string            `json:"model"` // "auto" or a model ID
+	Router        string            `json:"router"`
+	Slots         map[string]string `json:"slots"`
+	Approval      string            `json:"approval"`
+	AskShare      bool              `json:"askShare"` // ask before a site's content goes to the AI
+	ZDR           bool              `json:"zdr"`      // only zero-data-retention endpoints
+	DenyTraining  bool              `json:"denyTraining"`
+	Search        string            `json:"search"`
+	BlockTrackers bool              `json:"blockTrackers"`
+	FraudWarnings bool              `json:"fraudWarnings"`
+	CookieMinutes int               `json:"cookieMinutes"` // grace after leaving a site
+	SidebarWidth  int               `json:"sidebarWidth"`
+	Favorites     []Favorite        `json:"favorites"`
+}
+
+func Defaults() Settings {
+	s := Settings{
+		Model: "auto", Router: "anthropic/claude-haiku-5.5", Slots: map[string]string{},
+		Approval: ApproveSensitive, AskShare: true, ZDR: true, DenyTraining: true,
+		Search: "duckduckgo", BlockTrackers: true, CookieMinutes: 5, SidebarWidth: 400,
+		Favorites: []Favorite{},
+	}
+	for _, sl := range Slots {
+		s.Slots[sl.ID] = sl.Default
+	}
+	return s
+}
+
+// Store is a concurrency-safe settings file.
+type Store struct {
+	mu   sync.Mutex
+	path string
+	s    Settings
+}
+
+func Open(dir string) (*Store, error) {
+	st := &Store{path: filepath.Join(dir, "settings.json"), s: Defaults()}
+	b, err := os.ReadFile(st.path)
+	if os.IsNotExist(err) {
+		return st, nil
+	}
+	if err == nil {
+		err = json.Unmarshal(b, &st.s)
+	}
+	if err != nil { // keep the damaged file for inspection, start from defaults
+		os.Rename(st.path, st.path+".bad")
+		st.s = Defaults()
+	}
+	st.s.fix()
+	return st, err
+}
+
+func (s *Settings) fix() {
+	d := Defaults()
+	if s.Slots == nil {
+		s.Slots = map[string]string{}
+	}
+	for k, v := range d.Slots {
+		if s.Slots[k] == "" {
+			s.Slots[k] = v
+		}
+	}
+	if s.Model == "" {
+		s.Model = "auto"
+	}
+	if s.Router == "" {
+		s.Router = d.Router
+	}
+	if s.Approval != ApproveAll && s.Approval != ApproveNone {
+		s.Approval = ApproveSensitive
+	}
+	if s.CookieMinutes < 1 || s.CookieMinutes > 60 {
+		s.CookieMinutes = d.CookieMinutes
+	}
+	s.SidebarWidth = min(max(s.SidebarWidth, 320), 720)
+	if s.Favorites == nil {
+		s.Favorites = []Favorite{}
+	}
+}
+
+// Get returns a copy that is safe to keep.
+func (st *Store) Get() Settings {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	s := st.s
+	s.Slots = map[string]string{}
+	for k, v := range st.s.Slots {
+		s.Slots[k] = v
+	}
+	s.Favorites = append([]Favorite{}, st.s.Favorites...)
+	return s
+}
+
+func (st *Store) Update(f func(*Settings)) error {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	f(&st.s)
+	st.s.fix()
+	b, err := json.MarshalIndent(st.s, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(st.path), 0o700); err != nil {
+		return err
+	}
+	tmp := st.path + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, st.path)
+}

@@ -1,0 +1,766 @@
+// Package browser is the controller: tabs, the trusted UI's commands, and the
+// privacy housekeeping. It is OS-independent.
+package browser
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/jamalxcode/kuwaitcocktail/internal/agent"
+	"github.com/jamalxcode/kuwaitcocktail/internal/platform"
+	"github.com/jamalxcode/kuwaitcocktail/internal/privacy"
+	"github.com/jamalxcode/kuwaitcocktail/internal/settings"
+	"github.com/jamalxcode/kuwaitcocktail/internal/ui"
+)
+
+const keyName = "openrouter"
+
+type tab struct {
+	ID       int     `json:"id"`
+	URL      string  `json:"url"`
+	Title    string  `json:"title"`
+	Loading  bool    `json:"loading"`
+	Progress float64 `json:"progress"`
+	Back     bool    `json:"back"`
+	Forward  bool    `json:"forward"`
+	Secure   bool    `json:"secure"`
+	Err      string  `json:"err"`
+
+	container   int // 0 until the first page is opened
+	dialog, msg string
+}
+
+type App struct {
+	Host    platform.Host
+	Store   *settings.Store
+	Secrets platform.Secrets
+	Ledger  *privacy.Ledger
+	Agent   *agent.Agent
+	Client  *agent.Client
+
+	mu        sync.Mutex
+	tabs      []*tab
+	active    int
+	nextTab   int
+	nextBox   int
+	closed    []string // addresses, for Reopen; memory only
+	overlay   bool     // settings or ledger cover the page
+	janitor   privacy.Janitor
+	dirty     bool
+	key       *string // cached so the keychain is read once
+	OnUIReady func()
+}
+
+func New(h platform.Host, st *settings.Store, sec platform.Secrets, api string) *App {
+	a := &App{Host: h, Store: st, Secrets: sec, Ledger: &privacy.Ledger{}}
+	a.Client = &agent.Client{API: api, Key: a.apiKey, Ledger: a.Ledger}
+	a.Agent = &agent.Agent{Browser: control{a}, Client: a.Client, Settings: st.Get, Emit: func(e agent.Event) { a.toUI("agent", e) }}
+	a.Ledger.OnChange = func() { a.toUI("ledger", a.Ledger.List()) }
+	a.tabs = []*tab{{ID: 1}}
+	a.active, a.nextTab = 1, 1
+	return a
+}
+
+func (a *App) Run() {
+	go func() {
+		for range time.Tick(20 * time.Second) {
+			a.Sweep(time.Now())
+		}
+	}()
+	a.Host.Run(ui.HTML(), blockRules(), a.onEvent)
+}
+
+func (a *App) apiKey() (string, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.key == nil {
+		k, err := a.Secrets.Get(keyName)
+		if err != nil {
+			return "", err
+		}
+		a.key = &k
+	}
+	return *a.key, nil
+}
+
+func (a *App) toUI(fn string, v any) {
+	b, err := json.Marshal(v)
+	if err == nil {
+		a.Host.EvalUI("kc." + fn + "(" + string(b) + ")")
+	}
+}
+
+// push sends tab state to the UI, coalescing bursts. Call with mu held.
+func (a *App) push() {
+	if a.dirty {
+		return
+	}
+	a.dirty = true
+	time.AfterFunc(25*time.Millisecond, func() {
+		a.mu.Lock()
+		a.dirty = false
+		tabs := make([]tab, len(a.tabs))
+		for i, t := range a.tabs {
+			tabs[i] = *t
+		}
+		act := a.active
+		a.mu.Unlock()
+		a.toUI("tabs", map[string]any{"tabs": tabs, "active": act})
+	})
+}
+
+// show puts the right thing on screen. Call with mu held.
+func (a *App) show() {
+	t := a.get(a.active)
+	if t != nil && t.container != 0 && t.Err == "" && !a.overlay {
+		a.Host.ShowTab(t.ID)
+	} else {
+		a.Host.ShowTab(0)
+	}
+	a.push()
+}
+
+func (a *App) get(id int) *tab {
+	for _, t := range a.tabs {
+		if t.ID == id {
+			return t
+		}
+	}
+	return nil
+}
+
+// navigate opens a page in a tab, creating its web view on first use. Call with
+// mu held.
+func (a *App) navigate(t *tab, url string) {
+	if url == "" {
+		return
+	}
+	if t.container == 0 {
+		// A new tab on a site that is already open shares its session, so the user
+		// stays signed in; any other site starts with an empty cookie jar.
+		site := privacy.Site(url)
+		for _, o := range a.tabs {
+			if o.container != 0 && privacy.Site(o.URL) == site {
+				t.container = o.container
+				break
+			}
+		}
+		if t.container == 0 {
+			a.nextBox++
+			t.container = a.nextBox
+		}
+		s := a.Store.Get()
+		a.Host.OpenTab(t.ID, t.container, s.BlockTrackers, s.FraudWarnings)
+	}
+	t.URL, t.Err, t.Loading, t.Title = url, "", true, ""
+	a.Host.Navigate(t.ID, url)
+	a.show()
+}
+
+func (a *App) open(url string, front bool, after int) *tab {
+	a.nextTab++
+	t := &tab{ID: a.nextTab}
+	a.insert(t, after)
+	if front {
+		a.active = t.ID
+	}
+	a.navigate(t, url)
+	a.show()
+	return t
+}
+
+func (a *App) insert(t *tab, after int) {
+	for i, o := range a.tabs {
+		if o.ID == after {
+			a.tabs = append(a.tabs[:i+1], append([]*tab{t}, a.tabs[i+1:]...)...)
+			return
+		}
+	}
+	a.tabs = append(a.tabs, t)
+}
+
+func (a *App) closeTab(id int) {
+	for i, t := range a.tabs {
+		if t.ID != id {
+			continue
+		}
+		a.tabs = append(a.tabs[:i:i], a.tabs[i+1:]...)
+		if t.container != 0 {
+			a.Host.CloseTab(id)
+			if t.URL != "" {
+				a.closed = append(a.closed, t.URL)
+				if len(a.closed) > 20 {
+					a.closed = a.closed[1:]
+				}
+			}
+			a.dropUnused(t.container)
+		}
+		if len(a.tabs) == 0 {
+			a.nextTab++
+			a.tabs = []*tab{{ID: a.nextTab}}
+		}
+		if a.active == id {
+			a.active = a.tabs[min(i, len(a.tabs)-1)].ID
+		}
+		a.show()
+		return
+	}
+}
+
+func (a *App) dropUnused(box int) {
+	for _, t := range a.tabs {
+		if t.container == box {
+			return
+		}
+	}
+	a.Host.DropContainer(box)
+	a.janitor.Forget(box)
+}
+
+// Sweep removes cookies and storage of sites no tab is on any more.
+func (a *App) Sweep(now time.Time) {
+	a.mu.Lock()
+	open := map[int][]string{}
+	for _, t := range a.tabs {
+		if t.container != 0 {
+			open[t.container] = append(open[t.container], privacy.Site(t.URL))
+		}
+	}
+	a.mu.Unlock()
+	grace := time.Duration(a.Store.Get().CookieMinutes) * time.Minute
+	for box, sites := range open {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		stored, err := a.Host.ContainerSites(ctx, box)
+		if err == nil {
+			a.mu.Lock()
+			gone := a.janitor.Expired(box, stored, sites, now, grace)
+			a.mu.Unlock()
+			if len(gone) > 0 {
+				a.Host.RemoveSites(ctx, box, gone)
+			}
+		}
+		cancel()
+	}
+}
+
+// Erase forgets everything from this session.
+func (a *App) Erase() {
+	a.Agent.Reset()
+	a.mu.Lock()
+	for _, t := range a.tabs {
+		if t.container != 0 {
+			a.Host.CloseTab(t.ID)
+		}
+	}
+	for i := 1; i <= a.nextBox; i++ {
+		a.Host.DropContainer(i)
+	}
+	a.nextTab++
+	a.tabs, a.closed, a.janitor = []*tab{{ID: a.nextTab}}, nil, privacy.Janitor{}
+	a.active, a.overlay = a.nextTab, false
+	a.show()
+	a.mu.Unlock()
+	a.Ledger.Clear()
+	a.toUI("erased", nil)
+}
+
+func (a *App) onEvent(e platform.Event) {
+	switch e.Kind {
+	case platform.EvUI:
+		a.HandleUI(e.Data)
+		return
+	case platform.EvMenu:
+		a.menu(e.Data)
+		return
+	case platform.EvDownload:
+		a.toUI("download", json.RawMessage(e.Data))
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if e.Kind == platform.EvPopup {
+		var p struct{ Opener, Container int }
+		json.Unmarshal([]byte(e.Data), &p)
+		if a.get(p.Opener) == nil { // opener closed in the meantime
+			a.Host.CloseTab(e.Tab)
+			return
+		}
+		a.insert(&tab{ID: e.Tab, container: p.Container, Loading: true}, p.Opener)
+		a.active = e.Tab
+		a.show()
+		return
+	}
+	t := a.get(e.Tab)
+	if t == nil {
+		return
+	}
+	switch e.Kind {
+	case platform.EvState:
+		old := t.URL
+		json.Unmarshal([]byte(e.Data), t)
+		if t.URL == "" || t.Err != "" { // before the first response, keep showing the target
+			t.URL = old
+		}
+		a.push()
+	case platform.EvCommit:
+		if t.Err != "" {
+			t.Err = ""
+			a.show()
+		}
+	case platform.EvNewTab:
+		var n struct {
+			URL   string
+			Front bool
+		}
+		json.Unmarshal([]byte(e.Data), &n)
+		a.open(n.URL, n.Front, t.ID)
+	case platform.EvClosed:
+		a.closeTab(t.ID)
+	case platform.EvFail:
+		var f struct{ URL, Error string }
+		json.Unmarshal([]byte(e.Data), &f)
+		t.Err, t.Loading = f.Error, false
+		if f.URL != "" {
+			t.URL = f.URL
+		}
+		a.show()
+	case platform.EvCrash:
+		t.Err, t.Loading = "This page stopped working.", false
+		a.show()
+	case platform.EvDialog:
+		var d struct{ Kind, Message string }
+		if e.Data != "" {
+			json.Unmarshal([]byte(e.Data), &d)
+		}
+		t.dialog, t.msg = d.Kind, d.Message
+	}
+}
+
+func (a *App) menu(cmd string) {
+	if u, ok := strings.CutPrefix(cmd, "open:"); ok {
+		if l := strings.ToLower(u); strings.HasPrefix(l, "http://") || strings.HasPrefix(l, "https://") {
+			a.mu.Lock()
+			a.open(u, true, 0)
+			a.mu.Unlock()
+		}
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	idx := 0
+	for i, t := range a.tabs {
+		if t.ID == a.active {
+			idx = i
+		}
+	}
+	pick := func(i int) { a.active = a.tabs[i].ID; a.overlay = false; a.toUI("closePanels", nil); a.show() }
+	n := len(a.tabs)
+	switch cmd {
+	case "new":
+		a.overlay = false
+		a.toUI("closePanels", nil)
+		a.open("", true, 0)
+		a.toUI("menu", "location")
+	case "close":
+		a.closeTab(a.active)
+	case "reopen":
+		if k := len(a.closed); k > 0 {
+			u := a.closed[k-1]
+			a.closed = a.closed[:k-1]
+			a.open(u, true, 0)
+		}
+	case "next":
+		pick((idx + 1) % n)
+	case "prev":
+		pick((idx + n - 1) % n)
+	case "tab9":
+		pick(n - 1)
+	case "stopai":
+		a.Agent.Stop()
+	case "back", "forward", "reload", "zoomin", "zoomout", "zoomreset", "print":
+		a.command(a.active, cmd)
+	case "bookmark":
+		a.favorite(a.active, true)
+	default:
+		if len(cmd) == 4 && strings.HasPrefix(cmd, "tab") {
+			if i := int(cmd[3] - '1'); i < n {
+				pick(i)
+			}
+			return
+		}
+		a.toUI("menu", cmd) // location, find…, settings, ledger, sidebar, erase
+	}
+}
+
+func (a *App) command(id int, cmd string) error {
+	t := a.get(id)
+	if t == nil || t.container == 0 {
+		return errors.New("no page is open in that tab")
+	}
+	if t.Err != "" && cmd == "reload" {
+		a.navigate(t, t.URL)
+		return nil
+	}
+	if t.Err != "" && cmd == "back" {
+		t.Err = ""
+		a.show()
+		return nil
+	}
+	a.Host.Command(id, cmd)
+	return nil
+}
+
+func (a *App) favorite(id int, toggle bool) error {
+	t := a.get(id)
+	if t == nil || t.URL == "" {
+		return errors.New("no page to save")
+	}
+	err := a.Store.Update(func(s *settings.Settings) {
+		for i, f := range s.Favorites {
+			if f.URL == t.URL {
+				if toggle {
+					s.Favorites = append(s.Favorites[:i], s.Favorites[i+1:]...)
+				}
+				return
+			}
+		}
+		title := t.Title
+		if title == "" {
+			title = privacy.Site(t.URL)
+		}
+		s.Favorites = append(s.Favorites, settings.Favorite{Title: title, URL: t.URL})
+	})
+	a.sendSettings()
+	return err
+}
+
+func (a *App) sendSettings() {
+	a.toUI("settings", map[string]any{"s": a.Store.Get(), "slots": settings.Slots})
+}
+
+// HandleUI runs a command from the trusted UI.
+func (a *App) HandleUI(raw string) {
+	var c struct {
+		Cmd   string          `json:"cmd"`
+		Tab   int             `json:"tab"`
+		ID    int             `json:"id"`
+		Text  string          `json:"text"`
+		On    bool            `json:"on"`
+		Value json.RawMessage `json:"value"`
+	}
+	if json.Unmarshal([]byte(raw), &c) != nil {
+		return
+	}
+	switch c.Cmd {
+	// These talk to the agent or the network and must not hold the tab lock.
+	case "send":
+		a.Agent.Send(c.Text)
+		return
+	case "stop":
+		a.Agent.Stop()
+		return
+	case "reset":
+		a.Agent.Reset()
+		return
+	case "answer":
+		a.Agent.Answer(c.ID, c.Text)
+		return
+	case "erase":
+		a.Erase()
+		return
+	case "ready":
+		a.sendSettings()
+		go a.sendKeyState("")
+		if a.OnUIReady != nil {
+			a.OnUIReady()
+		}
+	case "models":
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+			defer cancel()
+			m, err := a.Client.Models(ctx)
+			msg := ""
+			if err != nil {
+				msg = err.Error()
+			}
+			a.toUI("models", map[string]any{"models": m, "error": msg})
+		}()
+		return
+	case "key":
+		go a.setKey(strings.TrimSpace(c.Text))
+		return
+	case "ledgerBody":
+		a.toUI("ledgerBody", map[string]any{"id": c.ID, "body": a.Ledger.Body(c.ID)})
+		return
+	case "site":
+		go a.siteReport()
+		return
+	case "settings":
+		if err := a.Store.Update(func(s *settings.Settings) { json.Unmarshal(c.Value, s) }); err != nil {
+			a.toUI("notice", "Settings could not be saved: "+err.Error())
+		}
+		a.sendSettings()
+		return
+	}
+
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	t := a.get(c.Tab)
+	if t == nil {
+		t = a.get(a.active)
+	}
+	switch c.Cmd {
+	case "ready":
+		a.show()
+	case "layout":
+		var i platform.Insets
+		if json.Unmarshal(c.Value, &i) == nil {
+			a.Host.SetInsets(i)
+		}
+	case "overlay":
+		a.overlay = c.On
+		a.show()
+	case "go":
+		a.navigate(t, Resolve(c.Text, a.Store.Get().Search))
+	case "open":
+		if l := strings.ToLower(c.Text); strings.HasPrefix(l, "https://") || strings.HasPrefix(l, "http://") {
+			a.open(c.Text, true, a.active)
+		}
+	case "new":
+		a.open("", true, 0)
+	case "close":
+		a.closeTab(c.Tab)
+	case "activate":
+		if a.get(c.Tab) != nil {
+			a.active = c.Tab
+			a.show()
+		}
+	case "move":
+		var to int
+		json.Unmarshal(c.Value, &to)
+		for i, o := range a.tabs {
+			if o.ID == c.Tab && to >= 0 && to < len(a.tabs) {
+				a.tabs = append(a.tabs[:i:i], a.tabs[i+1:]...)
+				a.tabs = append(a.tabs[:to:to], append([]*tab{o}, a.tabs[to:]...)...)
+				break
+			}
+		}
+		a.push()
+	case "nav":
+		a.command(t.ID, c.Text)
+	case "find":
+		a.Host.Find(t.ID, c.Text, c.On)
+	case "favorite":
+		a.favorite(t.ID, true)
+	}
+}
+
+func (a *App) sendKeyState(errText string) {
+	k, err := a.apiKey()
+	if err != nil && errText == "" {
+		errText = err.Error()
+	}
+	hint := ""
+	if len(k) > 8 {
+		hint = "…" + k[len(k)-4:]
+	}
+	a.toUI("key", map[string]any{"set": k != "", "hint": hint, "error": errText})
+}
+
+func (a *App) setKey(k string) {
+	if k != "" {
+		if err := a.Client.CheckKey(context.Background(), k); err != nil {
+			a.sendKeyState(err.Error())
+			return
+		}
+	}
+	if err := a.Secrets.Set(keyName, k); err != nil {
+		a.sendKeyState(err.Error())
+		return
+	}
+	a.mu.Lock()
+	a.key = &k
+	a.mu.Unlock()
+	a.sendKeyState("")
+}
+
+// siteReport tells the user who the current page talks to and what it stored.
+func (a *App) siteReport() {
+	a.mu.Lock()
+	t := *a.get(a.active)
+	a.mu.Unlock()
+	if t.container == 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	hosts := map[string]int{}
+	control{a}.Call(ctx, t.ID, 0, "hosts", map[string]any{}, &hosts)
+	stored, _ := a.Host.ContainerSites(ctx, t.container)
+	site := privacy.Site(t.URL)
+	third := map[string]int{}
+	for h, n := range hosts {
+		if s := privacy.Site(h); s != site && s != "" {
+			third[s] += n
+		}
+	}
+	if stored == nil {
+		stored = []string{}
+	}
+	a.toUI("site", map[string]any{"site": site, "third": third, "stored": stored, "minutes": a.Store.Get().CookieMinutes})
+}
+
+// control is the agent's view of the browser.
+type control struct{ a *App }
+
+func (c control) Tabs() (out []agent.Tab) {
+	c.a.mu.Lock()
+	defer c.a.mu.Unlock()
+	for _, t := range c.a.tabs {
+		out = append(out, agent.Tab{ID: t.ID, URL: t.URL, Title: t.Title, Loading: t.Loading, Active: t.ID == c.a.active})
+	}
+	return
+}
+func (c control) Open(url string) int {
+	c.a.mu.Lock()
+	defer c.a.mu.Unlock()
+	return c.a.open(url, true, c.a.active).ID
+}
+func (c control) Activate(id int) error {
+	c.a.mu.Lock()
+	defer c.a.mu.Unlock()
+	if c.a.get(id) == nil {
+		return errors.New("that tab is closed")
+	}
+	c.a.active = id
+	c.a.show()
+	return nil
+}
+func (c control) Close(id int) error {
+	c.a.mu.Lock()
+	defer c.a.mu.Unlock()
+	c.a.closeTab(id)
+	return nil
+}
+func (c control) Navigate(id int, url string) error {
+	c.a.mu.Lock()
+	defer c.a.mu.Unlock()
+	t := c.a.get(id)
+	if t == nil {
+		return errors.New("that tab is closed")
+	}
+	c.a.navigate(t, url)
+	return nil
+}
+func (c control) Command(id int, name string) error {
+	c.a.mu.Lock()
+	defer c.a.mu.Unlock()
+	return c.a.command(id, name)
+}
+func (c control) Favorite(id int) error {
+	c.a.mu.Lock()
+	defer c.a.mu.Unlock()
+	return c.a.favorite(id, false)
+}
+func (c control) Visible(id int) bool {
+	c.a.mu.Lock()
+	defer c.a.mu.Unlock()
+	t := c.a.get(id)
+	return t != nil && c.a.active == id && !c.a.overlay && t.Err == "" && t.container != 0
+}
+func (c control) Dialog(id int) (string, string) {
+	c.a.mu.Lock()
+	defer c.a.mu.Unlock()
+	if t := c.a.get(id); t != nil {
+		return t.dialog, t.msg
+	}
+	return "", ""
+}
+
+func (c control) Settle(ctx context.Context, id int) {
+	sleep := func(d time.Duration) bool {
+		select {
+		case <-time.After(d):
+			return true
+		case <-ctx.Done():
+			return false
+		}
+	}
+	if !sleep(120 * time.Millisecond) {
+		return
+	}
+	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); {
+		c.a.mu.Lock()
+		t := c.a.get(id)
+		wait := t != nil && t.Loading && t.Err == "" && t.dialog == ""
+		c.a.mu.Unlock()
+		if !wait {
+			break
+		}
+		if !sleep(60 * time.Millisecond) {
+			return
+		}
+	}
+	if k, _ := c.Dialog(id); k == "" {
+		cctx, cancel := context.WithTimeout(ctx, 6*time.Second)
+		defer cancel()
+		c.Call(cctx, id, 0, "settle", map[string]any{}, nil)
+	}
+}
+
+func (c control) Call(ctx context.Context, id, frame int, fn string, args, out any) error {
+	c.a.mu.Lock()
+	t := c.a.get(id)
+	failed := ""
+	if t != nil {
+		failed = t.Err
+	}
+	c.a.mu.Unlock()
+	if failed != "" {
+		return fmt.Errorf("the page failed to load: %s", failed)
+	}
+	if _, ok := ctx.Deadline(); !ok { // a hung page must not hang the agent
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 20*time.Second)
+		defer cancel()
+	}
+	s, err := c.a.Host.Call(ctx, id, frame, fn, args)
+	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return fmt.Errorf("the page is not responding: %w", err)
+		}
+		return err
+	}
+	if out == nil {
+		return nil
+	}
+	return json.Unmarshal([]byte(s), out)
+}
+func (c control) Frames(ctx context.Context, id int) []int {
+	f, _ := c.a.Host.Frames(ctx, id)
+	return f
+}
+func (c control) Script(ctx context.Context, id int, js string) (string, error) {
+	return c.a.Host.RunScript(ctx, id, js)
+}
+func (c control) Screenshot(ctx context.Context, id int) ([]byte, error) {
+	return c.a.Host.Screenshot(ctx, id)
+}
+func (c control) Mouse(id int, x, y float64, n int) { c.a.Host.Mouse(id, x, y, n) }
+func (c control) Key(id int, k string, m []string) bool {
+	return c.a.Host.Key(id, k, m)
+}
+func (c control) AnswerDialog(id int, ok bool, text string) {
+	c.a.Host.AnswerDialog(id, ok, text)
+	for i := 0; i < 20; i++ { // until the page has moved on
+		if k, _ := c.Dialog(id); k == "" {
+			return
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+}

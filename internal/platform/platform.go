@@ -1,0 +1,70 @@
+// Package platform is the only OS-specific layer of Kuwait Cocktail. Everything
+// above it (tabs, agent, privacy, UI) is portable Go and HTML.
+//
+// To port the browser, implement Host for the new OS: macOS uses WKWebView
+// (the engine Safari uses); Windows would use WebView2.
+package platform
+
+import "context"
+
+// Event is something the engine or window reports. Events are delivered in order
+// on a goroutine that is never the UI thread.
+type Event struct {
+	Kind string // see the constants below
+	Tab  int
+	Data string // JSON (EvUI, EvState, ...) or plain text (EvMenu)
+}
+
+const (
+	EvUI       = "ui"       // message from the trusted browser UI
+	EvState    = "state"    // url/title/loading/... changed
+	EvCommit   = "commit"   // main frame committed a new document
+	EvPopup    = "popup"    // page opened a window; Tab is the new, existing view
+	EvNewTab   = "newtab"   // user cmd-clicked a link
+	EvClosed   = "closed"   // page called window.close()
+	EvFail     = "fail"     // navigation failed
+	EvCrash    = "crash"    // web content process died
+	EvDialog   = "dialog"   // alert/confirm/prompt opened ("" when it closes)
+	EvMenu     = "menu"     // menu command or shortcut
+	EvDownload = "download" // download finished or failed
+)
+
+// Secrets stores credentials in the OS credential store.
+type Secrets interface {
+	Get(name string) (string, error) // "" when absent
+	Set(name, value string) error    // "" deletes
+}
+
+// Rect insets of the page area inside the window, in points.
+type Insets struct{ Top, Right, Bottom, Left float64 }
+
+type Host interface {
+	// Run shows the window and blocks on the OS event loop. Call from main().
+	Run(uiHTML string, blockRules string, onEvent func(Event))
+	EvalUI(js string)
+	SetInsets(Insets)
+	Quit()
+
+	// Containers are isolated in-memory cookie jars. Nothing in them reaches disk.
+	OpenTab(tab, container int, blockTrackers, fraudWarning bool)
+	CloseTab(tab int)
+	ShowTab(tab int) // 0 shows none, revealing the UI beneath
+	DropContainer(container int)
+	ContainerSites(ctx context.Context, container int) ([]string, error)
+	RemoveSites(ctx context.Context, container int, sites []string) error
+
+	Navigate(tab int, url string)
+	Command(tab int, name string) // back forward reload stop zoomin zoomout zoomreset print
+	Find(tab int, text string, backwards bool)
+
+	// Call runs an async function from page.js in the isolated agent world.
+	Call(ctx context.Context, tab, frame int, fn string, args any) (string, error)
+	// RunScript runs arbitrary JS in the page's own world.
+	RunScript(ctx context.Context, tab int, body string) (string, error)
+	Frames(ctx context.Context, tab int) ([]int, error)
+	Screenshot(ctx context.Context, tab int) ([]byte, error) // JPEG, 1 px per CSS px
+	// Mouse and Key send real input events; they need the tab to be visible.
+	Mouse(tab int, x, y float64, clicks int)
+	Key(tab int, key string, mods []string) bool
+	AnswerDialog(tab int, accept bool, text string)
+}

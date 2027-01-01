@@ -1,0 +1,475 @@
+package agent
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/jamalxcode/kuwaitcocktail/internal/privacy"
+)
+
+const DefaultAPI = "https://openrouter.ai/api/v1"
+
+// Client talks to OpenRouter. It is the only code in the browser that opens
+// network connections of its own, and everything it sends goes in the ledger.
+type Client struct {
+	API    string
+	Key    func() (string, error)
+	Ledger *privacy.Ledger
+
+	once sync.Once
+	http *http.Client
+
+	catMu  sync.Mutex
+	models []Model
+}
+
+type Model struct {
+	ID      string  `json:"id"`
+	Name    string  `json:"name"`
+	Context int     `json:"context"`
+	In      float64 `json:"in"`  // $ per million tokens
+	Out     float64 `json:"out"` // $ per million tokens
+	Vision  bool    `json:"vision"`
+	Tools   bool    `json:"tools"`
+	ZDR     bool    `json:"zdr"`
+}
+
+type ToolCall struct {
+	ID       string `json:"id"`
+	Type     string `json:"type"`
+	Function struct {
+		Name      string `json:"name"`
+		Arguments string `json:"arguments"`
+	} `json:"function"`
+}
+
+type Message struct {
+	Role       string           `json:"role"`
+	Content    any              `json:"content"`
+	ToolCalls  []ToolCall       `json:"tool_calls,omitempty"`
+	ToolCallID string           `json:"tool_call_id,omitempty"`
+	Reasoning  []map[string]any `json:"reasoning_details,omitempty"`
+
+	sites []string // whose content this carries
+	bulk  string   // "page" or "image": large, stubbed once stale
+	model string   // who wrote it; reasoning is only valid for the same model
+}
+
+type Request struct {
+	Model    string           `json:"model"`
+	Messages []Message        `json:"messages"`
+	Tools    []map[string]any `json:"tools,omitempty"`
+	Stream   bool             `json:"stream"`
+	MaxTok   int              `json:"max_tokens,omitempty"`
+	Provider map[string]any   `json:"provider,omitempty"`
+	Usage    map[string]any   `json:"usage,omitempty"`
+
+	purpose string
+}
+
+type Result struct {
+	Text      string
+	Calls     []ToolCall
+	Reasoning []map[string]any
+	Finish    string
+}
+
+// APIError carries OpenRouter's status so callers can choose another model.
+type APIError struct {
+	Code int
+	Msg  string
+}
+
+func (e *APIError) Error() string {
+	switch {
+	case e.Code == 401:
+		return "OpenRouter rejected the API key. Check it in Settings."
+	case e.Code == 402:
+		return "Your OpenRouter account is out of credit."
+	case e.Code == 404 && strings.Contains(strings.ToLower(e.Msg), "data policy"), e.Code == 404 && strings.Contains(strings.ToLower(e.Msg), "no endpoints"):
+		return "No provider serves this model under your privacy settings. Pick another model, or relax zero data retention in Settings. (" + e.Msg + ")"
+	}
+	return fmt.Sprintf("OpenRouter error %d: %s", e.Code, e.Msg)
+}
+
+func (c *Client) client() *http.Client {
+	c.once.Do(func() {
+		c.http = &http.Client{
+			// A redirect could carry the key or a page's content somewhere undisclosed.
+			CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("unexpected redirect refused") },
+		}
+	})
+	return c.http
+}
+
+func (c *Client) host() string {
+	u, _ := url.Parse(c.API)
+	return u.Host
+}
+
+func apiError(code int, body []byte) *APIError {
+	var e struct {
+		Error struct {
+			Message  string `json:"message"`
+			Metadata struct {
+				Raw any `json:"raw"`
+			} `json:"metadata"`
+		} `json:"error"`
+	}
+	json.Unmarshal(body, &e)
+	m := e.Error.Message
+	if m == "" {
+		m = http.StatusText(code)
+	}
+	if s, ok := e.Error.Metadata.Raw.(string); ok && s != "" {
+		m += ": " + clip(s, 300)
+	}
+	return &APIError{code, m}
+}
+
+// Chat streams a completion, calling onText for each piece of visible text.
+func (c *Client) Chat(ctx context.Context, r Request, onText func(string)) (Result, error) {
+	r.Stream = true
+	r.Usage = map[string]any{"include": true}
+	key, err := c.Key()
+	if err != nil {
+		return Result{}, err
+	}
+	if key == "" {
+		return Result{}, errors.New("Add your OpenRouter API key in Settings to use the AI.")
+	}
+	body, err := json.Marshal(r)
+	if err != nil {
+		return Result{}, err
+	}
+	sites := map[string]bool{}
+	for _, m := range r.Messages {
+		for _, s := range m.sites {
+			sites[s] = true
+		}
+	}
+	list := make([]string, 0, len(sites))
+	for s := range sites {
+		list = append(list, s)
+	}
+	sort.Strings(list)
+
+	for try := 0; ; try++ {
+		id := c.Ledger.Begin(privacy.Entry{Host: c.host(), Purpose: r.purpose, Model: r.Model, Sites: list, Bytes: len(body), Body: string(body)})
+		emitted := false
+		res, tok, cost, err := c.stream(ctx, key, body, func(s string) {
+			emitted = true
+			if onText != nil {
+				onText(s)
+			}
+		})
+		status := "ok"
+		if ctx.Err() != nil {
+			status = "stopped"
+		} else if err != nil {
+			status = err.Error()
+		}
+		c.Ledger.Finish(id, status, tok, cost)
+		var ae *APIError
+		retry := errors.As(err, &ae) && (ae.Code == 429 || ae.Code >= 500)
+		if err == nil || !retry || emitted || try == 2 || ctx.Err() != nil {
+			return res, err
+		}
+		select {
+		case <-time.After(time.Duration(1+2*try) * time.Second):
+		case <-ctx.Done():
+			return res, ctx.Err()
+		}
+	}
+}
+
+func (c *Client) stream(ctx context.Context, key string, body []byte, onText func(string)) (res Result, tokens int, cost float64, err error) {
+	// Abort if the stream goes silent (OpenRouter sends keep-alive comments).
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	idle := time.AfterFunc(120*time.Second, func() { cancel(&APIError{504, "the model stopped responding"}) })
+	defer idle.Stop()
+
+	req, err := http.NewRequestWithContext(ctx, "POST", c.API+"/chat/completions", bytes.NewReader(body))
+	if err != nil {
+		return
+	}
+	req.Header.Set("Authorization", "Bearer "+key)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", "KuwaitCocktail")
+	resp, err := c.client().Do(req)
+	if err != nil {
+		if e, ok := context.Cause(ctx).(*APIError); ok {
+			err = e
+		}
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
+		return res, 0, 0, apiError(resp.StatusCode, b)
+	}
+
+	var text strings.Builder
+	calls := map[int]*ToolCall{}
+	reason := map[string]map[string]any{}
+	var order []string
+	sc := bufio.NewScanner(resp.Body)
+	sc.Buffer(make([]byte, 64<<10), 16<<20)
+	done := false
+	for sc.Scan() {
+		idle.Reset(120 * time.Second)
+		data, ok := strings.CutPrefix(sc.Text(), "data:")
+		if !ok {
+			continue
+		}
+		data = strings.TrimSpace(data)
+		if data == "[DONE]" {
+			done = true
+			break
+		}
+		var ch struct {
+			Error *struct {
+				Code    any    `json:"code"`
+				Message string `json:"message"`
+			} `json:"error"`
+			Usage *struct {
+				Total int     `json:"total_tokens"`
+				Cost  float64 `json:"cost"`
+			} `json:"usage"`
+			Choices []struct {
+				Finish *string `json:"finish_reason"`
+				Delta  struct {
+					Content   *string          `json:"content"`
+					Reasoning []map[string]any `json:"reasoning_details"`
+					ToolCalls []struct {
+						Index int `json:"index"`
+						ToolCall
+					} `json:"tool_calls"`
+				} `json:"delta"`
+			} `json:"choices"`
+		}
+		if json.Unmarshal([]byte(data), &ch) != nil {
+			continue
+		}
+		if ch.Usage != nil {
+			tokens, cost = ch.Usage.Total, ch.Usage.Cost
+		}
+		if ch.Error != nil {
+			code, _ := strconv.Atoi(fmt.Sprint(ch.Error.Code))
+			if code == 0 {
+				code = 502
+			}
+			return res, tokens, cost, &APIError{code, ch.Error.Message}
+		}
+		for _, x := range ch.Choices {
+			if x.Finish != nil && *x.Finish != "" {
+				res.Finish = *x.Finish
+			}
+			if s := x.Delta.Content; s != nil && *s != "" {
+				text.WriteString(*s)
+				onText(*s)
+			}
+			for _, d := range x.Delta.Reasoning {
+				k := fmt.Sprint(d["type"], "/", d["index"])
+				old := reason[k]
+				if old == nil {
+					reason[k] = d
+					order = append(order, k)
+					continue
+				}
+				for f, v := range d {
+					s, isStr := v.(string)
+					prev, _ := old[f].(string)
+					if isStr && (f == "text" || f == "summary" || f == "data") {
+						old[f] = prev + s
+					} else if v != nil {
+						old[f] = v
+					}
+				}
+			}
+			for _, t := range x.Delta.ToolCalls {
+				k := calls[t.Index]
+				if k == nil {
+					k = &ToolCall{Type: "function"}
+					calls[t.Index] = k
+				}
+				if t.ID != "" {
+					k.ID = t.ID
+				}
+				if t.Function.Name != "" {
+					k.Function.Name = t.Function.Name
+				}
+				k.Function.Arguments += t.Function.Arguments
+			}
+		}
+	}
+	if e, ok := context.Cause(ctx).(*APIError); ok {
+		return res, tokens, cost, e
+	}
+	if err = sc.Err(); err != nil {
+		return
+	}
+	idx := make([]int, 0, len(calls))
+	for i := range calls {
+		idx = append(idx, i)
+	}
+	sort.Ints(idx)
+	for n, i := range idx {
+		if calls[i].ID == "" {
+			calls[i].ID = fmt.Sprintf("call_%d_%d", time.Now().UnixNano(), n)
+		}
+		res.Calls = append(res.Calls, *calls[i])
+	}
+	for _, k := range order {
+		res.Reasoning = append(res.Reasoning, reason[k])
+	}
+	res.Text = text.String()
+	if !done && res.Finish == "" {
+		err = &APIError{502, "the connection was cut off"}
+	} else if res.Text == "" && len(res.Calls) == 0 {
+		err = &APIError{502, "the model returned an empty answer"}
+	}
+	return
+}
+
+func (c *Client) get(ctx context.Context, path, purpose, key string, out any) error {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	id := c.Ledger.Begin(privacy.Entry{Host: c.host(), Purpose: purpose, Body: "GET " + path + "\n(no content was sent)"})
+	err := func() error {
+		req, err := http.NewRequestWithContext(ctx, "GET", c.API+path, nil)
+		if err != nil {
+			return err
+		}
+		req.Header.Set("User-Agent", "KuwaitCocktail")
+		if key != "" {
+			req.Header.Set("Authorization", "Bearer "+key)
+		}
+		resp, err := c.client().Do(req)
+		if err != nil {
+			return err
+		}
+		defer resp.Body.Close()
+		b, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
+		if err != nil {
+			return err
+		}
+		if resp.StatusCode != 200 {
+			return apiError(resp.StatusCode, b)
+		}
+		return json.Unmarshal(b, out)
+	}()
+	status := "ok"
+	if err != nil {
+		status = err.Error()
+	}
+	c.Ledger.Finish(id, status, 0, 0)
+	return err
+}
+
+// CheckKey verifies a key without sending anything else.
+func (c *Client) CheckKey(ctx context.Context, key string) error {
+	var x any
+	return c.get(ctx, "/key", "Check API key", key, &x)
+}
+
+// Models returns the chat-capable catalogue, fetched at most once per session.
+func (c *Client) Models(ctx context.Context) ([]Model, error) {
+	c.catMu.Lock()
+	defer c.catMu.Unlock()
+	if c.models != nil {
+		return c.models, nil
+	}
+	var raw struct {
+		Data []struct {
+			ID      string `json:"id"`
+			Name    string `json:"name"`
+			Context int    `json:"context_length"`
+			Arch    struct {
+				In  []string `json:"input_modalities"`
+				Out []string `json:"output_modalities"`
+			} `json:"architecture"`
+			Pricing struct {
+				Prompt     string `json:"prompt"`
+				Completion string `json:"completion"`
+			} `json:"pricing"`
+			Params []string `json:"supported_parameters"`
+		} `json:"data"`
+	}
+	var zdr struct {
+		Data []struct {
+			ID string `json:"model_id"`
+		} `json:"data"`
+	}
+	var wg sync.WaitGroup
+	var err, zerr error
+	wg.Add(2)
+	go func() { defer wg.Done(); err = c.get(ctx, "/models", "Load model list", "", &raw) }()
+	go func() { defer wg.Done(); zerr = c.get(ctx, "/endpoints/zdr", "Load zero-retention list", "", &zdr) }()
+	wg.Wait()
+	if err = errors.Join(err, zerr); err != nil {
+		return nil, err
+	}
+	z := map[string]bool{}
+	for _, e := range zdr.Data {
+		z[e.ID] = true
+	}
+	has := func(l []string, s string) bool {
+		for _, x := range l {
+			if x == s {
+				return true
+			}
+		}
+		return false
+	}
+	price := func(s string) float64 {
+		f, _ := strconv.ParseFloat(s, 64)
+		return max(0, f*1e6)
+	}
+	var out []Model
+	for _, m := range raw.Data {
+		// :batch variants cannot answer interactively.
+		if strings.HasSuffix(m.ID, ":batch") || (len(m.Arch.Out) > 0 && !has(m.Arch.Out, "text")) {
+			continue
+		}
+		out = append(out, Model{m.ID, m.Name, m.Context, price(m.Pricing.Prompt), price(m.Pricing.Completion),
+			has(m.Arch.In, "image"), has(m.Params, "tools"), z[m.ID]})
+	}
+	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
+	c.models = out
+	return out, nil
+}
+
+// Lookup finds a model in the catalogue; ok is false if it is unknown.
+func (c *Client) Lookup(ctx context.Context, id string) (Model, bool) {
+	ms, err := c.Models(ctx)
+	if err == nil {
+		for _, m := range ms {
+			if m.ID == id {
+				return m, true
+			}
+		}
+	}
+	return Model{}, false
+}
+
+func clip(s string, n int) string {
+	r := []rune(s)
+	if len(r) > n {
+		return string(r[:n]) + "…"
+	}
+	return s
+}

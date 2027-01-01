@@ -1,0 +1,25 @@
+#pragma once
+#include <stdbool.h>
+
+void kcRun(const char *html, const char *pageJS, const char *rules);
+void kcQuit(void);
+void kcEvalUI(const char *js);
+void kcInsets(double top, double right, double bottom, double left);
+void kcOpenTab(int tab, int container, bool block, bool fraud);
+void kcCloseTab(int tab);
+void kcShowTab(int tab);
+void kcDropContainer(int c);
+void kcContainerSites(int c, int token);
+void kcRemoveSites(int c, const char *sitesJSON, int token);
+void kcNavigate(int tab, const char *url);
+void kcCommand(int tab, const char *name);
+void kcFind(int tab, const char *text, bool backwards);
+void kcCall(int tab, int frame, const char *fn, const char *args, int token);
+void kcScript(int tab, const char *body, int token);
+void kcFrames(int tab, int token);
+void kcShot(int tab, int token);
+void kcMouse(int tab, double x, double y, int clicks);
+void kcKey(int tab, const char *chars, int code, int mods);
+void kcDialog(int tab, bool accept, const char *text);
+char *kcSecretGet(const char *name, int *status);
+int kcSecretSet(const char *name, const char *value);

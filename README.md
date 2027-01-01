@@ -1,0 +1,72 @@
+<p align="center"><img src="internal/ui/icon.png" width="128" alt=""></p>
+
+# Kuwait Cocktail
+
+A private macOS browser with an AI sidebar that can operate it for you. Written in Go on WebKit, the engine Safari uses. The AI runs on your own [OpenRouter](https://openrouter.ai) account, with any model you choose.
+
+## Build and run
+
+Needs macOS 14.5+, Go 1.24+ and the Xcode command line tools. Everything builds locally.
+
+```bash
+make run        # build for this Mac and open it
+make dmg        # universal (Apple silicon + Intel) disk image
+make test       # unit tests
+make e2e        # drives real WebKit with a scripted AI; nothing leaves the machine
+```
+
+Output goes to `build/`. Builds are ad-hoc signed, so macOS may ask about keychain access again after a rebuild, and another Mac will need right-click → Open. Set `IDENTITY="Developer ID Application: …"` to sign properly.
+
+On first launch, paste an OpenRouter key in the sidebar.
+
+## The AI
+
+Ask a question or give it a job. It can open, read, switch and close tabs, click, type, fill forms, choose options, scroll, use frames and pop-ups, answer page dialogs, control video, take screenshots and run scripts. Type while it works to redirect it; ⌘. stops it.
+
+**Choosing models.** In *Auto*, a small router model reads your request and passes it to the model you assigned to that kind of work: quick, browsing, research, deep thinking or vision. A working model can hand over midway when it gets stuck or needs to see the page. Or pin one model from the sidebar.
+
+**Staying in charge.**
+
+| Mode | Asks before |
+| --- | --- |
+| Asks before big actions (default) | Buying, sending, posting, deleting, submitting forms, passwords, scripts, local network addresses |
+| Asks before every action | Everything that changes something |
+| Full control | Nothing |
+
+The browser makes this decision from the actual control on the page, not the model, so text on a malicious page cannot argue its way past it. Detection of "big actions" relies on wording (English and Arabic) and form structure, so it can miss an unusual button. Use the stricter mode on sensitive accounts.
+
+## Privacy
+
+- **Nothing goes to the AI unannounced.** The first time the AI needs a site, you are asked. The **privacy ledger** (⇧⌘L) lists every request the browser sends, with its exact contents.
+- **Passwords and card fields** are replaced with "secret, filled" before a page is read. Screenshots show what you see, so a card number visible on screen would be in one.
+- **Cookies** and all site data live in memory. They are removed a few minutes after no tab is on that site (1 to 60, default 5), when its tab closes, and at quit. Different sites opened in separate tabs get separate cookie jars. Third-party cookies and known trackers are blocked.
+- **OpenRouter routing** asks for zero-data-retention providers that do not train on requests. Both are on by default.
+- **No history, telemetry, crash reports, search suggestions or favicon lookups.** On disk: your settings, favorites you save (`~/Library/Application Support/Kuwait Cocktail/settings.json`), downloads you accept, window size, and WebKit's compiled block list. The API key is in the keychain.
+- **Fraudulent-site warnings are off**, because they send partial hashed addresses to a safe-browsing service. Turn them on in Settings if you prefer that protection.
+
+Websites you visit still see your IP address and make their own requests. The shield in the address bar shows which other sites a page contacted.
+
+## Shortcuts
+
+⌘T new tab · ⌘L address · ⌘E AI sidebar · ⌘. stop AI · ⌘D favorite · ⌘F find · ⇧⌘T reopen tab · ⇧⌘L ledger · ⇧⌘⌫ erase everything
+
+## Code
+
+| Path | What |
+| --- | --- |
+| `internal/platform` | The only OS-specific code: window, web views, input events, keychain |
+| `internal/page/page.js` | Reads and operates pages from an isolated JavaScript world |
+| `internal/agent` | Model loop, tools, router, approval policy, OpenRouter client |
+| `internal/browser` | Tabs, cookie jars, commands from the UI |
+| `internal/privacy` | Ledger and cookie expiry |
+| `internal/ui` | The interface, one self-contained HTML file |
+
+### Windows port
+
+Implement `platform.Host` and `platform.Secrets` (see `platform.go`) in a `windows.go`; everything else is portable. Apple does not ship WebKit for Windows, so the practical engine there is WebView2 (Chromium), which has equivalents for isolated worlds, in-memory profiles, screenshots and input. `assets/Kuwait-Cocktail.ico` is ready for it.
+
+## Known limits
+
+- One window; no extensions, no password autofill, no passkeys (Apple restricts those to approved browsers).
+- Uploading a file always opens the file picker for you; the AI cannot choose files.
+- Chats are not saved between launches.
