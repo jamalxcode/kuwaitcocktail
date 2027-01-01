@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 – 2027-01-01
+
+- A new look: every icon is a real 3D object in colour, and buttons and switches look like things you can press. The tools bar icons are twice as big.
+- Tabs are raised and cast a shadow; the selected one stands higher, with a bigger shadow.
+- Web pages, the terminal, the address bar and the other main text fields look sunk into the window.
+- The assistant floats above the window, with a soft shadow around it.
+
 ## 0.4.0 – 2027-01-01
 
 - The assistant answers in the chat. It looks things up out of sight, signed out, and leaves your tabs alone; links are there if you want to dig deeper. It no longer asks before reading such public pages; Settings can turn the question back on.

@@ -151,6 +151,10 @@ Set `VERSION` in the `Makefile`, add the version to `CHANGELOG.md`, then run `ma
 
 `internal/browser/blocklist.txt` is derived from [EasyList and EasyPrivacy](https://easylist.to) by The EasyList authors, used under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), and stays under that licence. It is as new as the build; `make blocklist` refreshes it.
 
+## Icons
+
+All icons in the browser are 3D scenes rendered on a Mac with `swift assets/icons/render.swift internal/ui/icons`. Run it again after changing the script.
+
 ## Terminal emulator
 
 `internal/ui/xterm` is [xterm.js](https://xtermjs.org), used under the MIT licence in that folder. It is built in, not downloaded.

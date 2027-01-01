@@ -23,6 +23,7 @@ static void onMain(dispatch_block_t b) { dispatch_async(dispatch_get_main_queue(
 static NSWindow *win;
 static WKWebView *ui;
 static NSView *stage; // holds page views, above the UI
+static NSView *rim;   // the shadow on top of them
 static NSMutableDictionary<NSNumber *, Tab *> *tabs;
 static NSMutableDictionary<NSNumber *, WKWebsiteDataStore *> *stores;
 static BOOL popover; // the UI shows through part of the page and takes its clicks
@@ -57,6 +58,39 @@ static NSMutableSet *activeDownloads;
   if (popover) return nil;
   NSView *v = [super hitTest:p];
   return v == self ? nil : v;
+}
+@end
+
+// Rim draws a shadow inside the edge of the page, as if it were set into the window.
+// It lies over the page views and lets every click through.
+@interface Rim : NSView
+@end
+@implementation Rim
+- (BOOL)isFlipped { return YES; }
+- (NSView *)hitTest:(NSPoint)p { return nil; }
+- (void)layout {
+  [super layout];
+  [CATransaction begin];
+  CATransaction.disableActions = YES;
+  CGRect b = self.bounds;
+  const struct { CGFloat y, blur; float dark; } edges[] = {{3, 5, 0.42}, {0.5, 1.5, 0.4}};
+  for (int i = 0; i < 2; i++) {
+    if ((int)self.layer.sublayers.count <= i) [self.layer addSublayer:[CAShapeLayer layer]];
+    CAShapeLayer *l = (CAShapeLayer *)self.layer.sublayers[i];
+    // A frame just outside the page, whose shadow falls inwards.
+    CGMutablePathRef p = CGPathCreateMutable();
+    CGPathAddRect(p, NULL, CGRectInset(b, -30, -30));
+    if (b.size.width > 20 && b.size.height > 20) CGPathAddRoundedRect(p, NULL, b, 10, 10);
+    l.frame = b;
+    l.path = p;
+    l.fillRule = kCAFillRuleEvenOdd;
+    l.shadowColor = NSColor.blackColor.CGColor;
+    l.shadowOffset = CGSizeMake(0, edges[i].y);
+    l.shadowRadius = edges[i].blur / 2;
+    l.shadowOpacity = edges[i].dark;
+    CGPathRelease(p);
+  }
+  [CATransaction commit];
 }
 @end
 
@@ -125,7 +159,7 @@ static NSArray *watched(void) {
   _wv.allowsLinkPreview = NO; // previews load pages without a click
   if (@available(macOS 13.3, *)) _wv.inspectable = YES;
   _wv.hidden = YES;
-  [stage addSubview:_wv];
+  [stage addSubview:_wv positioned:NSWindowBelow relativeTo:rim];
   for (NSString *k in watched()) [_wv addObserver:self forKeyPath:k options:0 context:NULL];
   return self;
 }
@@ -562,6 +596,10 @@ void kcRun(const char *html, const char *js, const char *rules, const char *rule
     stage.wantsLayer = YES;
     stage.layer.cornerRadius = 10;
     stage.layer.masksToBounds = YES;
+    rim = [[Rim alloc] initWithFrame:stage.bounds];
+    rim.wantsLayer = YES;
+    rim.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    [stage addSubview:rim];
     root.subviews = @[ ui, stage ];
     stage.hidden = YES;
     win.contentView = root;

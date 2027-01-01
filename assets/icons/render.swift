@@ -1,0 +1,310 @@
+// Renders the browser's icons as small 3D scenes: swift assets/icons/render.swift internal/ui/icons
+import AppKit
+import Metal
+import SceneKit
+
+typealias V = SCNVector3
+func rgb(_ h: Int) -> NSColor { NSColor(srgbRed: CGFloat(h >> 16 & 255) / 255, green: CGFloat(h >> 8 & 255) / 255, blue: CGFloat(h & 255) / 255, alpha: 1) }
+func mat(_ c: Int, metal: CGFloat = 0, rough: CGFloat = 0.3, coat: CGFloat = 0) -> SCNMaterial {
+    let m = SCNMaterial()
+    m.lightingModel = .physicallyBased
+    m.diffuse.contents = rgb(c); m.metalness.contents = metal; m.roughness.contents = rough
+    m.clearCoat.contents = coat; m.clearCoatRoughness.contents = 0.05
+    m.isDoubleSided = true
+    return m
+}
+func glow(_ c: Int) -> SCNMaterial { let m = SCNMaterial(); m.lightingModel = .constant; m.diffuse.contents = rgb(c); return m }
+func node(_ g: SCNGeometry, _ m: SCNMaterial, _ p: V = V(0, 0, 0), _ r: V = V(0, 0, 0)) -> SCNNode {
+    g.materials = [m]
+    let n = SCNNode(geometry: g); n.position = p; n.eulerAngles = r
+    return n
+}
+func box(_ w: CGFloat, _ h: CGFloat, _ d: CGFloat, _ r: CGFloat) -> SCNGeometry { let b = SCNBox(width: w, height: h, length: d, chamferRadius: r); b.chamferSegmentCount = 12; return b }
+func cyl(_ r: CGFloat, _ h: CGFloat) -> SCNGeometry { let c = SCNCylinder(radius: r, height: h); c.radialSegmentCount = 96; return c }
+func cone(_ a: CGFloat, _ b: CGFloat, _ h: CGFloat) -> SCNGeometry { let c = SCNCone(topRadius: a, bottomRadius: b, height: h); c.radialSegmentCount = 96; return c }
+func caps(_ r: CGFloat, _ h: CGFloat) -> SCNGeometry { let c = SCNCapsule(capRadius: r, height: h); c.radialSegmentCount = 64; c.capSegmentCount = 32; return c }
+func ring(_ a: CGFloat, _ b: CGFloat) -> SCNGeometry { let t = SCNTorus(ringRadius: a, pipeRadius: b); t.ringSegmentCount = 120; t.pipeSegmentCount = 48; return t }
+func solid(_ p: NSBezierPath, _ d: CGFloat, _ c: CGFloat) -> SCNGeometry { p.flatness = 0.004; let s = SCNShape(path: p, extrusionDepth: d); s.chamferRadius = c; return s }
+func poly(_ pts: [(CGFloat, CGFloat)]) -> NSBezierPath {
+    let p = NSBezierPath(); p.move(to: NSPoint(x: pts[0].0, y: pts[0].1))
+    for q in pts.dropFirst() { p.line(to: NSPoint(x: q.0, y: q.1)) }
+    p.close(); return p
+}
+let half = CGFloat.pi / 2
+// A rounded line, and shapes joined into one outline.
+func line(_ pts: [(CGFloat, CGFloat)], _ w: CGFloat) -> CGPath {
+    let p = CGMutablePath(); p.addLines(between: pts.map { CGPoint(x: $0.0, y: $0.1) })
+    return p.copy(strokingWithWidth: w, lineCap: .round, lineJoin: .round, miterLimit: 2).normalized()
+}
+func bez(_ p: CGPath) -> NSBezierPath { NSBezierPath(cgPath: p) }
+func oval(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat) -> CGPath { CGPath(ellipseIn: CGRect(x: x - rx, y: y - ry, width: 2 * rx, height: 2 * ry), transform: nil) }
+func crest(_ k: CGFloat) -> NSBezierPath {
+    let s = NSBezierPath(); func p(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: x * k, y: y * k) }
+    s.move(to: p(0, 0.68))
+    s.curve(to: p(0.56, 0.45), controlPoint1: p(0.2, 0.52), controlPoint2: p(0.4, 0.46)); s.curve(to: p(0, -0.7), controlPoint1: p(0.58, -0.15), controlPoint2: p(0.35, -0.52))
+    s.curve(to: p(-0.56, 0.45), controlPoint1: p(-0.35, -0.52), controlPoint2: p(-0.58, -0.15)); s.curve(to: p(0, 0.68), controlPoint1: p(-0.4, 0.46), controlPoint2: p(-0.2, 0.52))
+    s.close(); return s
+}
+func gloss(_ c: Int) -> SCNMaterial { mat(c, rough: 0.18, coat: 1) }
+let chrome = { mat(0xd5dade, metal: 1, rough: 0.14) }
+
+func lens(_ sign: String) -> SCNNode {
+    let n = SCNNode(), c = V(-0.3, 0.3, 0)
+    n.addChildNode(node(ring(0.95, 0.15), chrome(), c, V(half, 0, 0)))
+    let g = mat(0x8fd3ff, metal: 0, rough: 0.03, coat: 1); g.transparency = sign.isEmpty ? 0.5 : 0.36; g.blendMode = .alpha
+    let glass = SCNSphere(radius: 0.92); glass.segmentCount = 96
+    let s = node(glass, g, c); s.scale = V(1, 1, 0.16); s.renderingOrder = 5; n.addChildNode(s)
+    n.addChildNode(node(cyl(0.13, 0.34), chrome(), V(0.5, -0.5, 0), V(0, 0, CGFloat.pi / 4)))
+    n.addChildNode(node(caps(0.215, 1.15), mat(0xb3261e, rough: 0.22, coat: 1), V(0.98, -0.98, 0), V(0, 0, CGFloat.pi / 4)))
+    if !sign.isEmpty {
+        let m = sign == "+" ? mat(0x12a150, rough: 0.25, coat: 1) : mat(0xe0442e, rough: 0.25, coat: 1)
+        n.addChildNode(node(box(1.02, 0.28, 0.24, 0.1), m, V(c.x, c.y, 0.2)))
+        if sign == "+" { n.addChildNode(node(box(0.28, 1.02, 0.24, 0.1), m, V(c.x, c.y, 0.2))) }
+    }
+    return n
+}
+
+func display(_ w: CGFloat, _ h: CGFloat, _ screen: SCNMaterial) -> SCNNode {
+    let n = SCNNode()
+    n.addChildNode(node(box(w, h, 0.16, 0.07), mat(0xc3c9ce, metal: 1, rough: 0.26)))
+    n.addChildNode(node(box(w - 0.13, h - 0.13, 0.04, 0.02), mat(0x0a0d10, rough: 0.1, coat: 1), V(0, 0, 0.075)))
+    n.addChildNode(node(SCNPlane(width: w - 0.27, height: h - 0.27), screen, V(0, 0, 0.1)))
+    return n
+}
+func picture(_ w: CGFloat, _ h: CGFloat, _ draw: @escaping (NSRect) -> Void) -> SCNMaterial {
+    let m = SCNMaterial(); m.lightingModel = .constant
+    m.diffuse.contents = NSImage(size: NSSize(width: w, height: h), flipped: false) { r in draw(r); return true }
+    return m
+}
+func stroke(_ c: Int, _ w: CGFloat, _ pts: [(CGFloat, CGFloat)]) {
+    let p = NSBezierPath(); p.move(to: NSPoint(x: pts[0].0, y: pts[0].1)); for q in pts.dropFirst() { p.line(to: NSPoint(x: q.0, y: q.1)) }
+    p.lineWidth = w; p.lineCapStyle = .round; p.lineJoinStyle = .round; rgb(c).setStroke(); p.stroke()
+}
+
+func make(_ name: String) -> (SCNNode, V) {
+    let n = SCNNode()
+    switch name {
+    case "find": return (lens(""), V(-0.1, -0.25, 0))
+    case "out": return (lens("-"), V(-0.1, -0.25, 0))
+    case "in": return (lens("+"), V(-0.1, -0.25, 0))
+    case "print":
+        n.addChildNode(node(box(1.5, 1.2, 0.05, 0.01), mat(0xffffff, rough: 0.7), V(0, 0.85, -0.3), V(-0.2, 0, 0)))
+        n.addChildNode(node(box(2.5, 1.05, 1.5, 0.2), mat(0x3d7fd6, rough: 0.25, coat: 1), V(0, 0, 0)))
+        n.addChildNode(node(box(2.5, 0.22, 1.5, 0.1), mat(0x23406b, rough: 0.35), V(0, -0.5, 0)))
+        n.addChildNode(node(box(1.75, 0.2, 0.1, 0.03), mat(0x0c1722, rough: 0.3), V(0, -0.1, 0.73)))
+        n.addChildNode(node(box(1.5, 0.05, 1.1, 0.01), mat(0xffffff, rough: 0.7), V(0, -0.22, 1.15), V(0.3, 0, 0)))
+        n.addChildNode(node(SCNSphere(radius: 0.08), glow(0x62f28a), V(0.95, 0.26, 0.75)))
+        return (n, V(0.38, -0.42, 0))
+    case "spark":
+        func star(_ r: CGFloat) -> NSBezierPath {
+            let p = NSBezierPath(), k = r * 0.13
+            p.move(to: NSPoint(x: 0, y: r))
+            for (x, y) in [(r, 0), (0, -r), (-r, 0), (0, r)] as [(CGFloat, CGFloat)] {
+                let f = p.currentPoint, c = NSPoint(x: (f.x + x) / r * k, y: (f.y + y) / r * k)
+                p.curve(to: NSPoint(x: x, y: y), controlPoint1: c, controlPoint2: c)
+            }
+            p.close(); return p
+        }
+        let gold = { mat(0xffb820, metal: 0.35, rough: 0.2, coat: 1) }
+        n.addChildNode(node(solid(star(1.5), 0.5, 0.13), gold(), V(-0.15, -0.15, 0)))
+        n.addChildNode(node(solid(star(0.62), 0.3, 0.07), mat(0xff6a3d, metal: 0.6, rough: 0.2, coat: 1), V(1.05, 1.05, 0.1)))
+        return (n, V(-0.15, -0.3, 0))
+    case "term":
+        let d = display(2.7, 2.1, picture(540, 420) { r in
+            rgb(0x07161b).setFill(); r.fill()
+            stroke(0x5dff9b, 40, [(95, 300), (190, 215), (95, 130)]); stroke(0xffffff, 40, [(255, 125), (400, 125)])
+        })
+        n.addChildNode(d)
+        return (n, V(0.12, -0.38, 0))
+    case "remote":
+        let d = display(2.3, 1.55, picture(460, 310) { r in
+            NSGradient(colors: [rgb(0x0b57d0), rgb(0x35c3ff)])!.draw(in: r, angle: 60)
+            stroke(0xffffff, 30, [(70, 155), (210, 155)]); stroke(0xffffff, 30, [(150, 215), (212, 155), (150, 95)])
+        })
+        d.position = V(-0.2, 0.4, -0.2); n.addChildNode(d)
+        n.addChildNode(node(box(0.32, 0.6, 0.1, 0.03), chrome(), V(-0.2, -0.6, -0.3)))
+        n.addChildNode(node(box(1.15, 0.09, 0.6, 0.04), chrome(), V(-0.2, -0.9, -0.2)))
+        let s = display(1.25, 0.95, picture(250, 190) { r in
+            NSGradient(colors: [rgb(0xff7a1a), rgb(0xffc545)])!.draw(in: r, angle: 60); stroke(0xffffff, 22, [(60, 130), (100, 95), (60, 60)]); stroke(0xffffff, 22, [(130, 60), (190, 60)])
+        })
+        s.position = V(0.85, -0.52, 0.55); n.addChildNode(s)
+        n.addChildNode(node(box(1.45, 0.08, 0.6, 0.04), chrome(), V(0.85, -1.01, 0.75)))
+        return (n, V(0.14, -0.26, 0))
+    case "undo":
+        let p = NSBezierPath(), w: CGFloat = 0.27, r: CGFloat = 0.72, x: CGFloat = 0.35, c = NSPoint(x: x, y: -0.15)
+        p.move(to: NSPoint(x: -1.45, y: 0.57)); p.line(to: NSPoint(x: -0.55, y: 1.38)); p.line(to: NSPoint(x: -0.55, y: c.y + r + w))
+        p.line(to: NSPoint(x: x, y: c.y + r + w))
+        p.appendArc(withCenter: c, radius: r + w, startAngle: 90, endAngle: -90, clockwise: true)
+        p.line(to: NSPoint(x: -0.75, y: c.y - r - w)); p.line(to: NSPoint(x: -0.75, y: c.y - r + w)); p.line(to: NSPoint(x: x, y: c.y - r + w))
+        p.appendArc(withCenter: c, radius: r - w, startAngle: -90, endAngle: 90, clockwise: false)
+        p.line(to: NSPoint(x: -0.55, y: c.y + r - w)); p.line(to: NSPoint(x: -0.55, y: -0.24)); p.close()
+        n.addChildNode(node(solid(p, 0.5, 0.1), mat(0x7b4dff, rough: 0.2, coat: 1)))
+        return (n, V(-0.15, -0.3, 0))
+    case "list":
+        n.addChildNode(node(box(2.0, 2.6, 0.12, 0.05), mat(0x7a3b1d, rough: 0.5, coat: 0.5), V(0, 0, -0.2)))
+        n.addChildNode(node(box(1.85, 2.45, 0.3, 0.02), mat(0xfff8e8, rough: 0.8), V(0.03, 0, 0)))
+        n.addChildNode(node(box(2.0, 2.6, 0.1, 0.05), mat(0x9a4a22, rough: 0.42, coat: 0.6), V(0, 0, 0.2)))
+        n.addChildNode(node(box(0.3, 2.62, 0.56, 0.1), mat(0x5e2b14, rough: 0.45, coat: 0.5), V(-0.92, 0, 0)))
+        let s = NSBezierPath(); s.move(to: NSPoint(x: 0, y: 0.68))
+        s.curve(to: NSPoint(x: 0.56, y: 0.45), controlPoint1: NSPoint(x: 0.2, y: 0.52), controlPoint2: NSPoint(x: 0.4, y: 0.46))
+        s.curve(to: NSPoint(x: 0, y: -0.7), controlPoint1: NSPoint(x: 0.58, y: -0.15), controlPoint2: NSPoint(x: 0.35, y: -0.52))
+        s.curve(to: NSPoint(x: -0.56, y: 0.45), controlPoint1: NSPoint(x: -0.35, y: -0.52), controlPoint2: NSPoint(x: -0.58, y: -0.15))
+        s.curve(to: NSPoint(x: 0, y: 0.68), controlPoint1: NSPoint(x: -0.4, y: 0.46), controlPoint2: NSPoint(x: -0.2, y: 0.52)); s.close()
+        n.addChildNode(node(solid(s, 0.16, 0.05), mat(0xffc53d, metal: 0.4, rough: 0.2, coat: 1), V(0.12, 0.1, 0.3)))
+        return (n, V(0.08, -0.42, 0))
+    case "trash":
+        let steel = { mat(0xb9c4cb, metal: 1, rough: 0.27) }
+        n.addChildNode(node(cone(0.98, 0.76, 1.95), steel(), V(0, -0.35, 0)))
+        for i in 0..<20 {
+            let a = CGFloat(i) / 20 * 2 * .pi
+            let h = SCNNode(); h.eulerAngles = V(0, a, 0)
+            h.addChildNode(node(caps(0.05, 1.7), mat(0x7e8b94, metal: 1, rough: 0.3), V(0, -0.38, 0.875), V(0.112, 0, 0))); n.addChildNode(h)
+        }
+        n.addChildNode(node(ring(0.77, 0.07), steel(), V(0, -1.3, 0)))
+        n.addChildNode(node(cyl(1.12, 0.17), mat(0xe5392f, rough: 0.22, coat: 1), V(0, 0.74, 0)))
+        n.addChildNode(node(cone(0.5, 1.02, 0.18), mat(0xe5392f, rough: 0.22, coat: 1), V(0, 0.9, 0)))
+        n.addChildNode(node(ring(0.25, 0.075), chrome(), V(0, 1.02, 0), V(half, 0, 0)))
+        return (n, V(0.34, 0, 0))
+    case "update":
+        n.addChildNode(node(solid(poly([(-0.34, 1.45), (0.34, 1.45), (0.34, 0.35), (0.92, 0.35), (0, -0.68), (-0.92, 0.35), (-0.34, 0.35)]), 0.5, 0.1), mat(0x19b35a, rough: 0.2, coat: 1)))
+        let t = poly([(-1.35, -0.3), (-0.98, -0.3), (-0.98, -0.95), (0.98, -0.95), (0.98, -0.3), (1.35, -0.3), (1.35, -1.32), (-1.35, -1.32)])
+        n.addChildNode(node(solid(t, 0.9, 0.08), mat(0xaeb9c2, metal: 1, rough: 0.24)))
+        return (n, V(0.14, -0.32, 0))
+    case "back", "fwd":
+        let d: CGFloat = name == "back" ? 1 : -1
+        n.addChildNode(node(solid(bez(line([(0.5 * d, 1.15), (-0.62 * d, 0), (0.5 * d, -1.15)], 0.62)), 0.55, 0.16), gloss(0xff7a1a)))
+        return (n, V(0.1, 0.3 * d, 0))
+    case "down":
+        n.addChildNode(node(solid(bez(line([(-1.15, 0.5), (0, -0.62), (1.15, 0.5)], 0.6)), 0.5, 0.16), gloss(0xff7a1a)))
+        return (n, V(-0.2, -0.15, 0))
+    case "up":
+        n.addChildNode(node(solid(bez(line([(0, -1.25), (0, 1)], 0.56).union(line([(-0.95, 0.15), (0, 1.1), (0.95, 0.15)], 0.56))), 0.5, 0.15), gloss(0xffffff)))
+        return (n, V(-0.1, -0.25, 0))
+    case "x":
+        n.addChildNode(node(solid(bez(line([(-1, -1), (1, 1)], 0.6).union(line([(-1, 1), (1, -1)], 0.6))), 0.5, 0.16), gloss(0xe5392f)))
+        return (n, V(-0.1, -0.25, 0))
+    case "plus":
+        n.addChildNode(node(solid(bez(line([(-1.2, 0), (1.2, 0)], 0.68).union(line([(0, -1.2), (0, 1.2)], 0.68))), 0.6, 0.18), gloss(0x19b35a)))
+        return (n, V(0.12, -0.3, 0))
+    case "ok":
+        n.addChildNode(node(solid(bez(line([(-1.15, -0.05), (-0.35, -0.85), (1.15, 0.85)], 0.62)), 0.55, 0.17), gloss(0x19b35a)))
+        return (n, V(-0.05, -0.25, 0))
+    case "stop":
+        n.addChildNode(node(box(2, 2, 0.8, 0.3), gloss(0xe5392f)))
+        return (n, V(0.3, -0.4, 0))
+    case "re":
+        let p = CGMutablePath(); p.addArc(center: .zero, radius: 1.05, startAngle: 1, endAngle: 1 + 4.75, clockwise: false)
+        let t = CGMutablePath(); t.addLines(between: [CGPoint(x: 0.12, y: 0.3), CGPoint(x: 1.5, y: 0.22), CGPoint(x: 0.98, y: 1.56)]); t.closeSubpath()
+        n.addChildNode(node(solid(bez(p.copy(strokingWithWidth: 0.5, lineCap: .round, lineJoin: .round, miterLimit: 2).normalized().union(t)), 0.5, 0.13), gloss(0x0fa39a)))
+        return (n, V(0.05, -0.28, 0))
+    case "shield", "shield-bad":
+        n.addChildNode(node(solid(crest(2.1), 0.5, 0.14), mat(0xd9dee2, metal: 1, rough: 0.16)))
+        n.addChildNode(node(solid(crest(1.66), 0.5, 0.1), gloss(name == "shield" ? 0x1c8f83 : 0xd92d20), V(0, 0.02, 0.1)))
+        if name == "shield" { n.addChildNode(node(solid(bez(line([(-0.42, 0.05), (-0.1, -0.28), (0.45, 0.42)], 0.24)), 0.16, 0.05), gloss(0xffffff), V(0, 0, 0.42))) }
+        else { n.addChildNode(node(solid(bez(line([(0, 0.55), (0, -0.05)], 0.27)), 0.16, 0.05), gloss(0xffffff), V(0, 0, 0.42))); n.addChildNode(node(SCNSphere(radius: 0.15), gloss(0xffffff), V(0, -0.5, 0.42))) }
+        return (n, V(0.05, -0.35, 0))
+    case "star", "star-on":
+        let p = (0..<10).map { i -> (CGFloat, CGFloat) in let a = half + CGFloat(i) * .pi / 5, r: CGFloat = i % 2 == 0 ? 1.5 : 0.72; return (r * cos(a), r * sin(a)) }
+        n.addChildNode(node(solid(poly(p), 0.6, 0.2), name == "star" ? mat(0xc9d2d8, metal: 0.7, rough: 0.22, coat: 1) : mat(0xffbe1a, metal: 0.3, rough: 0.18, coat: 1)))
+        return (n, V(0.05, -0.35, 0))
+    case "clock":
+        n.addChildNode(node(cyl(1.3, 0.4), gloss(0x2f6fd0), V(0, 0, 0), V(half, 0, 0))); n.addChildNode(node(ring(1.3, 0.17), chrome(), V(0, 0, 0.12), V(half, 0, 0)))
+        n.addChildNode(node(cyl(1.14, 0.05), mat(0xffffff, rough: 0.5), V(0, 0, 0.21), V(half, 0, 0)))
+        n.addChildNode(node(solid(bez(line([(0, 0.78), (0, 0), (0.52, -0.3)], 0.19)), 0.08, 0.02), gloss(0x0c2a31), V(0, 0, 0.3)))
+        n.addChildNode(node(SCNSphere(radius: 0.17), gloss(0xff7a1a), V(0, 0, 0.33)))
+        return (n, V(0.1, -0.35, 0))
+    case "ghost":
+        let p = CGMutablePath(); p.move(to: CGPoint(x: -1.05, y: -1.3)); p.addLine(to: CGPoint(x: -1.05, y: 0.35))
+        p.addArc(center: CGPoint(x: 0, y: 0.35), radius: 1.05, startAngle: .pi, endAngle: 0, clockwise: true); p.addLine(to: CGPoint(x: 1.05, y: -1.3))
+        for (x, y) in [(0.7, -0.95), (0.35, -1.3), (0, -0.95), (-0.35, -1.3), (-0.7, -0.95)] as [(CGFloat, CGFloat)] { p.addLine(to: CGPoint(x: x, y: y)) }
+        p.closeSubpath()
+        n.addChildNode(node(solid(bez(p), 0.8, 0.26), gloss(0xb9a2ff)))
+        for x in [-0.36, 0.36] as [CGFloat] { let e = node(SCNSphere(radius: 0.18), gloss(0x1b1236), V(x, 0.35, 0.4)); e.scale = V(1, 1.35, 0.6); n.addChildNode(e) }
+        return (n, V(0.05, -0.35, 0))
+    case "key":
+        let g = { mat(0xffbe2e, metal: 0.55, rough: 0.2, coat: 1) }, k = SCNNode()
+        k.addChildNode(node(ring(0.58, 0.2), g(), V(-0.95, 0, 0), V(half, 0, 0))); k.addChildNode(node(caps(0.17, 2), g(), V(0.6, 0, 0), V(0, 0, half)))
+        k.addChildNode(node(box(0.24, 0.55, 0.22, 0.05), g(), V(1.35, -0.3, 0))); k.addChildNode(node(box(0.24, 0.42, 0.22, 0.05), g(), V(0.9, -0.25, 0)))
+        k.eulerAngles = V(0, 0, 0.78); n.addChildNode(k)
+        return (n, V(0.1, -0.3, 0))
+    case "bell":
+        let p = NSBezierPath(); p.move(to: NSPoint(x: -1.2, y: -0.85))
+        p.curve(to: NSPoint(x: -0.75, y: 0.35), controlPoint1: NSPoint(x: -0.8, y: -0.55), controlPoint2: NSPoint(x: -0.78, y: -0.1))
+        p.curve(to: NSPoint(x: 0.75, y: 0.35), controlPoint1: NSPoint(x: -0.7, y: 1.5), controlPoint2: NSPoint(x: 0.7, y: 1.5))
+        p.curve(to: NSPoint(x: 1.2, y: -0.85), controlPoint1: NSPoint(x: 0.78, y: -0.1), controlPoint2: NSPoint(x: 0.8, y: -0.55)); p.close()
+        let g = { mat(0xffb31f, metal: 0.45, rough: 0.18, coat: 1) }
+        n.addChildNode(node(solid(p, 0.9, 0.18), g())); n.addChildNode(node(SCNSphere(radius: 0.3), gloss(0xc4480d), V(0, -0.98, 0))); n.addChildNode(node(SCNSphere(radius: 0.2), g(), V(0, 1.32, 0)))
+        return (n, V(0.05, -0.35, 0.12))
+    case "no":
+        n.addChildNode(node(ring(1.12, 0.27), gloss(0xe5392f), V(0, 0, 0), V(half, 0, 0))); n.addChildNode(node(caps(0.24, 2.3), gloss(0xe5392f), V(0, 0, 0), V(0, 0, half / 2)))
+        return (n, V(0.05, -0.3, 0))
+    case "gear":
+        let p = NSBezierPath(), teeth = 8
+        for i in 0..<teeth {
+            let a = CGFloat(i) / CGFloat(teeth) * 2 * .pi
+            for (da, r) in [(-0.26, 1.08), (-0.17, 1.45), (0.17, 1.45), (0.26, 1.08)] as [(CGFloat, CGFloat)] {
+                let q = NSPoint(x: r * cos(a + da), y: r * sin(a + da)); if p.isEmpty { p.move(to: q) } else { p.line(to: q) }
+            }
+        }
+        p.close()
+        n.addChildNode(node(solid(bez(p.cgPath.subtracting(oval(0, 0, 0.5, 0.5))), 0.6, 0.11), mat(0xb4c0c8, metal: 1, rough: 0.2)))
+        n.addChildNode(node(ring(0.54, 0.12), gloss(0xff7a1a), V(0, 0, 0.26), V(half, 0, 0)))
+        return (n, V(0.15, -0.38, 0.2))
+    case "new":
+        n.addChildNode(node(box(2, 2.3, 0.14, 0.06), mat(0xffffff, rough: 0.5, coat: 0.3), V(-0.2, -0.1, 0)))
+        for (i, w) in ([1.3, 1.3, 0.8] as [CGFloat]).enumerated() { n.addChildNode(node(box(w, 0.13, 0.05, 0.02), mat(0x8fa5ad, rough: 0.5), V(-0.35 - (1.3 - w) / 2, 0.5 - CGFloat(i) * 0.42, 0.08))) }
+        let k = SCNNode(); k.addChildNode(node(cyl(0.2, 1.7), gloss(0xff7a1a))); k.addChildNode(node(cone(0.2, 0.03, 0.42), mat(0xf2cf9c, rough: 0.6), V(0, -1.06, 0)))
+        k.addChildNode(node(cyl(0.21, 0.16), chrome(), V(0, 0.9, 0))); k.addChildNode(node(cyl(0.2, 0.22), gloss(0xe0244f), V(0, 1.08, 0)))
+        k.position = V(0.68, 0.12, 0.4); k.eulerAngles = V(0, 0, -0.7); n.addChildNode(k)
+        return (n, V(0.05, -0.25, 0))
+    case "chat":
+        let t = CGMutablePath(); t.addLines(between: [CGPoint(x: -1.15, y: -0.3), CGPoint(x: -1.25, y: -1.45), CGPoint(x: -0.1, y: -0.85)]); t.closeSubpath()
+        n.addChildNode(node(solid(bez(oval(0, 0.1, 1.5, 1.2).union(t)), 0.7, 0.24), gloss(0xff7a1a)))
+        for x in [-0.62, 0, 0.62] as [CGFloat] { n.addChildNode(node(SCNSphere(radius: 0.2), gloss(0xffffff), V(x, 0.12, 0.38))) }
+        return (n, V(0.05, -0.3, 0))
+    default: fatalError(name)
+    }
+}
+
+// A studio: soft white panels around a grey room, which the materials reflect.
+let studio = NSImage(size: NSSize(width: 1024, height: 512), flipped: false) { r in
+    NSGradient(colors: [rgb(0x4a5258), rgb(0x9aa5ad), rgb(0xe9eef2)])!.draw(in: r, angle: 90)
+    for (x, y, w, h, c) in [(90, 250, 190, 190, 1.0), (430, 300, 240, 120, 1.0), (790, 220, 110, 220, 0.95)] as [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)] {
+        NSColor(white: c, alpha: 1).setFill(); NSBezierPath(roundedRect: NSRect(x: x, y: y, width: w, height: h), xRadius: 24, yRadius: 24).fill()
+    }
+    for x in [330, 715] as [CGFloat] { rgb(0x1d2327).setFill(); NSRect(x: x, y: 120, width: 46, height: 300).fill() }
+    return true
+}
+
+let out = CommandLine.arguments[1], big = 512
+let bar = ["find", "out", "in", "print", "spark", "term", "remote", "undo", "list", "trash", "update"]
+let small = ["back", "fwd", "down", "up", "x", "plus", "ok", "stop", "re", "shield", "shield-bad", "star", "star-on", "clock", "ghost", "key", "bell", "no", "gear", "new", "chat"]
+let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
+for name in bar + small {
+    let size = bar.contains(name) ? 128 : 88, edge = size / 22
+    let scene = SCNScene(); scene.background.contents = NSColor.clear
+    scene.lightingEnvironment.contents = studio; scene.lightingEnvironment.intensity = 1.25
+    let (n, turn) = make(name); n.eulerAngles = turn; scene.rootNode.addChildNode(n)
+    let sun = SCNNode(); sun.light = SCNLight(); sun.light!.type = .directional; sun.light!.intensity = 750; sun.light!.castsShadow = true
+    sun.light!.shadowRadius = 8; sun.light!.shadowSampleCount = 32; sun.light!.shadowColor = NSColor(white: 0, alpha: 0.45); sun.light!.orthographicScale = 4
+    sun.position = V(-3, 5, 5); sun.look(at: V(0, 0, 0)); scene.rootNode.addChildNode(sun)
+    let cam = SCNNode(); cam.camera = SCNCamera(); cam.camera!.fieldOfView = 24; cam.position = V(0, 0, 9); cam.camera!.wantsHDR = false
+    cam.camera!.screenSpaceAmbientOcclusionIntensity = 0.9; cam.camera!.screenSpaceAmbientOcclusionRadius = 0.25
+    scene.rootNode.addChildNode(cam)
+    renderer.scene = scene; renderer.pointOfView = cam
+    let img = renderer.snapshot(atTime: 0, with: CGSize(width: big, height: big), antialiasingMode: .multisampling4X)
+    guard let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { fatalError("no image") }
+    // Crop to what was drawn, then fit it in the square.
+    let sp = CGColorSpace(name: CGColorSpace.sRGB)!
+    let a = CGContext(data: nil, width: big, height: big, bitsPerComponent: 8, bytesPerRow: big * 4, space: sp, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    a.draw(cg, in: CGRect(x: 0, y: 0, width: big, height: big))
+    let d = a.data!.assumingMemoryBound(to: UInt8.self)
+    var x0 = big, x1 = 0, y0 = big, y1 = 0
+    for y in 0..<big { for x in 0..<big where d[(y * big + x) * 4 + 3] > 12 { x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y) } }
+    let c = a.makeImage()!.cropping(to: CGRect(x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1))!
+    let k = CGFloat(size - edge) / CGFloat(max(c.width, c.height)), w = CGFloat(c.width) * k, h = CGFloat(c.height) * k
+    let o = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size * 4, space: sp, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    o.interpolationQuality = .high
+    o.draw(c, in: CGRect(x: (CGFloat(size) - w) / 2, y: (CGFloat(size) - h) / 2, width: w, height: h))
+    try! NSBitmapImageRep(cgImage: o.makeImage()!).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: out + "/" + name + ".png"))
+}

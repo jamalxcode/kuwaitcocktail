@@ -33,6 +33,9 @@ WebKit ships with macOS, is what Safari uses, and adds nothing to the download. 
 ### The interface is a web page behind the tabs
 The toolbar, sidebar and settings are one HTML file in its own web view. Pages are native views laid over its page area. Menus that must appear above a page work by cutting a hole in the page view. The interface refuses injected scripts, and AI replies are built as plain DOM nodes, never parsed as HTML, because a hostile page can steer what the model writes.
 
+### Everything looks like an object
+Icons are rendered from small 3D scenes in `assets/icons/render.swift`, so the whole set shares one light and can be changed in one place. What you press is raised, what you write or read in is sunk, and the assistant floats. The sunk edge over a web page is a native layer above it that lets clicks through, because pages cover the interface.
+
 ### The AI reads a text outline, not pixels
 `page.js` turns a page into text with numbered controls, and the model acts on the numbers. This is cheaper, faster and more exact than screenshots, and it lets passwords be replaced before anything is read. Screenshots remain for canvas apps, charts and layout. The script runs in an isolated world that pages cannot see or change. **Cost:** controls drawn on a canvas are invisible to it.
 

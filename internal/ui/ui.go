@@ -4,7 +4,7 @@ package ui
 
 import (
 	"crypto/rand"
-	_ "embed"
+	"embed"
 	"encoding/base64"
 	"encoding/json"
 	"strings"
@@ -12,6 +12,9 @@ import (
 
 //go:embed index.html
 var html string
+
+//go:embed icons/*.png
+var icons embed.FS
 
 //go:embed icon.png
 var icon []byte
@@ -35,5 +38,12 @@ func Terminal() string {
 // HTML returns the page with a fresh script nonce, so that injected markup could
 // not run even if it got in.
 func HTML() string {
-	return strings.NewReplacer("{{ICON}}", "data:image/png;base64,"+base64.StdEncoding.EncodeToString(icon), "{{NONCE}}", rand.Text()).Replace(html)
+	l, _ := icons.ReadDir("icons")
+	pics := map[string]string{} // rendered by assets/icons/render.swift
+	for _, f := range l {
+		b, _ := icons.ReadFile("icons/" + f.Name())
+		pics[strings.TrimSuffix(f.Name(), ".png")] = "data:image/png;base64," + base64.StdEncoding.EncodeToString(b)
+	}
+	j, _ := json.Marshal(pics)
+	return strings.NewReplacer("{{PICS}}", string(j), "{{ICON}}", "data:image/png;base64,"+base64.StdEncoding.EncodeToString(icon), "{{NONCE}}", rand.Text()).Replace(html)
 }
