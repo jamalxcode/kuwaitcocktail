@@ -79,6 +79,9 @@ The task pauses at a limit the user sets. Old pages are dropped from the chat in
 ### Updates are signed with our own key
 Once a day the browser reads the changelog in this repository and lights up a button. Pressing it downloads the release, checks an Ed25519 signature over the version and the file, and swaps the app when the user agrees to restart; if anything fails, the old app stays. The public key is built in and the private key stays on the developer's Mac, so control of the repository alone is not enough to send out a false update. The daily check is the only request the browser makes by itself, and it can be turned off. **Cost:** losing the private key ends automatic updates for existing copies.
 
+### Forms for specialized models come from the catalogue
+OpenRouter lists which fields, sizes, voices and lengths each image, video or speech model takes. The form is built from that list, and the filled form is checked against it again before anything is sent, so new models work without a new version. Requests are never repeated automatically, because making something twice costs twice. Most of these models cannot promise zero retention, so the permission is asked for each request instead of in Settings. **Cost:** a limit OpenRouter does not list shows up only as an error from the model.
+
 ## Testing
 
 - **Unit tests** cover policy, consent, routing, bookmarks, cookie rules and settings, and run with Go's race detector.

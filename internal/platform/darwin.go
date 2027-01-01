@@ -128,7 +128,12 @@ func (cocoa) SetTabs(titles []string, active int) {
 func (cocoa) TabsMenu(ctx context.Context) (string, error) {
 	return await(ctx, func(t C.int) { C.kcTabsMenuText(t) })
 }
-func (cocoa) Quit()            { C.kcQuit() }
+func (cocoa) Quit() { C.kcQuit() }
+func (cocoa) Save(name string, data []byte) {
+	p := C.CBytes(data)
+	defer C.free(p)
+	with(name, func(c *C.char) { C.kcSave(c, p, C.long(len(data))) })
+}
 func (cocoa) EvalUI(js string) { with(js, func(c *C.char) { C.kcEvalUI(c) }) }
 func (cocoa) SetInsets(i Insets) {
 	C.kcInsets(C.double(i.Top), C.double(i.Right), C.double(i.Bottom), C.double(i.Left))

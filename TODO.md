@@ -5,6 +5,9 @@ Open work, most useful first within each group. Finished work is in the [changel
 ## Next
 
 - [ ] Measure real models on everyday tasks: quality, speed and cost. Automated tests use a scripted stand-in.
+- [ ] Try one real model of each specialized kind. Automated tests use a stand-in.
+- [ ] Let the assistant make pictures itself when asked in the chat.
+- [ ] Record from the microphone for transcription.
 - [ ] Try remote terminals against a real second Mac and a Windows PC.
 - [ ] Check by hand with a real mouse: dragging tabs and bars, resizing the sidebar, full screen.
 - [ ] Confirm that long tasks continue while the screen is locked.

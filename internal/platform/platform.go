@@ -116,6 +116,9 @@ type Host interface {
 	TerminalStyle() string
 	OpenScreen(host string) error // the system's own screen sharing app
 
+	// Save asks the user where to put a file, and writes it there.
+	Save(name string, data []byte)
+
 	// Containers are isolated in-memory cookie jars. Nothing in them reaches disk.
 	OpenTab(tab, container int, blockTrackers, fraudWarning bool)
 	CloseTab(tab int)

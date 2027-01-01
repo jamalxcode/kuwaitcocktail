@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-{{NONCE}}'; img-src data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-{{NONCE}}'; img-src data:; media-src blob:">
 <title>Kuwait Cocktail</title>
 <style>
 :root {
@@ -209,12 +209,32 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 #picker input[type=search] { background: var(--raise); border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px; flex: 1; min-width: 0; user-select: text; -webkit-user-select: text; }
 #mlist { overflow: auto; flex: 1; } .m { display: block; width: 100%; text-align: left; padding: 8px 9px; } .m:hover:not(:disabled) { background: var(--hover); }
 .m small { color: var(--dim); display: block; } .m.on { color: var(--accent); }
+.what { margin: 0; padding: 4px 4px 9px; color: var(--dim); font-size: 12.5px; }
 .mk { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 2px; padding: 6px 2px 7px 4px; border-top: 1px solid var(--line); line-height: 1.35; }
 .mk b { margin-right: 5px; font-weight: 650; } .mk b small { font-weight: 400; color: var(--dim); }
 .mk button { padding: 2px 6px; border-radius: 6px; font-size: 12.5px; } .mk button:hover, .mk button:focus-visible { background: var(--hover); }
 .mk button.no { color: var(--dim); opacity: .5; } .mk button.on { background: var(--accent); color: light-dark(#fff, #1c0d02); font-weight: 600; opacity: 1; }
 #mtip { position: absolute; left: 10px; right: 10px; z-index: 2; pointer-events: none; background: var(--raise); border-radius: 11px; padding: 10px 12px; box-shadow: 0 0 0 1px var(--line), 0 8px 24px #0005; font-size: 12.5px; line-height: 1.4; }
 #mtip b { display: block; font-size: 13.5px; } #mtip p { margin: 4px 0 0; } #mtip .d { color: var(--dim); }
+#ktabs { display: flex; flex-wrap: wrap; gap: 4px; } #ktabs button { padding: 4px 9px; border-radius: 8px; font-size: 12.5px; background: var(--hover); }
+#ktabs button[aria-selected=true] { background: linear-gradient(#ffa04d, #f4650c 55%, #e25205); color: #2a0f00; font-weight: 600; box-shadow: inset 0 1px 0 #ffffff8c, 0 1px 2px #0005; }
+
+/* specialized models: a form in place of the message box, results in the chat */
+#form { display: flex; flex-direction: column; gap: 9px; margin: 6px 10px 8px; padding: 10px 12px 0; max-height: 66%; overflow-y: auto; scrollbar-width: thin; flex: none; background: var(--raise); border-radius: 13px; box-shadow: inset 0 0 0 1px var(--line); }
+#form header { display: flex; align-items: center; gap: 6px; } #form header > div { flex: 1; min-width: 0; } #form header b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #form small { color: var(--dim); font-size: 11.5px; line-height: 1.35; display: block; }
+#form label, .fl { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; font-weight: 550; min-width: 0; } #form label small { font-weight: 400; }
+#form input:not([type=checkbox]):not([type=file]), #form textarea, #form select { width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font-weight: 400; }
+#form input, #form textarea { user-select: text; -webkit-user-select: text; } #form textarea { resize: vertical; min-height: 56px; max-height: 220px; }
+#form .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 9px; align-items: start; } #form label.tg { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+#form .files { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } #form .files span { display: flex; align-items: center; gap: 5px; background: var(--hover); border-radius: 7px; padding: 3px 4px 3px 7px; font-weight: 400; max-width: 100%; overflow-wrap: anywhere; } #form .files img { width: 30px; height: 30px; object-fit: cover; border-radius: 5px; } #form .files svg { width: 13px; height: 13px; }
+#form details > div { display: flex; flex-direction: column; gap: 9px; margin-top: 9px; } #form summary { font-size: 12.5px; color: var(--dim); } #form .foot { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: 8px; background: var(--raise); padding: 8px 0 11px; margin-top: -4px; } #form a { color: var(--accent); }
+#form.fold { padding-bottom: 10px; } #form.fold > :not(header) { display: none; } #form:not(.fold) .show { display: none; }
+#form.over { box-shadow: inset 0 0 0 2px var(--accent); }
+#form .warn { background: light-dark(#d9480f14, #ff914220); border-radius: 9px; padding: 8px 10px; font-size: 12.5px; } #form .warn label { flex-direction: row; gap: 7px; align-items: center; margin-top: 6px; } #form .bad { color: var(--bad); font-size: 12.5px; }
+.made { background: var(--raise); border-radius: 11px; padding: 11px 12px; box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 8px; } .made > small { color: var(--dim); overflow-wrap: anywhere; }
+.made img, .made video { display: block; width: 100%; max-height: 460px; object-fit: contain; border-radius: 8px; background: repeating-conic-gradient(#8883 0 25%, #8881 0 50%) 0 0 / 16px 16px; } .made video { background: #000; } .made audio { width: 100%; }
+.made .out { white-space: pre-wrap; overflow-wrap: anywhere; } .made .acts { display: flex; flex-wrap: wrap; gap: 7px; } .made .acts .btn { padding: 4px 11px; font-size: 12.5px; }
+.bar { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: 12.5px; overflow-wrap: anywhere; } .bar i { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--accent) var(--w), var(--hover) 0); }
 #toast { position: absolute; top: 8px; left: 50%; translate: -50%; background: light-dark(#0c3a45, #eaf3f1); color: light-dark(#fff, #0b1e24); padding: 7px 14px; border-radius: 9px; z-index: 9; max-width: 60vw; }
 </style>
 </head>
@@ -290,13 +310,14 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 <div id="rim"></div>
 <div id="grip"></div>
 <aside id="side" aria-label="AI sidebar">
-  <header><button id="model" title="Choose the AI model"><span></span><small></small><svg><use href="#i-down"/></svg></button><button class="ib" id="newchat" title="New chat" aria-label="New chat"><svg><use href="#i-new"/></svg></button></header>
+  <header><button class="ib" id="again" title="Start over: choose the kind of AI again" aria-label="Start over"><svg><use href="#i-house"/></svg></button><button id="model" title="Choose the AI model"><span></span><small></small><svg><use href="#i-down"/></svg></button><button class="ib" id="newchat" title="New chat" aria-label="New chat"><svg><use href="#i-new"/></svg></button></header>
   <div id="log" aria-live="polite"><div id="empty"></div></div>
   <form id="comp"><textarea rows="1" placeholder="Ask, or tell it what to do" aria-label="Message the AI" dir="auto"></textarea><div>
-    <select id="appr" aria-label="When to ask for approval"><option value="sensitive">Asks before big actions</option><option value="all">Asks before every action</option><option value="none">Full control, never asks</option></select>
+    <button type="button" class="ib" id="other" title="Use an AI for images, video, speech and more" aria-label="Other kinds of AI"><svg><use href="#i-spark"/></svg></button><select id="appr" aria-label="When to ask for approval"><option value="sensitive">Asks before big actions</option><option value="all">Asks before every action</option><option value="none">Full control, never asks</option></select>
     <button id="sendb" aria-label="Send"><svg><use href="#i-up"/></svg></button></div></form>
+  <form id="form" hidden></form>
   <button id="sent" title="Open the privacy ledger"></button>
-  <div id="picker" hidden><div style="display:flex;gap:6px"><input type="search" placeholder="Find a model" aria-label="Find a model"><button class="btn" data-x>Done</button></div><div id="mlist"></div><div id="mtip" role="tooltip" hidden></div></div>
+  <div id="picker" hidden><div id="ktabs" role="tablist" aria-label="Kind of AI"></div><div style="display:flex;gap:6px"><input type="search" placeholder="Find a model" aria-label="Find a model"><button class="btn" data-x>Done</button></div><div id="mlist"></div><div id="mtip" role="tooltip" hidden></div></div>
 </aside>
 <div id="toast" role="status" hidden></div>
 
@@ -739,23 +760,48 @@ function drawRemote() {
 }
 
 // ---- model picker
-function openPicker(slot) { pickFor = slot; toggleSide(true); $('#picker').hidden = false; if (!models) post('models'); drawModels(); setTimeout(() => $('#picker input').focus(), 80); }
-$('#model').onclick = () => openPicker(''); $('#picker [data-x]').onclick = () => $('#picker').hidden = true;
+function openPicker(slot, kind = '') { pickFor = slot; pickKind = kind; toggleSide(true); $('#picker').hidden = false; loadModels(); drawModels(); setTimeout(() => $('#picker input').focus(), 80); }
+$('#model').onclick = () => openPicker('', spec?.kind); $('#other').onclick = () => openPicker('', 'image');
+$('#again').onclick = () => { closeForm(); $('#picker input').value = ''; openPicker(''); }; $('#picker [data-x]').onclick = () => $('#picker').hidden = true;
 $('#picker input').oninput = drawModels; $('#picker').onkeydown = e => { if (e.key === 'Escape') $('#picker').hidden = true; };
+let pickKind = '';
+// What each kind of AI is for. Text models chat; each of the others has a form.
+const KINDS = [
+  ['', 'Text', 'Chat, and work in the browser for you'],
+  ['image', 'Images', 'Make or edit pictures', 'Make picture'],
+  ['video', 'Video', 'Make or edit video. This is the slowest and most expensive kind', 'Make video'],
+  ['speech', 'Speech', 'Read text aloud', 'Read aloud'],
+  ['transcription', 'Transcription', 'Turn a recording into text', 'Write it down'],
+  ['decisions', 'Decision', 'Answer one question with odds, without writing', 'Decide'],
+  ['embeddings', 'Embeddings', 'Measure how close texts are in meaning', 'Compare'],
+  ['rerank', 'Rerank', 'Put texts in order of how well they answer a question', 'Rank'],
+];
+const kindOf = k => KINDS.find(x => x[0] === k), specials = {}, specErr = {};
+function loadModels() { if (pickKind ? !specials[pickKind] : !models) { if (pickKind) { delete specErr[pickKind]; post('specials', { text: pickKind }); } else { modelErr = ''; post('models'); } } }
+function setKind(k) { pickKind = k; loadModels(); drawModels(); $('#mlist').scrollTop = 0; }
+$('#ktabs').onkeydown = e => {
+  const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault();
+  setKind(KINDS[(KINDS.findIndex(x => x[0] === pickKind) + d + KINDS.length) % KINDS.length][0]); $('#ktabs [aria-selected=true]').focus();
+};
 function pick(id) {
+  if (pickKind) { openForm(specials[pickKind].find(m => m.id === id)); $('#picker').hidden = true; return; }
+  if (!pickFor) closeForm();
   if (!pickFor) save({ model: id }); else if (pickFor === 'router') save({ router: id }); else save({ slots: { ...S.slots, [pickFor]: id } });
   $('#picker').hidden = true;
 }
 function drawModels() {
   tip(null);
-  const q = $('#picker input').value.toLowerCase().split(/\s+/).filter(Boolean), now = !pickFor ? S.model : pickFor === 'router' ? S.router : S.slots[pickFor], L = [];
-  if (!pickFor && !q.length) L.push(el('button.m' + (now === 'auto' ? '.on' : ''), { onclick: () => pick('auto') }, 'Auto', el('small', {}, 'The router picks the best model for each task')));
-  if (!models) L.push(el('p', { style: 'padding:8px;color:var(--dim)' }, modelErr || 'Loading models from OpenRouter'), modelErr && el('button.btn', { onclick: () => { modelErr = ''; post('models'); drawModels(); } }, 'Try again'));
+  $('#ktabs').hidden = !!pickFor; $('#ktabs').replaceChildren(...KINDS.map(([k, t, about]) => el('button', { type: 'button', role: 'tab', title: about, tabIndex: k === pickKind ? 0 : -1, 'aria-selected': k === pickKind, onclick: () => setKind(k) }, t)));
+  const list = pickKind ? specials[pickKind] : models, fault = pickKind ? specErr[pickKind] : modelErr;
+  const q = $('#picker input').value.toLowerCase().split(/\s+/).filter(Boolean), now = pickKind ? spec?.id : !pickFor ? S.model : pickFor === 'router' ? S.router : S.slots[pickFor], L = [];
+  if (pickKind && !q.length) L.push(el('p.what', {}, kindOf(pickKind)[2] + '. Choose a model to fill in its form.'));
+  if (!pickFor && !pickKind && !q.length) L.push(el('button.m' + (now === 'auto' ? '.on' : ''), { onclick: () => pick('auto') }, 'Auto', el('small', {}, 'The router picks the best model for each task')));
+  if (!list) L.push(el('p', { style: 'padding:8px;color:var(--dim)' }, fault || 'Loading models from OpenRouter'), fault && el('button.btn', { onclick: () => { loadModels(); drawModels(); } }, 'Try again'));
   else {
-    const fit = models.filter(m => (m.tools || pickFor === 'router') && q.every(w => (m.name + ' ' + m.id + ' ' + m.good).toLowerCase().includes(w)));
-    for (const [who, l] of makers(fit)) L.push(el('div.mk', { role: 'group', 'aria-label': who }, el('b', {}, who, l.word && l.word !== who ? el('small', {}, ' ' + l.word) : null), ...l.map(({ m, s }) => {
+    const fit = list.filter(m => (pickKind || m.tools || pickFor === 'router') && q.every(w => (m.name + ' ' + m.id + ' ' + (m.good ?? m.about)).toLowerCase().includes(w)));
+    for (const [who, l] of makers(fit, list)) L.push(el('div.mk', { role: 'group', 'aria-label': who }, el('b', {}, who, l.word && l.word !== who ? el('small', {}, ' ' + l.word) : null), ...l.map(({ m, s }) => {
       const no = S.zdr && !m.zdr;
-      return el('button' + (m.id === now ? '.on' : '') + (no ? '.no' : ''), { 'data-id': m.id, 'aria-label': m.name, 'aria-disabled': no, onclick: () => no ? toast('Blocked by Zero data retention only, in Settings') : pick(m.id) }, s);
+      return el('button' + (m.id === now ? '.on' : '') + (no ? '.no' : ''), { 'data-id': m.id, 'aria-label': m.name, 'aria-disabled': no && !pickKind, onclick: () => no && !pickKind ? toast('Blocked by Zero data retention only, in Settings') : pick(m.id) }, s);
     })));
     if (!fit.length) L.push(el('p', { style: 'padding:8px;color:var(--dim)' }, 'No model matches.'));
   }
@@ -763,9 +809,9 @@ function drawModels() {
 }
 // Names on a maker's line leave out what the line already says.
 const SHORT = [[/\((free|TEE|beta|thinking)\)/gi, '$1'], [/\bPreview\b/gi, 'prev'], [/\bLatest\b/gi, 'latest'], [/\bInstruct\b/gi, 'inst'], [/\bExperimental\b/gi, 'exp'], [/\bThinking\b/gi, 'think'], [/\bReasoning\b/gi, 'reason'], [/\bCustom Tools\b/gi, 'tools'], [/\bMultimodal\b/gi, 'multi'], [/\s+/g, ' ']];
-function makers(list) {
+function makers(list, all) {
   const key = m => m.id.replace(/^~/, '').split('/')[0], names = {}, out = new Map();
-  for (const m of models) { const i = m.name.indexOf(': '); if (i > 0) { const n = names[key(m)] ??= {}, k = m.name.slice(0, i); n[k] = (n[k] || 0) + 1; } }
+  for (const m of all) { const i = m.name.indexOf(': '); if (i > 0) { const n = names[key(m)] ??= {}, k = m.name.slice(0, i); n[k] = (n[k] || 0) + 1; } }
   for (const m of list) {
     const k = key(m), who = names[k] ? Object.entries(names[k]).sort((a, b) => b[1] - a[1])[0][0] : k === 'openrouter' ? 'OpenRouter' : k[0].toUpperCase() + k.slice(1);
     if (!out.has(who)) out.set(who, []);
@@ -773,7 +819,8 @@ function makers(list) {
   }
   for (const l of out.values()) { // a word most names start with is said once, beside the maker
     const n = {}; for (const x of l) { const w = x.s.match(/^[A-Za-z]{3,}(?=[ \d-])/)?.[0]; if (w) n[w] = (n[w] || 0) + 1; }
-    const [w, c] = Object.entries(n).sort((a, b) => b[1] - a[1])[0] || [];
+    let [w, c] = Object.entries(n).sort((a, b) => b[1] - a[1])[0] || [];
+    const next = new Set(l.filter(x => w && x.s.startsWith(w + ' ')).map(x => x.s.slice(w.length + 1).split(' ')[0])); if (next.size === 1 && /^[A-Z][a-z]+$/.test([...next][0]) && l.filter(x => x.s.startsWith(`${w} ${[...next][0]} `)).length === c) w += ' ' + [...next][0];
     l.word = c > 2 && c > l.length / 2 ? w : '';
     for (const x of l) {
       if (l.word && x.s.startsWith(l.word)) x.s = x.s.slice(l.word.length).replace(/^[ -]+/, '') || x.s;
@@ -785,14 +832,14 @@ function makers(list) {
 }
 let tipT;
 function tip(b) {
-  clearTimeout(tipT); const t = $('#mtip'), m = b && models?.find(m => m.id === b.dataset.id);
+  clearTimeout(tipT); const t = $('#mtip'), m = b && (pickKind ? specials[pickKind] : models)?.find(m => m.id === b.dataset.id);
   if (!m) { t.hidden = true; return; }
   tipT = setTimeout(() => {
     if (!b.isConnected) return;
     const n = m.context, size = n >= 1e6 ? +(n / 1e6).toFixed(1) + 'M' : Math.round(n / 1e3) + 'K';
     t.replaceChildren(...[el('b', { dir: 'auto' }, m.name), m.good && el('p', {}, 'Good for ' + m.good + '.'), m.about && el('p.d', { dir: 'auto' }, m.about),
-      el('p', {}, [`$${+m.in.toFixed(2)} in, $${+m.out.toFixed(2)} out per million tokens`, m.vision ? 'sees images' : 'text only', n && `reads ${size} tokens`].filter(Boolean).join(' · ')),
-      el('p', {}, m.zdr ? 'Zero retention.' : S.zdr ? 'May retain data, so your settings block it.' : 'May retain data.')].filter(Boolean));
+      m.kind ? m.price && el('p', {}, m.price) : el('p', {}, [`$${+m.in.toFixed(2)} in, $${+m.out.toFixed(2)} out per million tokens`, m.vision ? 'sees images' : 'text only', n && `reads ${size} tokens`].filter(Boolean).join(' · ')),
+      el('p', {}, m.zdr ? 'Zero retention.' : S.zdr ? m.kind ? 'May retain data. The form asks before anything is sent.' : 'May retain data, so your settings block it.' : 'May retain data.')].filter(Boolean));
     t.hidden = false;
     const p = $('#picker').getBoundingClientRect(), r = b.getBoundingClientRect(), h = t.offsetHeight, below = r.bottom - p.top + 6;
     t.style.top = (below + h < p.height - 6 ? below : Math.max(6, r.top - p.top - h - 6)) + 'px';
@@ -804,13 +851,108 @@ $('#mlist').addEventListener('focusin', e => tip(e.target.closest('[data-id]')))
 $('#mlist').addEventListener('focusout', () => tip(null));
 function drawModel() {
   const auto = S.model === 'auto';
-  $('#model span').textContent = auto ? 'Auto' : modelName(S.model);
+  $('#model span').textContent = spec ? spec.name : auto ? 'Auto' : modelName(S.model);
   const used = auto && choice?.model ? shortName(choice.model) : '';
-  $('#model small').textContent = used;
+  $('#model small').textContent = spec ? '' : used;
   // "Auto" until the router has picked a model, then the one doing the work.
   const now = auto ? (used ? 'Auto: ' + used : 'Auto') : shortName(S.model);
   $('#aside small').textContent = now; $('#aside').title = `Assistant, using ${now} (⌘E)`; $('#aside').classList.toggle('busy', busy);
 }
+
+// ---- specialized models
+// The form comes from what OpenRouter says the model accepts. Results stay in the
+// chat, in memory, until it is cleared or the user saves them.
+let spec = null, makeId = 0;
+const made = new Map(), blobs = new Set();
+const fold = v => { $('#form').classList.toggle('fold', v); log.scrollTop = log.scrollHeight; }; // leaves room for the result
+function closeForm() { spec = null; $('#form').hidden = true; $('#form').replaceChildren(); $('#comp').hidden = false; if (S) drawModel(); }
+let typed = () => ({});
+function openForm(m, keep = spec?.kind === m.kind ? typed() : {}) {
+  spec = m; const [kind, , , verb] = kindOf(m.kind), F = $('#form'), get = {}, boxes = {}; let pics = null;
+  const field = f => {
+    const note = () => f.hint && el('small', {}, f.hint), name = f.label + (f.need || ['toggle', 'choice', 'number'].includes(f.type) ? '' : ' (optional)'), was = keep[f.name];
+    let box;
+    if (f.type === 'files') {
+      const l = Array.isArray(was) ? was.filter(x => x.data.startsWith('data:' + f.accept.replace('*', ''))).slice(0, f.max) : [], row = el('div.files');
+      const draw = () => row.replaceChildren(...l.map((x, i) => el('span', {}, x.data.startsWith('data:image') ? el('img', { src: x.data, alt: '' }) : null, x.name, el('button', { type: 'button', ariaLabel: 'Remove ' + x.name, onclick: () => { l.splice(i, 1); draw(); } }, icon('x')))),
+        l.length < f.max ? el('button.btn', { type: 'button', onclick: () => inp.click() }, l.length ? 'Add' : 'Choose file') : '');
+      const take = files => { for (const x of files) {
+        if (l.length >= f.max) { toast(`At most ${f.max} here`); break; }
+        if (x.size > 25 << 20) { toast(x.name + ' is larger than 25 MB'); continue; }
+        if (!x.type.startsWith(f.accept.replace('*', ''))) { toast(x.name + ' is not the right kind of file'); continue; }
+        const r = new FileReader(); r.onload = () => { if (l.length < f.max) { l.push({ name: x.name || 'Pasted picture', data: r.result }); draw(); } }; r.readAsDataURL(x);
+      } };
+      const inp = el('input', { type: 'file', accept: f.accept, multiple: f.max > 1, hidden: true, onchange: () => { take(inp.files); inp.value = ''; } });
+      draw(); get[f.name] = () => l; box = el('div.fl', { role: 'group', ariaLabel: f.label }, name, row, inp, note()); box.take = take; box.accept = f.accept.replace('*', '');
+      if (f.accept === 'image/*') pics ??= { add(x) { if (l.length >= f.max) l.pop(); l.push(x); draw(); } };
+    } else if (f.type === 'toggle') {
+      const i = el('input.sw', { type: 'checkbox', checked: was ?? f.start === 'true' }); get[f.name] = () => i.checked; box = el('label.tg', {}, name, i);
+    } else {
+      const many = f.type === 'text' || f.type === 'lines';
+      const i = f.type === 'choice' ? el('select', {}, ...f.values.map(o => el('option', { value: o.v }, o.t))) : el(many ? 'textarea' : 'input', { dir: f.type === 'link' ? 'ltr' : 'auto', autocomplete: 'off', ...(many ? { rows: 3 } : {}), ...(f.type === 'number' ? { inputMode: 'decimal', placeholder: f.max < 1e6 && f.max ? `${+(f.min || 0)} to ${f.max}` : '' } : {}) });
+      const v = was ?? f.start ?? ''; i.value = v; if (f.type === 'choice' && i.selectedIndex < 0) i.value = f.start ?? '';
+      if (f.type === 'choice' && f.name === 'type') i.onchange = sift;
+      get[f.name] = () => i.value; box = el('label', {}, name, i, note());
+    }
+    box.when = f.when; box.small = ['choice', 'number', 'toggle'].includes(f.type) || f.type === 'files' && f.max === 1 && !f.need; return boxes[f.name] = box;
+  };
+  const sift = () => { const k = get.type?.(); for (const b of Object.values(boxes)) if (b.when) b.hidden = b.when !== k; };
+  const group = l => { const out = []; for (const f of l) { const b = field(f); if (!b.small) out.push(b); else { const last = out.at(-1); if (last?.className === 'two') last.append(b); else out.push(el('div.two', {}, b)); } } return out; };
+  const more = m.fields.filter(f => f.more), risky = S.zdr && !m.zdr, ok = el('input', { type: 'checkbox', onchange: () => bad.hidden = true }), bad = el('div.bad', { role: 'alert', hidden: true });
+  F.replaceChildren(...[
+    el('header', {}, el('div', {}, el('small', {}, kindOf(kind)[1]), el('b', { title: m.name }, m.name)), el('button.btn.show', { type: 'button', onclick: () => fold(false) }, 'Show form'), el('button.btn', { type: 'button', onclick: () => openPicker('', kind) }, 'Change'), el('button.ib', { type: 'button', title: 'Back to chat', ariaLabel: 'Back to chat', onclick: () => { closeForm(); ta.focus(); } }, icon('x'))),
+    ...group(m.fields.filter(f => !f.more)),
+    more.length ? el('details', {}, el('summary', {}, 'More options'), el('div', {}, ...group(more))) : null,
+    risky ? el('div.warn', {}, 'This model’s providers may keep what you send. Your zero data retention setting normally blocks it.', el('label', {}, ok, 'Allow it for this request')) : null,
+    el('div.foot', {}, bad, el('button.btn.pri', {}, verb),
+    el('small', {}, `Sends what you fill in here to OpenRouter. ${m.price ? `Costs ${m.price}. ` : ''}`, el('a', { href: '#', onclick: e => { e.preventDefault(); post('open', { text: 'https://openrouter.ai/' + m.id }); } }, 'See price')))].filter(Boolean));
+  fold(false); sift();
+  const values = () => Object.fromEntries(Object.entries(get).filter(([n]) => !boxes[n].hidden).map(([n, g]) => [n, g()]));
+  typed = () => Object.fromEntries(Object.entries(get).map(([n, g]) => [n, g()])); F.addPicture = x => pics?.add(x);
+  const into = files => { for (const x of files) { const b = Object.values(boxes).find(b => b.take && x.type.startsWith(b.accept)); if (b) b.take([x]); else toast('This model does not take that kind of file'); } };
+  F.onpaste = e => { if (e.clipboardData?.files.length) { e.preventDefault(); into(e.clipboardData.files); } };
+  F.ondragover = e => { e.preventDefault(); F.classList.add('over'); }; F.ondragleave = () => F.classList.remove('over'); F.ondrop = e => { e.preventDefault(); F.classList.remove('over'); into(e.dataTransfer.files); };
+  F.onsubmit = e => {
+    e.preventDefault(); const v = values(), say = (t, n) => { bad.textContent = t; bad.hidden = false; const b = boxes[n]; if (b) { const d = b.closest('details'); if (d) d.open = true; b.querySelector('input:not([hidden]), textarea, select, button')?.focus(); } };
+    for (const f of m.fields) if (f.need && !boxes[f.name].hidden && (f.type === 'files' ? v[f.name].length < Math.max(1, f.min || 0) : !String(v[f.name]).trim())) return say(f.type === 'files' ? `${f.label}: choose a file` : `${f.label}: fill this in`, f.name);
+    if (risky && !ok.checked) { say('Allow it for this request first, or choose a model that is not dimmed in the list.'); ok.closest('.warn').scrollIntoView({ block: 'center' }); return; }
+    if (!key.set) return say('Add your OpenRouter key in Settings first.');
+    bad.hidden = true; make(m, v, ok.checked); ok.checked = false; fold(true);
+  };
+  F.hidden = false; $('#comp').hidden = true; drawModel(); if (!sideOpen) toggleSide(true); setTimeout(() => F.querySelector('textarea, input:not([type=file]), select')?.focus(), 80);
+}
+function make(m, values, allow) {
+  const id = ++makeId, said = ['prompt', 'input', 'instructions', 'query'].map(n => values[n]).find(Boolean) || Object.values(values).find(v => Array.isArray(v) && v.length)?.map(x => x.name).join(', ') || kindOf(m.kind)[1];
+  add(el('div.me', { dir: 'auto' }, said.length > 400 ? said.slice(0, 400) + '…' : said)); log.scrollTop = log.scrollHeight;
+  const note = el('span', {}, 'Working…'), t0 = Date.now(), x = { m, step: '' };
+  x.e = add(el('div.made', {}, el('small', {}, m.name), el('div.st.run', {}, el('i'), note), el('div.acts', {}, el('button.btn', { onclick: () => post('makeStop', { id }) }, 'Stop')), m.kind === 'video' ? el('small', {}, 'Takes a few minutes. You can go on using the chat. Stopping does not cancel the charge once OpenRouter has started.') : null));
+  x.t = setInterval(() => note.textContent = `Working… ${Math.round((Date.now() - t0) / 1000)} s${x.step ? ', ' + x.step : ''}`, 1000);
+  made.set(id, x); log.scrollTop = log.scrollHeight; post('make', { id, text: m.id, value: { kind: m.kind, values, allow } });
+}
+function showMade(d) {
+  const x = made.get(d.id); if (!x) return; clearInterval(x.t); const o = d.out, b = atEnd();
+  const kids = [el('small', {}, x.m.name + (o.cost ? ', ' + usd(o.cost) : ''))], acts = el('div.acts');
+  if (d.error) { kids.push(el('div.err', {}, d.error)); if (spec?.id === x.m.id) fold(false); }
+  else {
+    if (o.text) kids.push(el(x.m.kind === 'decisions' ? 'b' : 'div.out', { dir: 'auto' }, o.text));
+    for (const r of o.rows || []) kids.push(el('div.bar', {}, el('span', { dir: 'auto' }, r.label), el('span', {}, r.value), el('i', { style: `--w: ${Math.round(r.share * 100)}%` })));
+    (o.files || []).forEach((f, i) => {
+      const t = f.mime.split('/')[0], n = o.files.length > 1 ? ' ' + (i + 1) : '';
+      if (t === 'image') {
+        const src = `data:${f.mime};base64,${f.data}`; kids.push(el('img', { src, alt: 'Result' + n }));
+        if (f.mime !== 'image/svg+xml' && x.m.fields.some(y => y.name === 'pictures')) acts.append(el('button.btn', { onclick: () => { if (spec?.id !== x.m.id) openForm(x.m); fold(false); $('#form').addPicture({ name: f.name, data: src }); $('#form textarea')?.focus(); } }, 'Edit' + n));
+      } else if (t === 'audio' || t === 'video') {
+        const u = URL.createObjectURL(new Blob([b64(f.data)], { type: f.mime })); blobs.add(u); kids.push(el(t, { src: u, controls: true, preload: 'auto' }));
+      }
+      acts.prepend(el('button.btn', { onclick: () => post('makeSave', { id: d.id, value: i }) }, (t === 'application' ? 'Save numbers' : 'Save') + n));
+    });
+    if (o.text && x.m.kind === 'transcription') acts.append(el('button.btn', { onclick: () => copyText(o.text) }, 'Copy'));
+    if (acts.childNodes.length) kids.push(acts);
+  }
+  x.e.replaceChildren(...kids); if (b) { log.scrollTop = log.scrollHeight; x.e.querySelectorAll('img').forEach(i => i.onload = () => log.scrollTop = log.scrollHeight); }
+}
+function copyText(t) { const a = el('textarea', { value: t }); document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); toast('Copied'); }
+function dropMade() { for (const x of made.values()) clearInterval(x.t); made.clear(); for (const u of blobs) URL.revokeObjectURL(u); blobs.clear(); }
 
 // ---- chat
 // Personal details the AI did not see come back here, on this Mac only.
@@ -875,7 +1017,7 @@ ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { 
 $('#comp').onsubmit = e => { e.preventDefault(); if (ta.value.trim()) { send(ta.value); if (key.set) ta.value = ''; ta.oninput(); } else if (busy) post('stop'); };
 function drawSend() { const stop = busy && !ta.value.trim(); $('#sendb').replaceChildren(icon(stop ? 'stop' : 'up')); $('#sendb').ariaLabel = stop ? 'Stop' : 'Send'; $('#sendb').title = stop ? 'Stop (⌘.)' : 'Send'; }
 $('#appr').onchange = e => save({ approval: e.target.value });
-function clearChat() { log.replaceChildren($('#empty')); $('#empty').hidden = false; texts.clear(); stepEls.clear(); cards.clear(); hidden.clear(); choice = null; task = 0; drawSent(); drawEmpty(); if (S) drawModel(); }
+function clearChat() { dropMade(); log.replaceChildren($('#empty')); $('#empty').hidden = false; texts.clear(); stepEls.clear(); cards.clear(); hidden.clear(); choice = null; task = 0; drawSent(); drawEmpty(); if (S) drawModel(); }
 $('#newchat').onclick = () => { post('reset'); clearChat(); ta.focus(); };
 $('#sent').onclick = () => show('ledger');
 // Under the chat: this task, this month and what is left in the OpenRouter account.
@@ -933,6 +1075,9 @@ window.kc = {
   due(d) { due = d; $('#due').hidden = !d; if (d) $('#due .ttl').textContent = `You asked to see “${d.title}” again`; closeMenu(); layout(); },
   key(d) { const was = key.set; key = d; drawSent(); if (d.set && !was) toast('Key saved. You’re ready to go.'); drawEmpty(); if (panel === 'settings') drawSettings(); else if (d.error && $('#empty').hidden) toast(d.error); },
   models(d) { models = d.error ? null : d.models; modelErr = d.error; drawModels(); drawModel(); if (panel === 'settings') drawSettings(); },
+  specials(d) { if (d.error) specErr[d.kind] = d.error; else specials[d.kind] = d.models; if (pickKind === d.kind) drawModels(); },
+  making(d) { const x = made.get(d.id); if (x) x.step = d.step; },
+  made: showMade,
   ledger(l) { ledger = l || []; drawSent(); if (panel === 'ledger') drawLedger(); },
   ledgerBody(d) { let t = d.body; try { t = JSON.stringify(JSON.parse(t), (k, v) => typeof v === 'string' && v.startsWith('data:image') ? `[screenshot, ${kb(v.length)}]` : v, 2).replace(/\\n/g, '\n'); } catch { } const p = document.querySelector(`details[data-id="${d.id}"] pre`); if (p) p.textContent = t || 'No longer kept. Only the 40 most recent are.'; if (!find.hidden) findHere(0); },
   ledgerFound(d) { if (d.text !== hitFor) return; inBodies = new Set(d.ids); markBodies(); if (!hits.length && d.ids.length) find.querySelector('span').textContent = `In ${d.ids.length} sent`; },
@@ -945,7 +1090,7 @@ window.kc = {
   download(d) { toast(d.ok ? `Downloaded ${d.name}` : `Download failed: ${d.error}`); },
   notice: toast,
   closePanels,
-  erased() { clearChat(); closePanels(); toast('Erased'); },
+  erased() { clearChat(); closeForm(); closePanels(); toast('Erased'); },
   menu(c) {
     const bar = BARS.find(b => b.key === c); if (bar) return save({ [c]: S[c] === 'off' ? bar.home : 'off' });
     if (c === 'location') focusUrl(); else if (c === 'update') $('#upd').click(); else if (c === 'bookmark') $('#star').click(); else if (c === 'settings' || c === 'ledger' || c === 'remote') show(c); else if (c === 'sidebar') toggleSide(); else if (c === 'erase') erase();

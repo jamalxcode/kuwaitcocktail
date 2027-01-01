@@ -73,6 +73,8 @@ type App struct {
 	keeper
 	terminals
 	scores
+	madeMu   sync.Mutex
+	made     made
 	fetching bool      // an update is being downloaded or installed
 	ready    *download // and can be installed
 	tried    time.Time // last automatic update check; used by the ticker only
@@ -336,6 +338,7 @@ func (a *App) Sweep(now time.Time) {
 
 // Erase forgets everything from this session.
 func (a *App) Erase() {
+	a.dropMade()
 	a.Agent.Reset()
 	a.mu.Lock()
 	for _, t := range append(a.tabs[:len(a.tabs):len(a.tabs)], a.behind...) {
@@ -588,7 +591,7 @@ func (a *App) HandleUI(raw string) {
 	if json.Unmarshal([]byte(raw), &c) != nil {
 		return
 	}
-	if a.termCommand(c.Cmd, c.Tab, c.ID, c.Text, c.Value) {
+	if a.termCommand(c.Cmd, c.Tab, c.ID, c.Text, c.Value) || a.makeCommand(c.Cmd, c.ID, c.Text, c.Value) {
 		return
 	}
 	switch c.Cmd {
@@ -600,6 +603,7 @@ func (a *App) HandleUI(raw string) {
 		a.Agent.Stop()
 		return
 	case "reset":
+		a.dropMade()
 		a.Agent.Reset()
 		return
 	case "answer":

@@ -218,6 +218,9 @@ func main() {
 	}
 	step := 0
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if specialAPI(w, r) {
+			return
+		}
 		if d := os.Getenv("KC_MODELS"); d != "" && (r.URL.Path == "/models" || r.URL.Path == "/endpoints/zdr") { // saved copies of the real lists
 			http.ServeFile(w, r, filepath.Join(d, filepath.Base(r.URL.Path)+".json"))
 			return
@@ -233,7 +236,7 @@ func main() {
 			io.WriteString(w, `{"data":{"total_credits":10,"total_usage":1.5}}`)
 			return
 		case "/endpoints/zdr":
-			io.WriteString(w, `{"data":[{"model_id":"anthropic/claude-sonnet-5.6"}]}`)
+			io.WriteString(w, `{"data":[{"model_id":"anthropic/claude-sonnet-5.6"},`+specialZDR+`]}`)
 			return
 		}
 		b, _ := io.ReadAll(r.Body)
@@ -714,6 +717,8 @@ func main() {
 		time.Sleep(400 * time.Millisecond)
 		got = peek("document.querySelectorAll('.ent .hit').length > 0")
 		check(got == "true", "and in what was sent", got)
+		host.EvalUI("find.querySelector('[data-x]').click(); closePanels()")
+		specialChecks(host, peek, out)
 		host.EvalUI("find.querySelector('[data-x]').click(); closePanels(); nearAt = Date.now(); near = { list: [{ name: 'Living Room', host: 'living-room.local', login: true, screen: true }, { name: '192.168.1.20', host: '192.168.1.20', login: true }] }; kc.menu('remote')")
 		time.Sleep(300 * time.Millisecond)
 		shot(host, 0, out+"/remote.jpg")

@@ -435,7 +435,7 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
 
 // ---- trusted UI -----------------------------------------------------------
 
-@interface UIBridge : NSObject <WKScriptMessageHandler, WKNavigationDelegate, NSApplicationDelegate, NSWindowDelegate>
+@interface UIBridge : NSObject <WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate, NSApplicationDelegate, NSWindowDelegate>
 @property BOOL loaded;
 @end
 @implementation UIBridge
@@ -455,6 +455,12 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
   BOOL first = !self.loaded;
   self.loaded = YES;
   done(first ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
+}
+- (void)webView:(WKWebView *)w runOpenPanelWithParameters:(WKOpenPanelParameters *)p initiatedByFrame:(WKFrameInfo *)f completionHandler:(void (^)(NSArray<NSURL *> *))done {
+  NSOpenPanel *o = [NSOpenPanel openPanel];
+  o.allowsMultipleSelection = p.allowsMultipleSelection;
+  o.message = @"Choose what to send to the AI model";
+  [o beginSheetModalForWindow:win completionHandler:^(NSModalResponse r) { done(r == NSModalResponseOK ? o.URLs : nil); }];
 }
 - (void)menu:(NSMenuItem *)i { emit("menu", 0, i.representedObject); }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)a { return YES; }
@@ -609,6 +615,7 @@ void kcRun(const char *html, const char *js, const char *rules, const char *rule
     [cfg.userContentController addScriptMessageHandler:bridge name:@"kc"];
     ui = [[WKWebView alloc] initWithFrame:NSZeroRect configuration:cfg];
     ui.navigationDelegate = bridge;
+    ui.UIDelegate = bridge;
     [ui setValue:@NO forKey:@"drawsBackground"];
     stage = [Stage new];
     stage.wantsLayer = YES;
@@ -653,6 +660,22 @@ void kcRun(const char *html, const char *js, const char *rules, const char *rule
   }
 }
 
+void kcSave(const char *name, const void *data, long n) {
+  NSString *s = S(name);
+  NSData *d = [NSData dataWithBytes:data length:n];
+  onMain(^{
+    NSSavePanel *p = [NSSavePanel savePanel];
+    p.nameFieldStringValue = s;
+    p.directoryURL = [NSFileManager.defaultManager URLsForDirectory:NSDownloadsDirectory inDomains:NSUserDomainMask].firstObject;
+    [p beginSheetModalForWindow:win
+              completionHandler:^(NSModalResponse m) {
+                if (m != NSModalResponseOK) return;
+                NSError *e = nil;
+                BOOL ok = [d writeToURL:p.URL options:NSDataWritingAtomic error:&e];
+                emitJ("download", 0, @{@"name" : p.URL.lastPathComponent, @"ok" : @(ok), @"error" : e.localizedDescription ?: @""});
+              }];
+  });
+}
 void kcQuit(void) { onMain(^{ [NSApp terminate:nil]; }); }
 void kcEvalUI(const char *js) {
   NSString *s = S(js);

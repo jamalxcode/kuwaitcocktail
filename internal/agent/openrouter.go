@@ -34,6 +34,11 @@ type Client struct {
 
 	catMu  sync.Mutex
 	models []Model
+
+	zMu      sync.Mutex
+	zero     map[string]bool // models with a zero-retention provider
+	spMu     sync.Mutex
+	specials map[string][]Special
 }
 
 type Model struct {
@@ -434,6 +439,29 @@ func (c *Client) Balance(ctx context.Context) (m Money, err error) {
 	return
 }
 
+// retention lists the models that at least one provider serves without keeping anything.
+func (c *Client) retention(ctx context.Context) (map[string]bool, error) {
+	c.zMu.Lock()
+	defer c.zMu.Unlock()
+	if c.zero != nil {
+		return c.zero, nil
+	}
+	var zdr struct {
+		Data []struct {
+			ID string `json:"model_id"`
+		} `json:"data"`
+	}
+	if err := c.get(ctx, "/endpoints/zdr", "Load zero-retention list", "", &zdr); err != nil {
+		return nil, err
+	}
+	z := map[string]bool{}
+	for _, e := range zdr.Data {
+		z[e.ID] = true
+	}
+	c.zero = z
+	return z, nil
+}
+
 // Models returns the chat-capable catalogue, fetched at most once per session.
 func (c *Client) Models(ctx context.Context) ([]Model, error) {
 	c.catMu.Lock()
@@ -458,23 +486,15 @@ func (c *Client) Models(ctx context.Context) ([]Model, error) {
 			Params []string `json:"supported_parameters"`
 		} `json:"data"`
 	}
-	var zdr struct {
-		Data []struct {
-			ID string `json:"model_id"`
-		} `json:"data"`
-	}
 	var wg sync.WaitGroup
 	var err, zerr error
+	var z map[string]bool
 	wg.Add(2)
 	go func() { defer wg.Done(); err = c.get(ctx, "/models", "Load model list", "", &raw) }()
-	go func() { defer wg.Done(); zerr = c.get(ctx, "/endpoints/zdr", "Load zero-retention list", "", &zdr) }()
+	go func() { defer wg.Done(); z, zerr = c.retention(ctx) }()
 	wg.Wait()
 	if err = errors.Join(err, zerr); err != nil {
 		return nil, err
-	}
-	z := map[string]bool{}
-	for _, e := range zdr.Data {
-		z[e.ID] = true
 	}
 	has := func(l []string, s string) bool {
 		for _, x := range l {

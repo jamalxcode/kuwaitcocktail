@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0 – 2027-01-01
+
+- AI models that do other things than chat: images, video, speech, transcription, decisions, embeddings and rerank. Each has a form with the fields that model takes, and its result appears in the assistant panel, where you can play, save or edit it.
+- Tabs at the top of the model list choose the kind of AI.
+- A home button in the assistant panel goes back to choosing the kind of AI.
+- A specialized model that may keep what you send is used only after you allow it, one request at a time.
+
 ## 0.6.1 – 2027-01-01
 
 - The model list is much shorter: one line for each maker, with its models side by side under short names. Point at a model to see its full name, what it is good for, its price and whether it keeps data.

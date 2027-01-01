@@ -26,6 +26,7 @@ type host struct {
 	jar     map[int][]platform.Cookie
 	gone    []string
 	menu    []string
+	saved   []string
 }
 
 func (h *host) EvalUI(string)                {}
@@ -95,6 +96,7 @@ func (h *host) SetCookies(_ context.Context, c int, drop, set []platform.Cookie)
 	return nil
 }
 func (h *host) CloseTab(int)             {}
+func (h *host) Save(n string, _ []byte)  { h.saved = append(h.saved, n) }
 func (h *host) DropContainer(int)        {}
 func (h *host) SetPopover(platform.Rect) {}
 func (h *host) Command(int, string)      {}

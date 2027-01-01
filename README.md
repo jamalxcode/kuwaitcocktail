@@ -44,6 +44,20 @@ Ask a question and the answer comes in the chat, with links when they help. It s
 
 **Spending limit.** When one task has cost $1 (change it in Settings), the AI pauses and asks whether to keep going. The cost is what OpenRouter reports after each step, so a task can pass the limit by one step. Claude models also get prompt caching, which makes repeated context cheaper.
 
+**Images, video, speech and more.** The tabs at the top of the model list choose the kind of AI. Each model other than a chat model has a form, made from what OpenRouter says it accepts, and its result appears in the panel. The home button in the panel goes back to choosing.
+
+| Tab | You fill in | You get |
+| --- | --- | --- |
+| Images | A description, and pictures to edit | Pictures |
+| Video | A description, first and last pictures, length, shape | A video, after a few minutes |
+| Speech | Text and a voice | Sound |
+| Transcription | A recording | Its text, with times or speakers if the model can |
+| Decision | A question, the kind of answer, and what to judge | The answer with its odds |
+| Embeddings | Texts | How close they are in meaning, and the numbers as a file |
+| Rerank | A question and texts | The texts in order of relevance |
+
+Files can be chosen, dropped or pasted, up to 25 MB each. Most video models take a starting video or sound only from a public https address. Results stay in memory until you clear the chat; *Save* keeps one. These models do not stop at the spending limit: each press of the button is one request, its cost is shown with the result, and it is never repeated automatically.
+
 **Staying in charge.**
 
 | Mode | Asks before |
@@ -97,7 +111,7 @@ Each site has its own colour and letter, used on its tab and bookmarks. Real sit
 
 ## Privacy
 
-- **Nothing goes to the AI unannounced.** The first time the AI needs a site, you are asked; until you agree, not even a button label from it is sent. Content embedded from other sites is left out unless you agree to that site too. Public pages the AI looks up in signed-out tabs hold only what anyone can see, so they are sent without asking and listed in the ledger; *Settings → Ask before public lookups* asks once per task instead. Your own tabs, your local network, and any page where someone typed a password, always need their own. Consent is per AI company: if a task moves to a model from another one, you are asked before the chat goes along. The **privacy ledger** (⇧⌘L) lists every request the browser sends, with its exact contents.
+- **Nothing goes to the AI unannounced.** The first time the AI needs a site, you are asked; until you agree, not even a button label from it is sent. Content embedded from other sites is left out unless you agree to that site too. Public pages the AI looks up in signed-out tabs hold only what anyone can see, so they are sent without asking and listed in the ledger; *Settings → Ask before public lookups* asks once per task instead. Your own tabs, your local network, and any page where someone typed a password, always need their own. Consent is per AI company: if a task moves to a model from another one, you are asked before the chat goes along. The **privacy ledger** (⇧⌘L) lists every request the browser sends, with its exact contents. Files you attach to a form are listed by name and size.
 - **Moving data between sites.** Once the chat holds content from one site, you are asked before the AI puts longer text into the address or fields of another site you did not name. Very small amounts can still slip under the limit.
 - **Personal details** on pages and in terminals (emails, phone numbers, ID numbers, cards, bank accounts) are replaced with labels such as `[email-1]` before anything is sent, and covered in screenshots. The AI can fill them in without seeing them, and asks you if it must see one. What you write in the chat is sent as written. Detection goes by pattern, so names and street addresses are not hidden, unusual formats can be missed, and text inside pictures is not recognised. *Settings → Hide personal details* turns it off.
 - **Passwords and card fields** are replaced with "secret, filled" before a page is read. Frames from sites you have not agreed to are covered with grey.
@@ -106,7 +120,7 @@ Each site has its own colour and letter, used on its tab and bookmarks. Real sit
 - **Reopening tabs** after quitting is off by default. When on, the addresses and titles of open tabs are kept encrypted. *Visit once* tabs are never included.
 - **The address bar** names the page on screen. While a page tries to load another site, its own address stays.
 - **Updates.** Once a day the browser asks GitHub for this project's changelog and lights up the update button in the tools bar if there is a newer version. Pressing it downloads that version from GitHub, checks the developer's signature, and installs it when you press *Restart now*. Nothing is downloaded or installed until you press. Each request is listed in the ledger and sends nothing about you beyond your IP address. *Settings → Look for updates every day* turns the daily check off; the button still works.
-- **OpenRouter routing** asks for zero-data-retention providers that do not train on requests. Both are on by default.
+- **OpenRouter routing** asks for zero-data-retention providers that do not train on requests. Both are on by default. No video model and few image models offer zero retention; their forms say so and need your permission for each request.
 - **Bookmarks** are encrypted on disk the same way as the API key. To notice a second visit, the file also lists the names of sites visited once and when, for up to 90 days; no page addresses or titles. *Settings → Bookmark websites I visit twice* turns this off and deletes the list; *Erase everything* deletes the list too. On a Mac without a Secure Enclave, bookmarks last only until you quit.
 - **No browsing history, telemetry, crash reports, search suggestions or favicon lookups.** On disk: your settings (`~/Library/Application Support/Kuwait Cocktail/settings.json`), encrypted bookmarks (`bookmarks.sealed`), sign-ins and tabs if you chose to keep them (`signins.sealed`, `tabs.sealed`), saved computers and model results (`computers.sealed`, `results.sealed`), downloads you accept, window size, WebKit's compiled block list, and the encrypted API key.
 - **Fraudulent-site warnings are off**, because they send partial hashed addresses to a safe-browsing service. Turn them on in Settings if you prefer that protection.
@@ -164,6 +178,7 @@ All icons in the browser are 3D scenes rendered on a Mac with `swift assets/icon
 
 ## Known limits
 
+- The assistant cannot use the image, video and other specialized models by itself; you fill in their forms. There is no microphone button for transcription.
 - Staying signed in covers cookies. A site that keeps its sign-in in local storage, or on another company's domain, will still ask again.
 - One window; no extensions, no password autofill, no passkeys (Apple restricts those to approved browsers).
 - Uploading a file always opens the file picker for you; the AI cannot choose files.
