@@ -484,7 +484,7 @@ const pickBtn = (slot, id) => el('button.pick', { onclick: () => openPicker(slot
 function keyForm() {
   const i = el('input', { type: 'password', placeholder: 'sk-or-…', 'aria-label': 'OpenRouter API key', autocomplete: 'off' });
   const go = () => { if (i.value.trim()) { post('key', { text: i.value }); i.value = ''; toast('Checking the key with OpenRouter'); } };
-  i.onkeydown = e => e.key === 'Enter' && go();
+  i.onkeydown = e => { if (e.key === 'Enter') go(); }; // returning false here would cancel the key
   return [i, el('button.btn.pri', { onclick: go }, 'Save key')];
 }
 function drawSettings() {
@@ -693,7 +693,7 @@ window.kc = {
     else if (e.type === 'ask') {
       const ans = v => post('answer', { id: e.id, text: v }), acts = el('div.acts');
       (e.options || []).forEach((o, i) => acts.append(el('button.btn' + (i === 0 && e.kind !== 'question' ? '.pri' : ''), { onclick: () => ans(o) }, o)));
-      if (e.kind === 'question') { const i = el('input', { placeholder: 'Reply', 'aria-label': 'Reply', dir: 'auto' }); i.onkeydown = k => k.key === 'Enter' && i.value.trim() && ans(i.value); acts.append(i, el('button.btn.pri', { onclick: () => ans(i.value.trim() || 'Done') }, 'Reply')); }
+      if (e.kind === 'question') { const i = el('input', { placeholder: 'Reply', 'aria-label': 'Reply', dir: 'auto' }); i.onkeydown = k => { if (k.key === 'Enter' && i.value.trim()) ans(i.value); }; acts.append(i, el('button.btn.pri', { onclick: () => ans(i.value.trim() || 'Done') }, 'Reply')); }
       const c = add(el('div.card', {}, el('b', { dir: 'auto' }, e.text), e.detail && el('p', {}, e.detail), acts)); cards.set(e.id, c); sideOpen = true; layout(); log.scrollTop = log.scrollHeight;
     } else if (e.type === 'asked') { const c = cards.get(e.id); if (c) { c.classList.add('done'); c.querySelector('.acts').replaceChildren(e.text || 'Answered'); c.querySelector('p')?.remove(); } }
   },

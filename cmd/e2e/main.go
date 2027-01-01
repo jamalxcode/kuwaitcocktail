@@ -600,6 +600,13 @@ func main() {
 		time.Sleep(150 * time.Millisecond)
 		check(st.Get().Search == "ib", "update button goes dark again", st.Get().Search)
 
+		// Every field takes typing and pasting: no handler may cancel ordinary keys.
+		host.EvalUI(`(() => { const was = key; kc.key({ set: false }); clearChat(); show('settings'); kc.agent({ type: 'ask', id: 9999, kind: 'question', text: 'q' }); $('#empty').hidden = false; drawEmpty();
+			const all = [...document.querySelectorAll('input:not([type=checkbox]):not([type=date]), textarea')], bad = all.filter(i => ['a', 'v'].some(k => !i.dispatchEvent(new KeyboardEvent('keydown', { key: k, metaKey: k === 'v', bubbles: true, cancelable: true }))));
+			save({ search: 'keys=' + document.querySelectorAll('input[type=password]').length + ',fields=' + (all.length >= 8) + ',blocked=' + bad.map(i => i.ariaLabel) }); kc.key(was); clearChat(); closePanels(); })()`)
+		time.Sleep(300 * time.Millisecond)
+		check(st.Get().Search == "keys=2,fields=true,blocked=", "every field accepts typing and pasting", st.Get().Search)
+
 		// Tabs of different sites look different, and equal titles are told apart.
 		host.EvalUI(`kc.tabs({ active: 2, tabs: [['https://www.kuna.net.kw/', 'KUNA'], ['https://news.ycombinator.com/', 'Hacker News'], ['https://mail.a-one.com/', 'Inbox'], ['https://mail.b-two.org/', 'Inbox'], ['https://github.com/', 'GitHub']].map(([url, title], i) => ({ id: i + 1, url, title, secure: true, once: i === 4 })) })`)
 		time.Sleep(150 * time.Millisecond)

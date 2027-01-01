@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2 – 2027-01-01
+
+- Fixed: the OpenRouter key field, and the reply field when the AI asks a question, ignored typing and pasting.
+
 ## 0.3.1 – 2027-01-01
 
 - An update button in the toolbar lights up when there is a newer version, and opens the download page. The browser now asks GitHub once a day; each check is in the privacy ledger, and Settings can turn it off.
