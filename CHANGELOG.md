@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1 – 2027-01-01
+
+- An update button in the toolbar lights up when there is a newer version, and opens the download page. The browser now asks GitHub once a day; each check is in the privacy ledger, and Settings can turn it off.
+- The installer can be downloaded from GitHub.
+
 ## 0.3.0 – 2027-01-01
 
 - Fixed: a page could show another site's address in the address bar while that site was still loading. AI consent now also follows the page really on screen.

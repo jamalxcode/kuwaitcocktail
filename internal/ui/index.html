@@ -24,6 +24,9 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 .ib { width: 30px; height: 28px; display: grid; place-items: center; flex: none; }
 .ib:hover:not(:disabled) { background: var(--hover); }
 .ib.on { color: var(--accent); }
+#upd { position: relative; } #upd.new { background: var(--accent); color: light-dark(#fff, #1c0d02); animation: lit 1.6s ease-out 3; }
+#upd.new:hover { background: color-mix(in srgb, var(--accent) 85%, var(--ink)); }
+@keyframes lit { from { box-shadow: 0 0 0 0 var(--accent); } to { box-shadow: 0 0 0 9px transparent; } }
 
 /* tab strip */
 #strip { height: 44px; display: flex; align-items: center; gap: 2px; padding: 0 8px 0 88px; }
@@ -71,7 +74,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 #page { position: absolute; left: 6px; bottom: 6px; border-radius: 10px; background: var(--panel); overflow: auto; }
 #glow { position: absolute; border-radius: 12px; pointer-events: none; background: linear-gradient(90deg, #ffc21a, #ff7a1a, #e0244f, #a3d92f, #ffc21a) 0 0/300% 100%; animation: flow 4s linear infinite; }
 @keyframes flow { to { background-position: -300% 0; } }
-@media (prefers-reduced-motion: reduce) { #glow, .tab.load .fav { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #glow, .tab.load .fav, #upd.new { animation: none; } }
 #home { min-height: 100%; display: flex; flex-direction: column; align-items: center; padding: 12vh 24px 40px; }
 #home img { width: 104px; height: 104px; margin-bottom: 18px; }
 #home form { width: min(580px, 100%); display: flex; background: var(--raise); border-radius: 14px; box-shadow: 0 0 0 1px var(--line), 0 6px 24px #0000000f; padding: 5px; }
@@ -182,6 +185,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
   <symbol id="i-side" viewBox="0 0 16 16"><rect x="1.800" y="2.800" width="12.400" height="10.400" rx="2.200"/><path d="M10 3v10"/></symbol>
   <symbol id="i-gear" viewBox="0 0 16 16"><path d="M2 4.500h6M12 4.500h2M2 11.500h2M8 11.500h6"/><circle cx="10" cy="4.500" r="1.800"/><circle cx="6" cy="11.500" r="1.800"/></symbol>
   <symbol id="i-new" viewBox="0 0 16 16"><path d="M7 3H4.500A1.500 1.500 0 0 0 3 4.500v7A1.500 1.500 0 0 0 4.500 13h7a1.500 1.500 0 0 0 1.500-1.500V9M12.500 2.500l1 1L8 9l-1.800.800L7 8z"/></symbol>
+  <symbol id="i-update" viewBox="0 0 16 16"><path d="M8 2.500v7M5 6.700l3 3 3-3M3 11.500v2h10v-2"/></symbol>
   <symbol id="i-grip" viewBox="0 0 16 16"><path d="M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01" stroke-width="2"/></symbol>
   <symbol id="i-find" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.500"/><path d="m10.500 10.500 3 3"/></symbol>
   <symbol id="i-in" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.500"/><path d="m10.500 10.500 3 3M7 5.200v3.600M5.200 7h3.600"/></symbol>
@@ -204,6 +208,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
     <button type="button" class="ib" id="reload" title="Reload (⌘R)" aria-label="Reload"><svg><use href="#i-re"/></svg></button>
     <div id="prog"></div>
   </form>
+  <button class="ib" id="upd" title="Check for updates" aria-label="Check for updates"><svg><use href="#i-update"/></svg></button>
   <button class="ib" id="gear" title="Settings (⌘,)" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
   <button class="ib" id="aside" title="AI sidebar (⌘E)" aria-label="AI sidebar"><svg><use href="#i-side"/></svg></button>
 </div>
@@ -219,7 +224,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 <div id="glow" hidden></div>
 <main id="page">
   <div id="home"><img src="{{ICON}}" alt=""><form id="hform"><input placeholder="Search, enter an address, or ask the AI" aria-label="Search or ask" autocomplete="off" dir="auto"><button type="button" class="btn" id="hask">Ask AI</button></form><div id="favs"></div>
-    <p class="note">No history list, no telemetry. Bookmarks are encrypted on this Mac. Cookies live in memory and are removed after you leave a site.</p></div>
+    <p class="note">No history list, no telemetry. Bookmarks are encrypted on this Mac. Cookies live in memory and are removed after you leave a site. Once a day the browser asks GitHub whether there is a new version; Settings can turn that off.</p></div>
   <div id="fail" class="center" hidden><h2>This page didn’t load</h2><p></p><button class="btn pri">Try again</button></div>
   <div id="settings" class="doc" hidden></div>
   <div id="ledger" class="doc" hidden></div>
@@ -515,9 +520,13 @@ function drawSettings() {
     row('Search engine', '', choose('search', [['duckduckgo', 'DuckDuckGo'], ['brave', 'Brave Search'], ['startpage', 'Startpage'], ['kagi', 'Kagi'], ['google', 'Google'], ['bing', 'Bing']])),
     row('Erase everything', 'Closes all tabs and forgets cookies, the chat, the ledger, sites visited once and every kept sign-in. Bookmarks and settings stay.', el('button.btn.danger', { onclick: erase }, 'Erase now')),
     el('h2', {}, 'About'),
-    row('Kuwait Cocktail ' + version, upd || 'The browser never checks by itself. Checking asks GitHub for the newest version number.', upd && newVer ? el('button.btn.pri', { onclick: () => { closePanels(); post('open', { text: 'https://github.com/jamalxcode/kuwaitcocktail' }); } }, 'Open GitHub') : el('button.btn', { onclick: () => { toast('Asking GitHub'); post('update'); } }, 'Check for updates')));
+    row('Kuwait Cocktail ' + version, upd || 'Checking asks GitHub for the newest version number.', upd && newVer ? el('button.btn.pri', { onclick: getUpdate }, 'Download') : el('button.btn', { onclick: askUpdate }, 'Check for updates')),
+    row('Look for updates every day', 'Once a day, asks GitHub for the newest version number, and lights up the update button if there is one. Listed in the ledger.', sw('autoUpdate', S.autoUpdate)));
   $('#page').scrollTop = at;
 }
+const askUpdate = () => { toast('Asking GitHub'); post('update'); };
+const getUpdate = () => { closePanels(); post('open', { text: 'https://github.com/jamalxcode/kuwaitcocktail/releases/latest' }); };
+$('#upd').onclick = () => newVer ? getUpdate() : askUpdate();
 let version = '', upd = '', newVer = false, eraseArmed = 0, wipeArmed = 0;
 function wipe() { if (Date.now() - wipeArmed < 4000) { wipeArmed = 0; post('bookDelete'); } else { wipeArmed = Date.now(); toast('Press again to delete every bookmark and reminder'); } }
 function erase() { if (Date.now() - eraseArmed < 4000) { eraseArmed = 0; post('erase'); } else { eraseArmed = Date.now(); toast('Press again to close all tabs and erase this session'); } }
@@ -641,7 +650,12 @@ window.kc = {
   tabs(d) { const sw = d.active !== active; tabs = d.tabs; active = d.active; mark = d.mark; if (sw) { closeMenu(); closeSug(); $('#site').hidden = $('#find').hidden = true; } draw(); },
   settings(d) { const first = !S; S = d.s; slots = d.slots; version = d.version; if (first) width = S.sidebarWidth; $('#appr').value = S.approval; drawModel(); if (panel === 'settings') drawSettings(); draw(); },
   book(d) { book = d; drawFavs(); drawMarks(); if (panel === 'settings') drawSettings(); },
-  update(d) { newVer = d.newer; upd = d.error ? 'Could not check: ' + d.error : d.newer ? `Version ${d.latest} is available.` : 'You have the newest version.'; if (panel === 'settings') drawSettings(); else toast(upd); },
+  update(d) {
+    if (!d.error) newVer = d.newer; // a failed check does not put the light out
+    if (!d.quiet || d.newer) upd = d.error ? 'Could not check: ' + d.error : d.newer ? `Version ${d.latest} is available.` : 'You have the newest version.';
+    const b = $('#upd'); b.classList.toggle('new', newVer); if (!d.error) b.title = b.ariaLabel = newVer ? `Version ${d.latest} is available. Click to download` : 'Check for updates';
+    if (panel === 'settings') drawSettings(); else if (!d.quiet) toast(upd);
+  },
   due(d) { due = d; $('#due').hidden = !d; if (d) $('#due .ttl').textContent = `You asked to see “${d.title}” again`; closeMenu(); layout(); },
   key(d) { const was = key.set; key = d; if (d.set && !was) toast('Key saved. You’re ready to go.'); drawEmpty(); if (panel === 'settings') drawSettings(); else if (d.error && $('#empty').hidden) toast(d.error); },
   models(d) { models = d.error ? null : d.models; modelErr = d.error; drawModels(); drawModel(); if (panel === 'settings') drawSettings(); },

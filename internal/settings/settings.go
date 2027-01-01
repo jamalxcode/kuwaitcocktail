@@ -57,6 +57,9 @@ type Settings struct {
 	TaskLimit     float64           `json:"taskLimit"`   // ask after this many dollars per task; 0 never asks
 	BookmarkBar   string            `json:"bookmarkBar"` // a side in Sides
 	ToolsBar      string            `json:"toolsBar"`
+	AutoUpdate    bool              `json:"autoUpdate"` // look for a new version once a day
+	LastCheck     int64             `json:"lastCheck"`  // Unix time
+	Latest        string            `json:"latest"`     // newest version seen
 	ReopenTabs    bool              `json:"reopenTabs"`
 	AutoBookmarks bool              `json:"autoBookmarks"` // save a website on its second visit
 	Favorites     []Favorite        `json:"favorites"`     // moved to the encrypted bookmarks; read once
@@ -66,7 +69,7 @@ func Defaults() Settings {
 	s := Settings{
 		Model: "auto", Router: "anthropic/claude-haiku-5.5", Slots: map[string]string{},
 		Approval: ApproveSensitive, AskShare: true, ZDR: true, DenyTraining: true,
-		Search: "duckduckgo", BlockTrackers: true, CookieMinutes: 5, SidebarWidth: 400, AutoBookmarks: true, TaskLimit: 1,
+		Search: "duckduckgo", BlockTrackers: true, CookieMinutes: 5, SidebarWidth: 400, AutoBookmarks: true, TaskLimit: 1, AutoUpdate: true,
 		BookmarkBar: "top", ToolsBar: "left",
 		Favorites: []Favorite{},
 	}

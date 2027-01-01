@@ -379,4 +379,26 @@ func TestUpdateCheck(t *testing.T) {
 	if err != nil || v != "0.10.0" || !newer(v, "0.9.1") || newer(v, "0.10.0") || newer("0.9.0", v) || newer(v, "dev") {
 		t.Fatal(v, err)
 	}
+
+	a, _ := bookApp(t, box{})
+	now := time.Now()
+	if a.updateDue(now) {
+		t.Fatal("a build without a version must not check")
+	}
+	Version = "0.9.1"
+	defer func() { Version = "dev" }()
+	if !a.updateDue(now) || a.updateDue(now.Add(time.Minute)) || !a.updateDue(now.Add(2*time.Hour)) {
+		t.Fatal("retry an hour after a failure, not sooner")
+	}
+	a.checkUpdate(true)
+	if s := a.Store.Get(); s.Latest != "0.10.0" || len(a.Ledger.List()) != 1 {
+		t.Fatal("remembered, and in the ledger", s.Latest)
+	}
+	if a.updateDue(now.Add(5*time.Hour)) || !a.updateDue(now.Add(25*time.Hour)) {
+		t.Fatal("once a day")
+	}
+	a.Store.Update(func(s *settings.Settings) { s.AutoUpdate = false })
+	if a.updateDue(now.Add(99 * time.Hour)) {
+		t.Fatal("turned off")
+	}
 }

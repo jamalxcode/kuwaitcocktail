@@ -64,6 +64,7 @@ type App struct {
 	popover   bool // the bookmark menu is open over the page
 	marks
 	keeper
+	tried time.Time // last automatic update check; used by the ticker only
 }
 
 func New(h platform.Host, st *settings.Store, sec platform.Secrets, api string) *App {
@@ -84,6 +85,9 @@ func (a *App) Run() {
 			a.Sweep(time.Now())
 			a.Book.Clean()
 			a.remind()
+			if a.updateDue(time.Now()) {
+				go a.checkUpdate(true)
+			}
 		}
 	}()
 	a.Host.Run(ui.HTML(), blockRules(), a.onEvent)
@@ -513,6 +517,7 @@ func (a *App) HandleUI(raw string) {
 		return
 	case "ready":
 		a.sendSettings()
+		a.sendUpdate()
 		go a.sendKeyState("")
 		if a.OnUIReady != nil {
 			a.OnUIReady()
@@ -539,7 +544,7 @@ func (a *App) HandleUI(raw string) {
 		go a.siteReport()
 		return
 	case "update":
-		go a.checkUpdate()
+		go a.checkUpdate(false)
 		return
 	case "bookDelete": // also the way out when the saved file cannot be opened
 		a.deleteBook()

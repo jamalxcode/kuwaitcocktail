@@ -4,6 +4,14 @@
 
 A private macOS browser with an AI sidebar that can operate it for you. Written in Go on WebKit, the engine Safari uses. The AI runs on your own [OpenRouter](https://openrouter.ai) account, with any model you choose.
 
+## Download
+
+Get the `.dmg` from [the latest release](https://github.com/jamalxcode/kuwaitcocktail/releases/latest), open it and drag the app to Applications. It runs on Apple silicon and Intel Macs with macOS 14.5 or later. The API key can only be saved on Macs with a Secure Enclave.
+
+The app is not signed by a registered Apple developer, so macOS refuses to open it the first time. Go to *System Settings → Privacy & Security*, scroll down and press *Open Anyway*.
+
+To update, quit the app and replace it with the new one. Your key, bookmarks and settings stay.
+
 ## Build and run
 
 Needs macOS 14.5+, Go 1.24+ and the Xcode command line tools. Everything builds locally.
@@ -16,7 +24,7 @@ make e2e        # drives real WebKit with a scripted AI; nothing leaves the mach
 make blocklist  # refresh the tracker list; needs a rebuild afterwards
 ```
 
-Output goes to `build/`. Builds are ad-hoc signed, so another Mac will need right-click → Open. Set `IDENTITY="Developer ID Application: …"` to sign properly.
+Output goes to `build/`. Builds are ad-hoc signed, so other Macs show a warning the first time (see above). Set `IDENTITY="Developer ID Application: …"` to sign properly.
 
 On first launch, paste an OpenRouter key in the sidebar.
 
@@ -75,7 +83,7 @@ Each site has its own colour and letter, used on its tab and bookmarks. Real sit
 - **Staying signed in** is off everywhere until you choose it for a site. That site's cookies are then kept encrypted, like the API key, and used in all tabs except *Visit once*. Anyone using this Mac under your account is signed in too. *Settings* lists these sites; *Erase everything* signs you out of all of them.
 - **Reopening tabs** after quitting is off by default. When on, the addresses and titles of open tabs are kept encrypted. *Visit once* tabs are never included.
 - **The address bar** names the page on screen. While a page tries to load another site, its own address stays.
-- **Updates** are checked only when you press the button in Settings. That asks GitHub for this project's changelog and is listed in the ledger.
+- **Updates.** Once a day the browser asks GitHub for this project's changelog and lights up the update button in the toolbar if there is a newer version; pressing it then opens the download page. Each check is listed in the ledger and sends nothing about you beyond your IP address. *Settings → Look for updates every day* turns it off; the button still checks when pressed.
 - **OpenRouter routing** asks for zero-data-retention providers that do not train on requests. Both are on by default.
 - **Bookmarks** are encrypted on disk the same way as the API key. To notice a second visit, the file also lists the names of sites visited once and when, for up to 90 days; no page addresses or titles. *Settings → Bookmark websites I visit twice* turns this off and deletes the list; *Erase everything* deletes the list too. On a Mac without a Secure Enclave, bookmarks last only until you quit.
 - **No browsing history, telemetry, crash reports, search suggestions or favicon lookups.** On disk: your settings (`~/Library/Application Support/Kuwait Cocktail/settings.json`), encrypted bookmarks (`bookmarks.sealed`), sign-ins and tabs if you chose to keep them (`signins.sealed`, `tabs.sealed`), downloads you accept, window size, WebKit's compiled block list, and the encrypted API key.

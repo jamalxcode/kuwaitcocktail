@@ -591,6 +591,15 @@ func main() {
 		time.Sleep(150 * time.Millisecond)
 		check(st.Get().ToolsBar == "off", "tools bar hidden from the menu")
 		host.EvalUI("save({ toolsBar: 'left', bookmarkBar: 'top' })")
+		// The update button lights up, and a failed check does not put it out.
+		host.EvalUI(`kc.update({ latest: '9.9.9', newer: true, quiet: true }); kc.update({ latest: '', newer: false, error: 'offline', quiet: true }); save({ search: document.querySelector('#upd').className + document.querySelector('#upd').title })`)
+		time.Sleep(400 * time.Millisecond)
+		shot(host, 0, out+"/update.jpg")
+		check(st.Get().Search == "ib newVersion 9.9.9 is available. Click to download", "update button lights up", st.Get().Search)
+		host.EvalUI(`kc.update({ latest: '0.0.1', newer: false, quiet: true }); save({ search: document.querySelector('#upd').className })`)
+		time.Sleep(150 * time.Millisecond)
+		check(st.Get().Search == "ib", "update button goes dark again", st.Get().Search)
+
 		// Tabs of different sites look different, and equal titles are told apart.
 		host.EvalUI(`kc.tabs({ active: 2, tabs: [['https://www.kuna.net.kw/', 'KUNA'], ['https://news.ycombinator.com/', 'Hacker News'], ['https://mail.a-one.com/', 'Inbox'], ['https://mail.b-two.org/', 'Inbox'], ['https://github.com/', 'GitHub']].map(([url, title], i) => ({ id: i + 1, url, title, secure: true, once: i === 4 })) })`)
 		time.Sleep(150 * time.Millisecond)
