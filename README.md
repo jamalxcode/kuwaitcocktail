@@ -4,6 +4,10 @@
 
 A private macOS browser with an AI sidebar that can operate it for you. Written in Go on WebKit, the engine Safari uses. The AI runs on your own [OpenRouter](https://openrouter.ai) account, with any model you choose.
 
+**[Download for macOS](https://github.com/jamalxcode/kuwaitcocktail/releases/latest)** · [Design discussion](docs/DESIGN.md) · [To do](TODO.md) · [Changelog](CHANGELOG.md)
+
+![Kuwait Cocktail with the bookmark bar, tools bar and AI sidebar](docs/images/browser.jpg)
+
 ## Download
 
 Get the `.dmg` from [the latest release](https://github.com/jamalxcode/kuwaitcocktail/releases/latest), open it and drag the app to Applications. It runs on Apple silicon and Intel Macs with macOS 14.5 or later. The API key can only be saved on Macs with a Secure Enclave.
@@ -14,7 +18,7 @@ To update, quit the app and replace it with the new one. Your key, bookmarks and
 
 ## Build and run
 
-Needs macOS 14.5+, Go 1.24+ and the Xcode command line tools. Everything builds locally.
+Needs macOS 14.5+, Go 1.26+ and the Xcode command line tools. Everything builds locally.
 
 ```bash
 make run        # build for this Mac and open it
@@ -122,6 +126,10 @@ Websites you visit still see your IP address and make their own requests. The sh
 
 Implement `platform.Host` and `platform.Secrets` (see `platform.go`) in a `windows.go`; everything else is portable. Apple does not ship WebKit for Windows, so the practical engine there is WebView2 (Chromium), which has equivalents for isolated worlds, in-memory profiles, screenshots and input. `assets/Kuwait-Cocktail.ico` is ready for it.
 
+### Making a release
+
+Set `VERSION` in the `Makefile`, add the version to `CHANGELOG.md`, then run `make test e2e dmg`. Push the code and attach the `.dmg` to a GitHub release tagged `v` plus the version. The update button reads the newest version from `CHANGELOG.md` on `main`, so publish the release at the same time.
+
 ## Tracker list
 
 `internal/browser/blocklist.txt` is derived from [EasyList and EasyPrivacy](https://easylist.to) by The EasyList authors, used under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), and stays under that licence. It is as new as the build; `make blocklist` refreshes it.
@@ -130,7 +138,6 @@ Implement `platform.Host` and `platform.Secrets` (see `platform.go`) in a `windo
 
 - Staying signed in covers cookies. A site that keeps its sign-in in local storage, or on another company's domain, will still ask again.
 - The browser can tell you about a new version but does not install it.
-
 - One window; no extensions, no password autofill, no passkeys (Apple restricts those to approved browsers).
 - Uploading a file always opens the file picker for you; the AI cannot choose files.
 - *Forget completely* cannot remove a site from the back button of another open tab. The current chat and ledger may still mention it until you quit or erase.

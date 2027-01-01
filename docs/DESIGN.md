@@ -1,0 +1,81 @@
+# Design discussion
+
+How Kuwait Cocktail works, why it was built this way, and what each choice costs. The README covers how to use it.
+
+## Goals, in order
+
+1. **Nothing leaves the Mac without the user knowing.** This wins over convenience whenever the two conflict.
+2. **The AI can really operate the browser**, not just talk about the page.
+3. **The user picks the models**, or lets a router pick.
+4. **A Windows version later**, without rewriting the core.
+
+## Overview
+
+```
+ UI (one HTML file)          web pages (WKWebView, one per tab)
+        │ commands                 │ page.js in an isolated world
+        ▼                          ▼
+ internal/browser ◄──── internal/platform (Objective-C, Swift)
+   tabs, cookie jars, bookmarks, consent facts
+        ▲
+        │ agent.Browser interface
+ internal/agent ── OpenRouter
+   model loop, tools, router, approvals, spending
+```
+
+Go holds all the logic. The native layer is kept thin and sits behind two interfaces, `platform.Host` and `platform.Secrets`.
+
+## Decisions
+
+### WebKit, with Go around it
+WebKit ships with macOS, is what Safari uses, and adds nothing to the download. Embedding Chromium would add well over 100 MB and need constant security updates. **Cost:** features Apple keeps for approved browsers, such as passkeys, are missing. Windows has no supported WebKit, so a port needs WebView2.
+
+### The interface is a web page behind the tabs
+The toolbar, sidebar and settings are one HTML file in its own web view. Pages are native views laid over its page area. Menus that must appear above a page work by cutting a hole in the page view. The interface refuses injected scripts, and AI replies are built as plain DOM nodes, never parsed as HTML, because a hostile page can steer what the model writes.
+
+### The AI reads a text outline, not pixels
+`page.js` turns a page into text with numbered controls, and the model acts on the numbers. This is cheaper, faster and more exact than screenshots, and it lets passwords be replaced before anything is read. Screenshots remain for canvas apps, charts and layout. The script runs in an isolated world that pages cannot see or change. **Cost:** controls drawn on a canvas are invisible to it.
+
+### Consent follows content, and is checked last
+Every message in the chat is tagged with the sites it came from. The final step before a request drops anything the user has not agreed to share with that AI company. Checking once, at the exit, is safer than trusting every tool to check.
+
+- Consent is per site and per AI company.
+- Frames from other sites need their own consent, and are covered in screenshots until then.
+- Pages the AI opens in new, signed-out tabs need one answer per task, because they show what anyone could see. They are tagged apart, so that answer never covers the same site in a tab where the user is signed in.
+
+### The page decides the risk, not the model
+Approval depends on the real control: its role, its words, its form. The model's own description is ignored, since a page could talk it into calling "Pay" harmless. Unknown buttons ask. **Limit:** a dishonest site can still label a harmful button "Next".
+
+### Carrying data between sites is limited
+A hostile page can ask the AI to put private text into an address on another site. Once a chat holds content from one site, longer text going to another site the user did not name needs approval, and small amounts add up against a cap. **Limit:** very small amounts still fit under it.
+
+### The address bar shows only what has loaded
+WebKit reports the next address while the old page is still on screen, which let a page pose as another site (fixed in 0.3.0). The native layer now changes origin only when a new document is shown. Addresses the user types still appear at once.
+
+### Cookies live in memory, in separate jars
+Sites opened in separate tabs get separate in-memory stores. Data goes a few minutes after the last tab leaves the site, since sign-ins often pass through another site and back. **Cost:** people are signed out a lot, so staying signed in can be chosen per site. Only cookies are kept, not local storage.
+
+### Secrets are sealed by the Secure Enclave
+The API key, bookmarks, kept sign-ins and saved tabs are each encrypted with AES-256-GCM, under a key derived with a private key that never leaves the chip. There is no keychain, password or Touch ID, and no plaintext fallback. **Cost:** files cannot be moved to another Mac, and malware already running as the user could ask the enclave too. The README describes that limit.
+
+### Trackers are blocked by a built-in list
+The list is compiled into the app, so the browser never downloads one, which would reveal when it is running. It uses whole hosts and simple paths from EasyList and EasyPrivacy, and the lists' own exceptions. WebKit compiles it once, in about two seconds, and keeps the result. **Cost:** it is only as new as the build.
+
+### One question about money
+The task pauses at a limit the user sets. Old pages are dropped from the chat in groups rather than one at a time, because providers only discount text that is the same from the start.
+
+### Updates are announced, not installed
+Once a day the browser reads the changelog in this repository and lights up a button. Installing automatically would need a signing identity to prove where an update came from; without one it would be a way in for attackers. This daily check is the only request the browser makes by itself, and it can be turned off.
+
+## Testing
+
+- **Unit tests** cover policy, consent, routing, bookmarks, cookie rules and settings, and run with Go's race detector.
+- **`make e2e`** drives the real app and real WebKit against local test pages, with a scripted stand-in for the AI. It includes hostile pages, hidden frames and dragging the bars.
+- **Not covered:** the behaviour of real models, and real mouse input in the browser's own interface. See [TODO](../TODO.md).
+
+## Open questions
+
+- Should bookmarks have an encrypted export with a password? It would allow moving to a new Mac, but creates a file that can be attacked anywhere.
+- Should kept sign-ins require Touch ID? Safer on a shared Mac, but it interrupts long tasks.
+- Is one answer per task for signed-out pages too broad for some people? Settings could offer "always ask for each site".
+- On Windows, should secrets use the TPM, with the same rule of no plaintext fallback?
