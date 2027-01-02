@@ -647,6 +647,9 @@ func (a *App) onEvent(e platform.Event) {
 	case platform.EvSelect:
 		go a.aboutSelection(e.Tab, e.Data)
 		return
+	case platform.EvClip:
+		go a.saveClip(e.Tab, e.Data)
+		return
 	case platform.EvNoBlock:
 		a.mu.Lock()
 		a.noBlock = true

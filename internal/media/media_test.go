@@ -146,3 +146,34 @@ func TestPlayedParts(t *testing.T) { // low quality first, out of order and some
 		t.Error("rubbish")
 	}
 }
+
+// A header that tells a length although its content follows would double it.
+func TestHeaderLosesItsLength(t *testing.T) {
+	b, _ := os.ReadFile("testdata/fi.mp4")
+	n := 0
+	for kind, at := range map[string]int{"mvhd": 16, "tkhd": 20, "mdhd": 16} {
+		for i := range b {
+			if strings.HasPrefix(string(b[i:]), kind) {
+				b[i+4+at+2] = 7
+				n++
+			}
+		}
+	}
+	undate(b)
+	for kind, at := range map[string]int{"mvhd": 16, "tkhd": 20, "mdhd": 16} {
+		for i := range b {
+			if strings.HasPrefix(string(b[i:]), kind) && string(b[i+4+at:i+8+at]) != "\x00\x00\x00\x00" {
+				t.Error(kind, b[i+4+at:i+8+at])
+			}
+		}
+	}
+	if n < 3 {
+		t.Error("found", n)
+	}
+}
+
+func TestLength(t *testing.T) {
+	if s, err := Length(context.Background(), local, "https://x.com/v/f.m3u8"); err != nil || math.Abs(s-6) > .2 {
+		t.Error(s, err)
+	}
+}

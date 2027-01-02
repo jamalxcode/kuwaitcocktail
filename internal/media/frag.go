@@ -59,10 +59,46 @@ func walk(b []byte, kind string, f func(body []byte)) {
 		switch k := string(b[4:8]); {
 		case k == kind:
 			f(b[8:n])
-		case k == "trak" || k == "mdia" || k == "traf" || k == "mvex":
+		case k == "trak" || k == "mdia" || k == "traf" || k == "mvex" || k == "minf" || k == "stbl":
 			walk(b[8:n], kind, f)
 		}
 		b = b[n:]
+	}
+}
+
+// undated takes the length out of a header whose content only follows in fragments. macOS
+// would add the two up and show a video as twice as long.
+func undated(moov []byte) {
+	split, filled := false, false
+	walk(moov, "trex", func([]byte) { split = true })
+	walk(moov, "stts", func(b []byte) { filled = filled || len(b) >= 8 && be32(b[4:]) > 0 })
+	if !split || filled {
+		return
+	}
+	for kind, at := range map[string]int{"mvhd": 16, "tkhd": 20, "mdhd": 16} {
+		walk(moov, kind, func(b []byte) {
+			at, n := at, 4
+			if len(b) > 0 && b[0] == 1 { // wider times
+				at, n = at+8, 8
+			}
+			if len(b) >= at+n {
+				clear(b[at : at+n])
+			}
+		})
+	}
+}
+
+// undate does the same for a header on its own.
+func undate(h []byte) {
+	for len(h) >= 8 {
+		n := be32(h)
+		if n < 8 || n > int64(len(h)) {
+			return
+		}
+		if string(h[4:8]) == "moov" {
+			undated(h[8:n])
+		}
+		h = h[n:]
 	}
 }
 
@@ -258,8 +294,15 @@ func Pieces(path, dir string, track int) ([]Piece, error) {
 			}
 			out = append(out, Piece{Path: name, At: p.t, Track: track})
 			for _, b := range heads[p.head] {
+				at, _ := w.Seek(0, io.SeekCurrent)
 				if err := copyBox(b); err != nil {
 					return nil, err
+				}
+				if b.kind == "moov" {
+					undated(b.inside)
+					if _, err := w.WriteAt(b.inside, at+b.head); err != nil {
+						return nil, err
+					}
 				}
 			}
 		}

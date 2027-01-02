@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.7 – 2027-01-02
+
+- **Right-click a video to save it.** *Save Video…* and *Save Only Its Sound…* are at the top of the menu, also on X and other sites that cover their videos or have a menu of their own. Hold ⇧ for the site's menu.
+- **The right video in a feed.** Where a page has several, the one you clicked is saved. *Save video* under ⌥⌘S could take another one.
+- **Better names:** who posted it, the first words and the day, when it is in a post.
+- **Saved streams have their real length.** Some, such as those of X, were shown as twice as long.
+
 ## 0.18.6 – 2027-01-02
 
 - **Two accounts at one site are no longer mixed.** With a site open in two tabs, signing in to a second account in one could bring cookies of the first into it, and the other way round. A site then could not tell who you were, and might stay at its logo. Each sign-in now stays whole, and the newest is the one that is kept.

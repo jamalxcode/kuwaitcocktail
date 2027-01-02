@@ -52,6 +52,7 @@ const (
 	EvPicked   = "picked"   // text was selected, where as JSON in fractions of the page; "" when no longer
 	EvNoCopy   = "nocopy"   // the page kept the user from selecting or copying
 	EvQuit     = "quit"     // the user quits; waits for Leave, but not for long
+	EvClip     = "clip"     // the user chose to save the video that was right-clicked
 	EvPlayed   = "played"   // data the page gave its player, while Capture is on
 )
 

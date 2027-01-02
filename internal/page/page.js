@@ -375,6 +375,48 @@
     return l.sort((a, b) => worth(b) - worth(a));
   };
 
+  // Streams this page loaded, oldest first. The browser's own list is soon full on a long feed.
+  const streams = [], heard = l => { for (const e of l) if (/\.m3u8(\?|#|$)/i.test(e.name) && !streams.includes(e.name)) { streams.push(e.name); if (streams.length > 300) streams.shift(); } };
+  try { new PerformanceObserver(l => heard(l.getEntries())).observe({ type: 'resource', buffered: true }); } catch { }
+  const over_ = e => e.parentElement || e.getRootNode?.().host || null; // the element around this one, also out of a shadow
+  const films = (kinds = /^VIDEO$/) => { const l = [], scan = r => { for (const e of r.querySelectorAll('*')) { if (e.shadowRoot) scan(e.shadowRoot); if (kinds.test(e.tagName)) l.push(e); } }; scan(document); return l; };
+  const START = '[data-testid=playButton], button[aria-label^="Play" i], [role=button][aria-label^="Play" i]';
+  // The video under a point, also when the site laid something over it, or what stands in its
+  // place until it is started. A window that merely covers it does not count.
+  const filmAt = (x, y, hit) => {
+    const up = []; for (let e = hit; e; e = over_(e)) up.push(e);
+    const near = v => { for (let e = v; e; e = over_(e)) { const i = up.indexOf(e); if (i >= 0) return i; } return 1e9; }, area = e => { const r = e.getBoundingClientRect(); return r.width * r.height; };
+    const v = films().filter(v => { const r = v.getBoundingClientRect(); return r.width >= 80 && r.height >= 50 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom && v.checkVisibility({ visibilityProperty: true }); })
+      .filter(v => { const i = near(v); return i === 0 || i < 1e9 && area(up[i]) < area(v) * 3; }).sort((a, b) => near(a) - near(b) || worth(b) - worth(a))[0];
+    if (v) return v;
+    for (const e of up.slice(0, 7)) { const r = e.getBoundingClientRect(); if (r.width > innerWidth * .95 && r.height > innerHeight * .95) break; if (r.width >= 160 && r.height >= 90 && e.querySelector('img, [style*="background-image"]') && e.querySelectorAll(START).length === 1 && e.querySelectorAll('article').length === 0) return e; }
+    return null;
+  };
+  addEventListener('contextmenu', e => {
+    if (!e.isTrusted || e.shiftKey) return; // with Shift the site's own menu comes
+    const v = filmAt(e.clientX, e.clientY, e.composedPath()[0]); if (!v) return;
+    e.stopImmediatePropagation();
+    say('clip:' + JSON.stringify({ ref: String(idOf(v)), locked: !!(v.mediaKeys || v.webkitKeys) }));
+  }, true);
+  // Long numbers and codes in an address, which a stream often shares with its picture.
+  const codes = s => (String(s).match(/[A-Za-z0-9_-]{10,}/g) || []).filter(t => !t.startsWith('eyJ') && (t.match(/\d/g) || []).length > 3);
+  const clues = v => { const l = [v.poster]; for (let e = over_(v), n = 0; e && n < 5 && e.querySelectorAll('video').length < 2; e = over_(e), n++) for (const i of e.querySelectorAll('img')) l.push(i.currentSrc || i.src); return new Set(l.flatMap(codes)); };
+  const streamsOf = v => { const mine = clues(v), l = streams.filter(s => codes(s).some(c => mine.has(c))); return { lists: l.length ? l : streams.slice(), sure: l.length > 0 }; };
+  // What to call it: who posted it, the words with it and the day, when it is in a post.
+  const named = v => {
+    for (let e = over_(v), n = 0; e && e !== document.body && n < 30 && e.querySelectorAll('video').length < 5; e = over_(e), n++) {
+      const t = e.querySelector('time'), l = (e.innerText || '').split('\n').map(clean).filter(s => s.length > 1), i = l.findIndex(s => /^@\w{2,}/.test(s));
+      if (t || i > 0) {
+        const who = i > 0 ? l[i - 1] : clean(e.querySelector('[rel=author], [itemprop=author], .author')?.innerText), said = l.slice(i + 1).filter(s => s !== who && s.length > 7 && /\p{L}{2}/u.test(s) && !/^@\w+$|^\d{1,2} \p{L}+ \d{4}$/u.test(s)), what = said.find(s => s.length > 15) || said[0] || '', day = /^\d{4}-\d\d-\d\d/.exec(t?.dateTime || '')?.[0] || '';
+        if (who || what) return [who && [...who].slice(0, 30).join(''), what && (what.length > 60 ? what.slice(0, 61).replace(/\s+\S*$/, '') : what).slice(0, 60), day].filter(Boolean).join(' - ');
+      }
+      if (/^(ARTICLE|LI|FIGURE|SECTION|MAIN)$/.test(e.tagName) && e.querySelector('p, h1, h2, h3')) break;
+    }
+    return '';
+  };
+  const sourceOf = m => { if (m.currentSrc || m.src) return m.currentSrc || m.src; const s = m.querySelector('source')?.getAttribute('src'); try { return s ? new URL(s, location.href).href : ''; } catch { return ''; } };
+  const facts = m => ({ sound: m.tagName === 'AUDIO' || (m.readyState > 0 && !m.videoWidth), src: sourceOf(m), live: !!m.srcObject && !sourceOf(m) || m.duration === Infinity, secs: isFinite(m.duration) ? m.duration : 0, locked: !!(m.mediaKeys || m.webkitKeys), high: m.videoHeight || 0 });
+
   let declining = false;
   let selling = false;
   const NO = ['#onetrust-reject-all-handler', '#CybotCookiebotDialogBodyButtonDecline', '#CybotCookiebotDialogBodyLevelButtonLevelOptinDeclineAll', '#didomi-notice-disagree-button', '.didomi-continue-without-agreeing',
@@ -766,20 +808,32 @@
     },
     // Video and sound on this page, and playlists it loaded.
     players() {
-      const out = [], lists = [], all = [], seen = new Set();
-      const scan = r => { for (const e of r.querySelectorAll('*')) { if (e.shadowRoot) scan(e.shadowRoot); if (/^(VIDEO|AUDIO)$/.test(e.tagName)) all.push(e); } };
-      scan(document);
-      const web = u => { try { return new URL(u, location.href).href; } catch { return ''; } };
-      for (const m of all) {
-        const src = m.currentSrc || m.src || web(m.querySelector('source')?.getAttribute('src') || ''), r = m.getBoundingClientRect();
+      const out = [], seen = new Set();
+      heard(performance.getEntriesByType('resource'));
+      for (const m of films(/^(VIDEO|AUDIO)$/)) {
+        const f = facts(m), src = f.src, r = m.getBoundingClientRect();
         if (!src && !m.srcObject || seen.has(src)) continue;
         seen.add(src);
-        out.push({ sound: m.tagName === 'AUDIO' || (m.readyState > 0 && !m.videoWidth), src, live: !!m.srcObject && !src || m.duration === Infinity, secs: isFinite(m.duration) ? m.duration : 0, locked: !!(m.mediaKeys || m.webkitKeys), size: Math.round(r.width * r.height), high: m.videoHeight || 0, title: clean(m.title || m.getAttribute('aria-label') || '') });
+        out.push({ ...f, ...(/^http/.test(src) ? {} : streamsOf(m)), size: Math.round(r.width * r.height), title: named(m) || clean(m.title || m.getAttribute('aria-label') || '') });
       }
-      for (const e of performance.getEntriesByType('resource')) if (/\.m3u8(\?|#|$)/i.test(e.name) && !lists.includes(e.name)) lists.push(e.name);
       for (const a of document.querySelectorAll('a[href]')) if (/\.(mp3|m4a|aac|wav|flac|ogg|oga|opus|mp4|m4v|mov|webm)(\?|#|$)/i.test(a.href) && !seen.has(a.href) && out.length < 40) { seen.add(a.href); out.push({ sound: /\.(mp3|m4a|aac|wav|flac|ogg|oga|opus)(\?|#|$)/i.test(a.href), src: a.href, link: true, secs: 0, size: 0, high: 0, title: cut(a.innerText || a.title, 80) }); }
       const og = k => document.querySelector(`meta[property="og:${k}"]`)?.content || '';
-      return { url: location.href, title: clean(og('title') || document.title), agent: navigator.userAgent, players: out, lists: lists.slice(-20) };
+      return { url: location.href, title: clean(og('title') || document.title), agent: navigator.userAgent, players: out, lists: streams.slice(-20) };
+    },
+    // The video the user right-clicked. One that has not begun is started, without sound, so
+    // that the page says where it comes from.
+    async clip({ ref }) {
+      let v = get(ref); const nap = () => new Promise(r => setTimeout(r, 150)), til = Date.now() + 9000, box = v.tagName === 'VIDEO' ? null : v;
+      if (box) { box.querySelector(START)?.click(); while (Date.now() < til && !(v = films().find(x => box.contains(x)) || (box.isConnected ? null : films().find(x => !x.paused)))) await nap(); if (!v) throw new Error('it did not start'); }
+      heard(performance.getEntriesByType('resource'));
+      const idle = v.paused, mute = v.muted, ready = () => v.readyState > 0 && (/^(http|data)/.test(sourceOf(v)) || streams.length || v.srcObject);
+      if (!ready() && !/^(http|data)/.test(sourceOf(v))) {
+        if (idle) { v.muted = true; v.play().catch(() => { }); }
+        while (Date.now() < til && !ready()) await nap();
+        if (idle) { v.pause(); v.muted = mute; }
+      }
+      const f = facts(v);
+      return { url: location.href, agent: navigator.userAgent, title: named(v) || clean(v.title || document.querySelector('meta[property="og:title"]')?.content || document.title), player: { ...f, ...(/^http/.test(f.src) ? {} : streamsOf(v)) } };
     },
     // How good a video is for the floating window: the one that plays, then the largest.
     floatable() { const v = videos()[0]; return v ? worth(v) : 0; },

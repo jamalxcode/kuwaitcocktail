@@ -80,6 +80,9 @@ func mediaPart(out string) {
 	var other string // the same server under another name, so another site
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		html := func(s string) { w.Header().Set("Content-Type", "text/html; charset=utf-8"); io.WriteString(w, s) }
+		if feed(w, r, other) {
+			return
+		}
 		switch r.URL.Path {
 		case "/file":
 			http.SetCookie(w, &http.Cookie{Name: "pass", Value: "1", Path: "/"})
@@ -253,6 +256,27 @@ func mediaPart(out string) {
 		time.Sleep(900 * time.Millisecond)
 		l := eval("[...loads.values()].at(-1).error")
 		check(strings.Contains(l, "protects"), "a protected stream is refused", l)
+
+		// Right-clicking a video, also where the site has a cover and a menu of its own.
+		native.EvalUI("closeMenu()") // a click outside an open menu only closes it
+		open("/feed")
+		time.Sleep(700 * time.Millisecond)
+		post := app.Agent.Browser.Tabs()[0].ID
+		m := menuOf(native, post, "#b", "Save Video…")
+		check(strings.HasPrefix(m, "Save Video…|Save Only Its Sound…|"), "a right-click on a video offers to save it", m)
+		sound(wait("Harbour News - The harbour opens again see it - 2026-12-31.mp4"), "6.", "va", "the one that was clicked is saved, named after its post")
+		if noProbe == nil {
+			b, _ := exec.Command("ffprobe", "-v", "error", "-show_entries", "stream=duration", "-of", "csv=p=0", filepath.Join(host.dir, "Harbour News - The harbour opens again see it - 2026-12-31.mp4")).Output()
+			check(len(strings.Fields(string(b))) == 2 && strings.Count("\n"+string(b), "\n6.")+strings.Count("\n"+string(b), "\n5.9") == 2, "and is no longer than it was", string(b))
+		}
+		menuOf(native, post, "#a", "Save Video…")
+		sound(wait("Some Radio - Another post with a film - 2026-12-30.mp4"), "6.0", "v", "the other one is another video")
+		m = menuOf(native, post, "#f", "Save Video…")
+		sound(wait("Framed.mp4"), "6.0", "v", "one in a frame of another site is saved")
+		check(eval("cur().title") == "Home", "the site’s menu stays away from videos", eval("cur().title"))
+		m = menuOf(native, post, "#words", "")
+		time.Sleep(300 * time.Millisecond)
+		check(!strings.Contains(m, "Save Video") && eval("cur().title") == "the site’s own menu", "and keeps the rest of its page", m, eval("cur().title"))
 
 		// A download opens a tab of its own, which tells how far it is.
 		open("/slow")

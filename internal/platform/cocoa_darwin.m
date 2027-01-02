@@ -164,6 +164,7 @@ static void placeTabs(Win *w);
 @property BOOL fit, quiet;         // zoomed out to its whole width; without sound
 @property CGFloat own;             // the zoom it had before
 @property(copy) NSString *without; // blockers the user lifted for this site
+@property(strong) WKFrameInfo *clipIn; // where the video is that was right-clicked; nil for the page itself
 @property BOOL capture;           // what the page feeds its player is being saved
 @property(strong) NSAlert *alert;
 @property(strong) NSTextField *field;
@@ -173,11 +174,51 @@ static void placeTabs(Win *w);
 // Page adds the AI to the menu that opens on selected text.
 @interface Page : WKWebView
 @property int ident;
+@property(strong) NSDictionary *clip; // the video under the pointer, told just before the menu opens
+@property NSTimeInterval clipAt;
 @end
+static NSString *menuPick; // what a test chooses
+static int menuToken;
 @implementation Page
+- (void)saveClip:(NSMenuItem *)i { emitJ("clip", self.ident, i.representedObject); }
 - (void)askAI:(NSMenuItem *)i { emit("select", self.ident, i.representedObject); }
 - (void)willOpenMenu:(NSMenu *)m withEvent:(NSEvent *)e {
   [super willOpenMenu:m withEvent:e];
+  [self addClip:m];
+  [self addAI:m];
+  if (!menuPick) return;
+  NSString *pick = menuPick;
+  menuPick = nil;
+  NSMenuItem *hit = nil;
+  for (NSMenuItem *i in m.itemArray)
+    if ([i.title isEqual:pick]) hit = i;
+  reply(menuToken, [[m.itemArray valueForKey:@"title"] componentsJoinedByString:@"|"], nil);
+  [NSRunLoop.mainRunLoop performInModes:@[ NSEventTrackingRunLoopMode, NSDefaultRunLoopMode ] block:^{
+    [m cancelTrackingWithoutAnimation];
+    if (hit.enabled) [NSApp sendAction:hit.action to:hit.target from:hit];
+  }];
+}
+// addClip offers to save the video the menu was opened on.
+- (void)addClip:(NSMenu *)m {
+  NSDictionary *c = self.clip;
+  self.clip = nil;
+  if (!c || NSProcessInfo.processInfo.systemUptime - self.clipAt > 2) return;
+  for (NSMenuItem *i in m.itemArray)
+    if ([i.identifier isEqual:@"WKMenuItemIdentifierDownloadMedia"]) i.hidden = YES; // ours also saves streams
+  if ([c[@"locked"] boolValue]) {
+    [m insertItem:[[NSMenuItem alloc] initWithTitle:@"This Video Is Protected by the Site" action:nil keyEquivalent:@""] atIndex:0];
+  } else {
+    int n = 0;
+    for (NSArray *x in @[ @[ @"Save Video…", @NO ], @[ @"Save Only Its Sound…", @YES ] ]) {
+      NSMenuItem *i = [[NSMenuItem alloc] initWithTitle:x[0] action:@selector(saveClip:) keyEquivalent:@""];
+      i.target = self;
+      i.representedObject = @{@"ref" : c[@"ref"] ?: @"", @"frame" : c[@"frame"] ?: @0, @"sound" : x[1]};
+      [m insertItem:i atIndex:n++];
+    }
+  }
+  [m insertItem:NSMenuItem.separatorItem atIndex:[c[@"locked"] boolValue] ? 1 : 2];
+}
+- (void)addAI:(NSMenu *)m {
   NSUInteger at = [m.itemArray indexOfObjectPassingTest:^BOOL(NSMenuItem *i, NSUInteger n, BOOL *stop) { return [i.identifier isEqual:@"WKMenuItemIdentifierCopy"]; }];
   if (at == NSNotFound || !m.itemArray[at].enabled) return; // nothing is selected
   NSMenuItem *top = [[NSMenuItem alloc] initWithTitle:@"Ask AI" action:nil keyEquivalent:@""];
@@ -408,6 +449,17 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
     if (to.length) return emitJ("newtab", _ident, @{@"url" : to, @"front" : @(front)});
     _besideAt = NSProcessInfo.processInfo.systemUptime;
     _besideFront = front;
+    return;
+  }
+  if ([m.body isKindOfClass:NSString.class] && [m.body hasPrefix:@"clip:"]) {
+    NSDictionary *d = [NSJSONSerialization JSONObjectWithData:[[m.body substringFromIndex:5] dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+    if (![d isKindOfClass:NSDictionary.class]) return;
+    NSMutableDictionary *c = [d mutableCopy];
+    _clipIn = m.frameInfo.mainFrame ? nil : m.frameInfo;
+    c[@"frame"] = _clipIn ? @(-1) : @0;
+    Page *p = (Page *)_wv;
+    p.clip = c;
+    p.clipAt = NSProcessInfo.processInfo.systemUptime;
     return;
   }
   if ([m.body isEqual:@"nocopy"]) return emit("nocopy", _ident, @"");
@@ -1816,7 +1868,7 @@ static void run(int tab, int frame, NSString *body, NSDictionary *args, WKConten
   Tab *t = tabs[@(tab)];
   if (!t) return reply(token, nil, @"that tab is closed or blank");
   WKFrameInfo *f = nil;
-  if (frame && !(f = t.frames[@(frame)])) return reply(token, nil, @"that frame is gone; read the page again");
+  if (frame && !(f = frame == -1 ? t.clipIn : t.frames[@(frame)])) return reply(token, nil, @"that frame is gone; read the page again");
   [t.wv callAsyncJavaScript:body
                   arguments:args
                     inFrame:f
@@ -2160,6 +2212,22 @@ void kcPress(double x, double y, int mods) {
     for (int i = 0; i < 2; i++)
       [NSApp postEvent:[NSEvent mouseEventWithType:i ? NSEventTypeLeftMouseUp : NSEventTypeLeftMouseDown location:p modifierFlags:mods
                                          timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:win.windowNumber context:nil eventNumber:0 clickCount:1 pressure:!i]
+               atStart:NO];
+  });
+}
+// kcMenu right-clicks at a point of a page, answers what the menu offers and chooses from it,
+// for tests.
+void kcMenu(int tab, double x, double y, const char *pick, int token) {
+  NSString *s = S(pick);
+  onMain(^{
+    WKWebView *w = tabs[@(tab)].wv;
+    if (!w) return reply(token, nil, @"no such tab");
+    menuPick = s;
+    menuToken = token;
+    NSPoint p = [w convertPoint:NSMakePoint(x, w.isFlipped ? y : w.bounds.size.height - y) toView:nil];
+    for (int i = 0; i < 2; i++)
+      [NSApp postEvent:[NSEvent mouseEventWithType:i ? NSEventTypeRightMouseUp : NSEventTypeRightMouseDown location:p modifierFlags:0
+                                         timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:w.window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:!i]
                atStart:NO];
   });
 }

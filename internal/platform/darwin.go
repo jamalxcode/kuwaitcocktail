@@ -355,6 +355,13 @@ func (cocoa) PressCmd(x, y float64, shift bool) {
 	}
 	C.kcPress(C.double(x), C.double(y), C.int(mods))
 }
+
+// Menu right-clicks in a page, returns what the menu offers and chooses pick, for tests.
+func (cocoa) Menu(ctx context.Context, tab int, x, y float64, pick string) (string, error) {
+	return await(ctx, func(t C.int) {
+		with(pick, func(p *C.char) { C.kcMenu(C.int(tab), C.double(x), C.double(y), p, t) })
+	})
+}
 func (cocoa) Hover(tab int, x, y float64) {
 	C.kcHover(C.int(tab), C.double(x), C.double(y))
 }

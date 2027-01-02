@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"mime"
 	"net"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -35,6 +37,8 @@ type found struct {
 	Host  string  `json:"host"`
 
 	src, page, agent string
+	lists            []string // streams it may be, oldest first
+	sure             bool     // they are this video's own
 	tab, box, frame  int
 }
 
@@ -98,37 +102,19 @@ func (a *App) findMedia(win int) {
 					Sound, Live, Locked, Link bool
 					Secs                      float64
 					Size, High                int
+					Lists                     []string
+					Sure                      bool
 				}
 			}
 			if c.Call(ctx, t.ID, f, "players", map[string]any{}, &p) != nil {
 				continue
 			}
 			for _, x := range p.Players {
-				k := found{Title: x.Title, Sound: x.Sound, Secs: x.Secs, High: x.High, src: x.Src, page: p.URL, agent: p.Agent, tab: t.ID, box: t.container, frame: f}
+				k := found{Title: x.Title, Sound: x.Sound, Secs: x.Secs, High: x.High, src: x.Src, page: p.URL, agent: p.Agent, tab: t.ID, box: t.container, frame: f, lists: x.Lists, sure: x.Sure}
 				if k.Title == "" {
 					k.Title = t.Title
 				}
-				switch {
-				case x.Locked:
-					k.Kind = "locked"
-				case playlistURL.MatchString(x.Src):
-					k.Kind = "stream"
-				case strings.HasPrefix(x.Src, "http"):
-					k.Kind = "file"
-				case x.Live:
-					k.Kind = "live"
-				case strings.HasPrefix(x.Src, "data:"):
-					k.Kind = "file"
-				case len(p.Lists) > 0: // the site asked for the main playlist first
-					k.Kind, k.src = "stream", p.Lists[0]
-				default:
-					k.Kind = "played"
-				}
-				if u, err := url.Parse(k.src); err == nil && u.Host != "" {
-					k.Host = u.Hostname()
-				} else {
-					k.Host = privacy.Site(t.URL)
-				}
+				k.sort(x.Locked, x.Live)
 				if x.Link || x.Secs > 0 || x.Size > 0 || k.Kind != "played" {
 					l = append(l, k)
 				}
@@ -153,6 +139,148 @@ func (a *App) findMedia(win int) {
 		l = []found{}
 	}
 	a.toWin(win, "media", map[string]any{"list": l, "busy": busy, "pictures": pics})
+}
+
+// sort tells how a video can be saved, and from where.
+func (k *found) sort(locked, live bool) {
+	switch {
+	case locked:
+		k.Kind = "locked"
+	case playlistURL.MatchString(k.src):
+		k.Kind = "stream"
+	case strings.HasPrefix(k.src, "http"):
+		k.Kind = "file"
+	case live:
+		k.Kind = "live"
+	case strings.HasPrefix(k.src, "data:"):
+		k.Kind = "file"
+	case len(k.lists) > 0: // which of them is settled when it is saved
+		k.Kind, k.src = "stream", k.lists[0]
+	default:
+		k.Kind = "played"
+	}
+	k.Host = privacy.Site(k.page)
+	if u, err := url.Parse(k.src); err == nil && u.Host != "" {
+		k.Host = u.Hostname()
+	}
+}
+
+// saveClip saves the video the user right-clicked.
+func (a *App) saveClip(tab int, data string) {
+	var d struct {
+		Ref   string
+		Frame int
+		Sound bool
+	}
+	a.mu.Lock()
+	t := a.get(tab)
+	if json.Unmarshal([]byte(data), &d) != nil || t == nil {
+		a.mu.Unlock()
+		return
+	}
+	win, box := a.winOf(t).id, t.container
+	a.mu.Unlock()
+	end := a.working(win, "clip", "film", tab, "Finding this video…")
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+	var p struct {
+		URL, Title, Agent string
+		Player            struct {
+			Src                       string
+			Sound, Live, Locked, Sure bool
+			Secs                      float64
+			High                      int
+			Lists                     []string
+		}
+	}
+	if err := (control{a}).Call(ctx, tab, d.Frame, "clip", map[string]any{"ref": d.Ref}, &p); err != nil {
+		end(false)
+		a.toWin(win, "notice", tip("need film", "This video can’t be read yet. Start playing it, then right-click it again"))
+		return
+	}
+	x := p.Player
+	c := found{Title: p.Title, Secs: x.Secs, High: x.High, src: x.Src, page: p.URL, agent: p.Agent, tab: tab, box: box, frame: d.Frame, lists: x.Lists, sure: x.Sure}
+	c.sort(x.Locked, x.Live)
+	c = a.pinned(ctx, c)
+	end(true)
+	switch c.Kind {
+	case "locked":
+		a.toWin(win, "notice", tip("bad film", "The site protects this video. It can’t be saved"))
+	case "live":
+		a.toWin(win, "notice", tip("need film", "This is live, so it can’t be saved. You can record it instead").with("Record…", map[string]any{"cmd": "media"}))
+	default:
+		a.saveFound(c, d.Sound)
+	}
+}
+
+var (
+	codeIn  = regexp.MustCompile(`[A-Za-z0-9_-]{10,}`)
+	digitIn = regexp.MustCompile(`\d`)
+)
+
+// streamsIn keeps the first address of every stream: a player asks for its main playlist
+// before those of each quality, which share a number or code with it.
+func streamsIn(lists []string) (out []string) {
+	of := map[string]bool{}
+	for _, l := range lists {
+		known, codes := false, []string{}
+		for _, c := range codeIn.FindAllString(l, -1) {
+			if !strings.HasPrefix(c, "eyJ") && len(digitIn.FindAllString(c, 4)) == 4 {
+				codes = append(codes, c)
+				known = known || of[c]
+			}
+		}
+		for _, c := range codes {
+			of[c] = true
+		}
+		if !known {
+			out = append(out, l)
+		}
+	}
+	return
+}
+
+// pinned finds which stream a player shows when its page loaded several: the one that is
+// as long as the video.
+func (a *App) pinned(ctx context.Context, c found) found {
+	if c.Kind != "stream" || len(c.lists) == 0 {
+		return c
+	}
+	l := streamsIn(c.lists)
+	use := func(u string) found {
+		c.src, c.lists = u, nil
+		if p, err := url.Parse(u); err == nil {
+			c.Host = p.Hostname()
+		}
+		return c
+	}
+	if len(l) == 1 {
+		return use(l[0])
+	}
+	l = l[max(0, len(l)-24):]
+	secs, get := make([]float64, len(l)), a.getter(c)
+	var wg sync.WaitGroup
+	for i, u := range l {
+		wg.Go(func() { secs[i], _ = media.Length(ctx, get, u) })
+	}
+	wg.Wait()
+	best := 1.5 // seconds apart at most
+	for _, s := range secs {
+		if s > 0 && c.Secs > 0 {
+			best = min(best, math.Abs(s-c.Secs))
+		}
+	}
+	for i, s := range secs {
+		if s > 0 && c.Secs > 0 && best < 1.5 && math.Abs(s-c.Secs) <= best+.05 {
+			return use(l[i])
+		}
+	}
+	if c.sure {
+		return use(l[0])
+	}
+	c.Kind, c.src, c.lists = "played", "", nil
+	c.Host = privacy.Site(c.page)
+	return c
 }
 
 var unsafeName = regexp.MustCompile(`[/:\\\x00-\x1f\x{202a}-\x{202e}\x{2066}-\x{2069}]+`)
@@ -188,6 +316,13 @@ func (a *App) saveMedia(win, id int, sound bool) {
 	}
 	c := w.clips[id]
 	a.mu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	c = a.pinned(ctx, c)
+	cancel()
+	a.saveFound(c, sound)
+}
+
+func (a *App) saveFound(c found, sound bool) {
 	ext := ".mp4"
 	if sound {
 		ext = ".m4a"

@@ -41,6 +41,7 @@ type segment struct {
 	initFrom  int64
 	initN     int64
 	breakHere bool // the clock starts over
+	secs      float64
 }
 
 type variant struct {
@@ -114,6 +115,9 @@ func parse(text, base string) (vars []variant, audio map[string]string, segs []s
 			cur.init = fmt.Sprint(cur.initURL, "#", cur.initFrom, "+", cur.initN)
 		case "#EXT-X-BYTERANGE":
 			cur.from, cur.n = byteRange(val, last)
+		case "#EXTINF":
+			s, _, _ := strings.Cut(val, ",")
+			cur.secs, _ = strconv.ParseFloat(strings.TrimSpace(s), 64)
 		case "#EXT-X-DISCONTINUITY":
 			cur.breakHere = len(segs) > 0
 		case "#EXT-X-ENDLIST":
@@ -131,7 +135,7 @@ func parse(text, base string) (vars []variant, audio map[string]string, segs []s
 			cur.url = abs(l)
 			segs = append(segs, cur)
 			last = cur.from + cur.n
-			cur.from, cur.n, cur.breakHere = 0, 0, false
+			cur.from, cur.n, cur.breakHere, cur.secs = 0, 0, false, 0
 		}
 	}
 	if len(vars) == 0 && len(segs) == 0 {
@@ -156,6 +160,18 @@ func playlist(ctx context.Context, get Get, u string) ([]variant, map[string]str
 		return nil, nil, nil, err
 	}
 	return parse(string(b), u)
+}
+
+// Length returns how many seconds a stream takes, to tell which of several a player shows.
+func Length(ctx context.Context, get Get, u string) (secs float64, err error) {
+	vars, _, segs, err := playlist(ctx, get, u)
+	if err == nil && len(vars) > 0 {
+		_, _, segs, err = playlist(ctx, get, vars[0].url)
+	}
+	for _, s := range segs {
+		secs += s.secs
+	}
+	return secs, err
 }
 
 // HLS saves a stream in dir, in the best quality offered, or only its sound if the site
@@ -308,6 +324,7 @@ func join(ctx context.Context, get Get, segs []segment, base string, step func(i
 					if err != nil {
 						return nil, err
 					}
+					undate(h)
 					if _, err := f.Write(h); err != nil {
 						return nil, err
 					}

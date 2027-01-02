@@ -98,6 +98,34 @@ func ctxFor(seconds int) context.Context {
 	return ctx
 }
 
+// clipLive right-clicks each video of a page in turn and saves it.
+func clipLive(ctx context.Context, host platform.Host, app *browser.App, id int, dir string) {
+	ctx = context.Background()
+	os.MkdirAll(dir, 0o755)
+	for n := range 3 {
+		app.HandleUI(fmt.Sprintf(`{"cmd":"activate","tab":%d}`, id)) // the list of downloads came to the front
+		s, err := host.RunScript(ctx, id, fmt.Sprintf("const v=document.querySelectorAll('video')[%d];if(!v)return 0;v.scrollIntoView({block:'center'});await new Promise(r=>setTimeout(r,3000));const r=v.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/3,v.duration]", n))
+		var at []float64
+		if json.Unmarshal([]byte(s), &at) != nil || len(at) < 2 {
+			fmt.Println("no more videos", s, err)
+			return
+		}
+		menu, err := host.(interface {
+			Menu(context.Context, int, float64, float64, string) (string, error)
+		}).Menu(ctx, id, at[0], at[1], "Save Video…")
+		fmt.Println("video", n, at, "menu:", menu, err)
+		had := 0
+		for range 200 { // until it is there
+			time.Sleep(200 * time.Millisecond)
+			if l, _ := os.ReadDir(dir); len(l) > n {
+				had = len(l)
+				break
+			}
+		}
+		fmt.Println("files:", had)
+	}
+}
+
 // live opens real sites (no AI) and saves what the agent would read and see.
 func live(urls []string, out string) {
 	dir, _ := os.MkdirTemp("", "kc-live")
@@ -107,7 +135,7 @@ func live(urls []string, out string) {
 		fmt.Println(err)
 		os.Exit(1)
 	}
-	app := browser.New(host, st, memory{}, "http://127.0.0.1:1")
+	app := browser.New(saving{host, os.Getenv("KC_CLIP")}, st, memory{}, "http://127.0.0.1:1")
 	app.Reads = platform.Languages()
 	if os.Getenv("KC_PLAIN") != "" { // to see whether blocking is what breaks a site
 		st.Update(func(s *settings.Settings) { s.BlockTrackers, s.BlockAds = false, false })
@@ -126,7 +154,14 @@ func live(urls []string, out string) {
 					id := b.Open(u, false)
 					b.Settle(ctx, id)
 					took := time.Since(began)
-					time.Sleep(6 * time.Second) // swaps of language and banners come a little later
+					time.Sleep(6 * time.Second)                   // swaps of language and banners come a little later
+					if want := os.Getenv("KC_CLIP"); want != "" { // right-click the nth video and save it in that folder
+						clipLive(ctx, host, app, id, want)
+					}
+					if js := os.Getenv("KC_JS"); js != "" { // what a page is made of
+						s, err := host.RunScript(ctx, id, js)
+						fmt.Println(i, s, err)
+					}
 					var s struct {
 						Title, URL, Text string
 						Total            int
