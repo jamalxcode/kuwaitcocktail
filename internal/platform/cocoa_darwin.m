@@ -2299,6 +2299,15 @@ void kcPress(double x, double y, int mods) {
                atStart:NO];
   });
 }
+// kcPoint moves the pointer over a point of the interface, for tests.
+void kcPoint(double x, double y) {
+  onMain(^{
+    WKWebView *w = keyWin().ui;
+    NSPoint p = NSMakePoint(x, w.window.contentView.bounds.size.height - y);
+    [w mouseDragged:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDragged location:p modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+                                   windowNumber:w.window.windowNumber context:nil eventNumber:0 clickCount:0 pressure:1]]; // see kcHover
+  });
+}
 // kcMenu right-clicks at a point of a page, answers what the menu offers and chooses from it,
 // for tests.
 void kcMenu(int tab, double x, double y, const char *pick, int token) {

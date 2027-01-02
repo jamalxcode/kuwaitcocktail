@@ -20,7 +20,7 @@ function untoast() {
 function placeToast() {
   const e = $('#toast'); if (!e.classList.contains('in') || e.hidden) return;
   e.style.maxWidth = Math.min(520, area.width - 16) + 'px';
-  const u = $('#url').getBoundingClientRect(), w = e.offsetWidth, h = e.offsetHeight, heads = [...document.querySelectorAll('#page header, .pbar')].filter(x => x.checkVisibility()).map(x => x.getBoundingClientRect()).filter(b => b.height && b.top < area.top + 60);
+  const u = $('#url').getBoundingClientRect(), w = e.offsetWidth, h = e.offsetHeight, heads = [...document.querySelectorAll('#page header, .pbar')].filter(x => x.checkVisibility()).map(x => { const b = x.getBoundingClientRect(); return { top: b.top, bottom: b.bottom - (x.dataset.pane ? UNDER : 0) }; }).filter(b => b.bottom > b.top && b.top < area.top + 60);
   const x = Math.round(Math.max(area.left + 8, Math.min(u.left + u.width / 2 - w / 2, area.right - w - 8))), y = Math.round(Math.max(area.top, ...heads.map(b => b.bottom)) + 10);
   Object.assign(e.style, { left: x + 'px', top: y + 'px' }); // also when a bar above has come or gone, and it stays where it was on the page
   const to = [x - area.left, y - area.top, w, h].join(); if (to === toastAt) return; toastAt = to;

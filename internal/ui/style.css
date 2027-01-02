@@ -119,14 +119,22 @@ kbd { font: inherit; font-size: 12px; color: var(--dim); margin-left: auto; padd
 #rim[hidden] { display: block !important; visibility: hidden; }
 /* several tabs at once; the one in use has a ring in its colour */
 .pane { position: absolute; border-radius: 10px; pointer-events: none; z-index: 1; box-shadow: var(--sunk); } .pane.on { box-shadow: var(--sunk), 0 0 0 2.5px var(--c); }
-.pbar { position: absolute; z-index: 2; display: flex; align-items: center; gap: 2px; padding: 0 3px 0 5px; border-radius: 8px; container: pbar / inline-size; color: var(--dim); font-size: 12px; cursor: grab; overflow: hidden; user-select: none; -webkit-user-select: none; background: linear-gradient(light-dark(#fff, #2a5560), light-dark(#e6ecec, #1b3d46)); box-shadow: 0 1px 2px #0004, inset 0 1px 0 #ffffff80; }
-.pbar.on { color: var(--ink); font-weight: 600; background: linear-gradient(color-mix(in srgb, var(--c) 10%, light-dark(#fff, #2a5560)), color-mix(in srgb, var(--c) 24%, light-dark(#e6ecec, #1b3d46))); }
-.pbar.held { opacity: .55; cursor: grabbing; } .pbar.to { box-shadow: 0 0 0 2.5px var(--accent); color: var(--ink); }
-.pbar span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin: 0 4px; }
-.pbar button { width: 21px; height: 21px; border-radius: 6px; display: grid; place-items: center; flex: none; color: inherit; } .pbar button[hidden] { display: none; } .pbar button:hover { background: var(--hover); color: var(--ink); } .pbar button.on { color: var(--accent); } .pbar button:disabled { opacity: .3; }
-.pbar button svg { width: 13px; height: 13px; } .pf { flex: none; display: grid; margin-left: 3px; } .pf > * { width: 15px !important; height: 15px !important; font-size: 9px !important; }
-.pbar .fav { margin: 0; border-radius: 4px; display: grid; place-items: center; font-weight: 700; color: #fff; font-style: normal; }
-@container pbar (max-width: 275px) { .wide { display: none !important; } } @container pbar (max-width: 215px) { .roomy { display: none !important; } }
+/* A bar and its page are one card, with a line in the site's color between them. The bar goes on beneath the round corners of the page. */
+.pbar { --line2: color-mix(in srgb, var(--c) 45%, light-dark(#c3d0ce, #2c525b)); --tint: 7%; position: absolute; z-index: 0; display: flex; align-items: center; gap: 7px; padding: 0 7px 13px 9px; border-radius: 13px; container: pbar / inline-size; color: var(--dim); font-size: 13px; cursor: grab; user-select: none; -webkit-user-select: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 28%, light-dark(#0c2a3130, #ffffff26)), inset 0 2px 0 light-dark(#ffffffb0, #ffffff1c);
+  background: linear-gradient(transparent calc(100% - 13px), var(--line2) 0), linear-gradient(color-mix(in srgb, var(--c) var(--tint), light-dark(#fff, #2a5560)), color-mix(in srgb, var(--c) calc(var(--tint) * 2.6), light-dark(#eef3f2, #1b3d46))); }
+.pbar.on { --tint: 11%; --line2: var(--c); color: var(--ink); font-weight: 600; }
+.pbar.held { opacity: .55; cursor: grabbing; } .pbar.to { box-shadow: inset 0 0 0 2.5px var(--accent); color: var(--ink); }
+.pbar span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pf { flex: none; display: grid; } .pf > * { width: 19px !important; height: 19px !important; font-size: 11px !important; } .pbar .fav { margin: 0; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; font-style: normal; }
+.seg, .pbar .shut { flex: none; height: 26px; border-radius: 13px; color: light-dark(#234a42, #e3f0ee); background: light-dark(#fff, #173840); box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 30%, light-dark(#c9d6d3, #ffffff30)), 0 2.5px 0 1px color-mix(in srgb, var(--c) 24%, light-dark(#b9c8c4, #061519)), 0 4px 7px #0002; }
+.seg { display: flex; overflow: hidden; } .seg button { position: relative; width: 31px; height: 26px; border-radius: 0; display: grid; place-items: center; color: inherit; transition: background .12s; } .seg button[hidden] { display: none; }
+.seg button::before { content: ''; position: absolute; left: -.5px; top: 6px; bottom: 6px; width: 1px; background: light-dark(#0c2a3126, #ffffff2e); } .seg button:hover { background: color-mix(in srgb, var(--c) 20%, transparent); } .seg button:active { background: color-mix(in srgb, var(--c) 34%, transparent); } .seg button.on { color: var(--accent); }
+.pbar .shut { width: 26px; display: grid; place-items: center; color: light-dark(#d6393a, #ff8f8a); transition: background .12s, color .12s; } .pbar .shut:hover { background: #d92d33; color: #fff; } .pbar .shut:active { background: #b31f26; }
+.seg svg, .shut svg { width: 15px; height: 15px; stroke-width: 1.7; } .dots svg { stroke-width: 2.9; } .pbar button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* In a narrow one the rest is in the menu. */
+@container pbar (max-width: 290px) { .wide { display: none !important; } } @container pbar (max-width: 190px) { .roomy { display: none !important; } }
+.pbar button.held { box-shadow: none; } .pbar .shut.held { box-shadow: 0 0 0 1px #b31f26; }
+#bub.say { padding: 7px 12px 8px; max-width: 250px; pointer-events: none; }
 .edge { position: absolute; z-index: 3; cursor: col-resize; border-radius: 4px; } .edge.down { cursor: row-resize; } .edge:hover, .edge.held { background: color-mix(in srgb, var(--accent) 65%, transparent); }
 .pane .rest { box-shadow: var(--sunk); position: absolute; inset: 0; z-index: -1; border-radius: 10px; background: var(--panel); pointer-events: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; color: var(--dim); } .rest img { width: 56px; height: 56px; }
 #glow { position: absolute; border-radius: 12px; pointer-events: none; background: linear-gradient(90deg, #ffc21a, #ff7a1a, #e0244f, #a3d92f, #ffc21a) 0 0/300% 100%; animation: flow 4s linear infinite; }

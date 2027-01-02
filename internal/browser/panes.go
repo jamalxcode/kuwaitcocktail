@@ -235,7 +235,7 @@ func (a *App) views() []platform.View { return a.viewsOf(a.window) } // call wit
 
 func (a *App) viewsOf(w *window) []platform.View { v, _ := a.laidOut(w); return v }
 
-const barHeight = 30 // the strip over each of several pages, with its name and buttons
+const barHeight = 40 // the strip over each of several pages, with its name and buttons
 
 // laidOut gives the tabs on screen and the edges between them. Call with mu held.
 func (a *App) laidOut(w *window) (out []platform.View, edges []edge) {

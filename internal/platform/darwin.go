@@ -356,6 +356,7 @@ func (cocoa) Copy(s string) { with(s, func(c *C.char) { C.kcCopy(c) }) }
 
 // Press clicks at a point of the window the way the user would, for tests.
 func (cocoa) Press(x, y float64) { C.kcPress(C.double(x), C.double(y), 0) }
+func (cocoa) Point(x, y float64) { C.kcPoint(C.double(x), C.double(y)) }
 func (cocoa) Drag(x, y, x2, y2 float64) {
 	C.kcDrag(C.double(x), C.double(y), C.double(x2), C.double(y2))
 }

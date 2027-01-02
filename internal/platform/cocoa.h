@@ -51,6 +51,7 @@ void kcCall(int tab, int frame, const char *fn, const char *args, int token);
 void kcScript(int tab, const char *body, int token);
 void kcFrames(int tab, int token);
 void kcShot(int tab, int token);
+void kcPoint(double x, double y);
 void kcMouse(int tab, double x, double y, int clicks);
 void kcPress(double x, double y, int mods);
 void kcDrag(double x, double y, double x2, double y2);

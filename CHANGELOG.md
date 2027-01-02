@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.20.0 – 2027-01-02
+
+- **New buttons above each page** when several are shown: one floating group, with *Close* apart from it. The button under the pointer lights up, and *Close* turns red. After 0.4 seconds a note says what a button does.
+- *Make big* is now *Maximize*, and its sign changes to *Restore* while a page fills the space.
+- In narrow boxes, buttons that do not fit move into the ⋯ menu. *Back* and *Reload* are there too.
+- Bar and page now look like one card, with a line in the site's color between them.
+
 ## 0.19.2 – 2027-01-02
 
 - No more empty box below a message. When a bar came in above the page while a message was showing, such as the bookmark bar at the start, the space made for the message moved down without it. The same is fixed for menus.

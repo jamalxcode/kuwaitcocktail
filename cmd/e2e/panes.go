@@ -31,6 +31,7 @@ func panesChecks(r *rig) {
 	hand := r.host.(interface {
 		Press(x, y float64)
 		Drag(x, y, x2, y2 float64)
+		Point(x, y float64)
 	})
 	wait := func(ms int) { time.Sleep(time.Duration(ms) * time.Millisecond) }
 	until := func(js string) bool {
@@ -119,10 +120,57 @@ func panesChecks(r *rig) {
 	r.host.EvalUI("document.querySelector('.edge').dispatchEvent(new MouseEvent('dblclick'))")
 	check(until("panes.every(p => p.w === .5 && p.h === .5)"), "a double-click makes all the same", r.peek("JSON.stringify(panes)"))
 
+	// The buttons above a page: what each does is told after 400 ms, and narrow ones put some away.
+	over := func(b, kind string) {
+		r.host.EvalUI(bar("c", b) + ".dispatchEvent(new PointerEvent('" + kind + "'))")
+	}
+	over("at.fit", "pointerenter")
+	wait(250)
+	early := r.peek("bubFor")
+	check(early == "" && until("bubFor === 'say' && $('#bub').innerText.includes('Shows the full width')"), "what a button does is told after a moment", early, r.peek("$('#bub').innerText"))
+	if d := os.Getenv("KC_PICS"); d != "" {
+		ahead()
+		picture(d + "/say.png")
+	}
+	over("at.fit", "pointerleave")
+	check(r.peek("bubFor + $('#bub').hidden") == "true", "and goes with the pointer")
+	over("at.fit", "pointerenter")
+	over("at.fit", "pointerleave")
+	wait(500)
+	check(r.peek("bubFor") == "", "passing over it tells nothing", r.peek("bubFor"))
+	shows := func(w int) string {
+		r.host.EvalUI(fmt.Sprintf("%s.style.width = '%dpx'", bar("c", "e"), w))
+		return r.peek("['fit', 'more', 'window', 'big', 'x'].filter(n => " + bar("c", "at") + "[n].checkVisibility()).join()")
+	}
+	check(shows(400) == "fit,more,window,big,x" && shows(260) == "more,big,x" && shows(170) == "more,x", "in narrow ones the rest is in the menu", shows(400), shows(260), shows(170))
+	if d := os.Getenv("KC_PICS"); d != "" {
+		picture(d + "/narrow.png")
+	}
+	r.host.EvalUI("layout()")
+	x, y = point(bar("c", "at.x"))
+	hand.Point(x, y)
+	check(until("getComputedStyle("+bar("c", "at.x")+").backgroundColor === 'rgb(217, 45, 51)'"), "Close turns red under the pointer", r.peek("getComputedStyle("+bar("c", "at.x")+").backgroundColor"))
+	if d := os.Getenv("KC_PICS"); d != "" {
+		picture(d + "/red.png")
+		r.host.EvalUI("document.documentElement.style.colorScheme = 'dark'")
+		wait(300)
+		picture(d + "/dark.png")
+		r.host.EvalUI("document.documentElement.style.colorScheme = ''")
+	}
+	x, y = point(bar("c", "at.more"))
+	hand.Point(x, y)
+	check(until("getComputedStyle("+bar("c", "at.more")+").backgroundColor !== 'rgba(0, 0, 0, 0)'"), "other buttons light up")
+	shape := "(" + bar("c", "at.big") + ".querySelector('path').getAttribute('d') === SIGNS.small) + " + bar("c", "at.big") + ".ariaLabel"
+	check(r.peek(shape) == "falseMaximize", "a page can be maximized", r.peek(shape))
+
 	press(bar("c", "at.big"))
 	check(until("bigOn && panes.length === 1 && active === "+fmt.Sprint(ids["c"])), "one page can fill the space", r.peek("JSON.stringify(panes)"))
 	wait(300)
 	shot(r.host, 0, r.out+"/panes-big.jpg")
+	check(r.peek(shape) == "trueRestore", "the button then restores", r.peek(shape))
+	if d := os.Getenv("KC_PICS"); d != "" {
+		picture(d + "/big.png")
+	}
 	press(bar("c", "at.big"))
 	check(until("!bigOn && panes.length === 4"), "and go back", r.peek("JSON.stringify(panes)"))
 
@@ -146,7 +194,7 @@ func panesChecks(r *rig) {
 	r.ui("paneSwap", "tab", ids["a"], "id", ids["b"])
 	check(until("$('#toast').classList.contains('in') && $('#toast').textContent.includes('kept in place')"), "a page kept in place says so", r.peek("$('#toast').outerHTML"))
 	wait(400)
-	check(r.peek("(() => { const t = $('#toast').getBoundingClientRect(), u = $('#url').getBoundingClientRect(), p = Math.min(...[...document.querySelectorAll('.pbar')].map(b => b.getBoundingClientRect().bottom)); return t.top > u.bottom && t.top > p && t.left >= area.left && t.right <= area.right && $('#toast').classList.contains('need') })()") == "true", "the message leaves the address bar free", r.peek("JSON.stringify([$('#toast').getBoundingClientRect(), $('#url').getBoundingClientRect()])"))
+	check(r.peek("(() => { const t = $('#toast').getBoundingClientRect(), u = $('#url').getBoundingClientRect(), p = Math.min(...[...document.querySelectorAll('.pbar')].map(b => b.getBoundingClientRect().bottom - UNDER)); return t.top > u.bottom && t.top > p && t.left >= area.left && t.right <= area.right && $('#toast').classList.contains('need') })()") == "true", "the message leaves the address bar free", r.peek("JSON.stringify([$('#toast').getBoundingClientRect(), $('#url').getBoundingClientRect()])"))
 	if d := os.Getenv("KC_PICS"); d != "" {
 		ahead()
 		picture(d + "/toast.png")
@@ -202,13 +250,17 @@ func panesChecks(r *rig) {
 	page(ids["b"], "(document.querySelector('video').pause(), 1)")
 
 	page(ids["a"], "(window.mark = 1)")
-	press(bar("a", "at.re"))
+	pick := func(what string) {
+		press(bar("a", "at.more"))
+		r.host.EvalUI("[...document.querySelectorAll('#pop button')].find(b => b.textContent === '" + what + "').click()")
+	}
+	pick("Reload")
 	wait(600)
-	check(page(ids["a"], "typeof window.mark") == `"undefined"`, "a page is loaded again from its bar")
+	check(page(ids["a"], "typeof window.mark") == `"undefined"`, "a page is loaded again from its menu")
 	r.host.Navigate(ids["a"], srv.URL+"/e")
 	check(until("tabOf("+fmt.Sprint(ids["a"])+").title === 'Page e'"), "it goes on")
-	press(bar("a", "at.back"))
-	check(until("tabOf("+fmt.Sprint(ids["a"])+").title === 'Page a'"), "and back from its bar")
+	pick("Back")
+	check(until("tabOf("+fmt.Sprint(ids["a"])+").title === 'Page a'"), "and back from its menu")
 
 	press(bar("c", "at.x"))
 	check(until("panes.length === 2"), "a page is closed from its bar", order())
