@@ -969,10 +969,24 @@
     },
     // The video a page is about, once it has begun to load.
     async main() { for (let n = 0; n < 60; n++) { const v = videos()[0]; if (v) return String(idOf(v)); await new Promise(r => setTimeout(r, 200)); } return ''; },
+    // The address of the file, where a page names it beside a player fed in parts (TikTok).
+    // The best there is; a video further down the feed has its own page, which names it too.
+    async given({ src, secs }) {
+      const KEY = '__UNIVERSAL_DATA_FOR_REHYDRATION__', here = document.getElementById(KEY)?.textContent; if (!here) return '';
+      const l = videos(), v = l.find(v => src && sourceOf(v) === src) || l.find(v => secs && Math.abs(v.duration - secs) < .5), id = (v?.closest('[id^=xgwrapper]')?.id || location.pathname).match(/\d{15,}/)?.[0]; if (!id) return '';
+      const read = t => {
+        let it; try { it = JSON.parse(t).__DEFAULT_SCOPE__['webapp.video-detail'].itemInfo.itemStruct; } catch { } if (it?.id !== id) return '';
+        const best = (it.video?.bitrateInfo || []).map(b => b.PlayAddr).filter(p => /^https?:/.test(p?.UrlList?.[0])).sort((a, b) => b.Width * b.Height - a.Width * a.Height || b.DataSize - a.DataSize)[0];
+        return best?.UrlList[0] || it.video?.playAddr || '';
+      };
+      const now = read(here); if (now) return now;
+      try { const t = await (await fetch(`/@_/video/${id}`, { signal: AbortSignal.timeout(8000) })).text(), at = t.indexOf('>', t.indexOf(`id="${KEY}"`)) + 1; return read(t.slice(at, t.indexOf('</script>', at))); } catch { return ''; }
+    },
     // Brings a player to load all it has, from the start and without sound: as soon as a part
     // is there it goes to the end of it. Another length than expected is an advertisement.
     hasten({ secs }) {
-      const v = videos().find(v => !/^(http|data)/.test(sourceOf(v)) && isFinite(v.duration)); if (!v) return { end: 0, all: 0 };
+      const far = v => secs ? Math.abs(v.duration - secs) : 0, v = videos().filter(v => !/^(http|data)/.test(sourceOf(v)) && isFinite(v.duration)).sort((a, b) => far(a) - far(b))[0]; if (!v) return { end: 0, all: 0 }; // the next ones may be loading already
+      if (hurried && hurried.v !== v) { hurried.v.playbackRate = 1; hurried.v.muted = hurried.mute; hurried = null; }
       if (!hurried) hurried = { v, mute: v.muted }; v.muted = true;
       if (hurried.src !== v.currentSrc) { hurried.src = v.currentSrc; if (v.currentTime > 1) v.currentTime = 0; }
       if (v.paused && !v.ended) v.play().catch(() => { });
@@ -980,7 +994,7 @@
       for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + .3 && v.buffered.end(i) >= v.currentTime - .3) end = v.buffered.end(i);
       const ours = !secs || Math.abs(v.duration - secs) < 3, done = ours && end > v.duration - .6;
       if (!done && !v.seeking && end - v.currentTime > 3) v.currentTime = end - 1.5;
-      return { end: ours ? end : 0, all: ours ? v.duration : 0, done };
+      return { end: ours ? end : 0, all: ours ? v.duration : 0, done, src: v.currentSrc };
     },
     // Afterwards the page is as the user left it.
     rest({ at }) { const h = hurried; hurried = null; if (!h) return; h.v.pause(); h.v.playbackRate = 1; h.v.muted = h.mute; h.v.currentTime = at || 0; },

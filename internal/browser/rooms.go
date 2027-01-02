@@ -324,7 +324,7 @@ func (a *App) Doze(now time.Time) {
 	}
 	going := false // a download may belong to its page
 	for _, d := range a.loads {
-		going = going || strings.Contains(string(d), `"state":"going"`)
+		going = going || underway(d)
 	}
 	for _, t := range a.tabs {
 		if wait > 0 && !going && now.Sub(t.seen) >= wait && t.container != 0 && !t.asleep && t.Term == "" && !t.Once && !t.Loading && !t.pending && t.Err == "" && t.dialog == "" &&

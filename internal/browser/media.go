@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"math"
 	"mime"
 	"net"
@@ -41,6 +40,7 @@ type found struct {
 	sure             bool     // they are this video's own
 	at               float64  // how far the user had watched
 	own              bool     // its tab was opened only to save it
+	once             bool     // from a private tab
 	tab, box, frame  int
 }
 
@@ -53,12 +53,6 @@ type saver struct {
 	torrent *offer
 }
 
-type job struct {
-	stop context.CancelFunc
-	path string
-	over bool
-}
-
 // capture keeps what a page feeds its player.
 type capture struct {
 	found
@@ -69,6 +63,8 @@ type capture struct {
 	files map[int64]*fed
 	got   int64
 	drm   bool
+	src   string  // of the player that shows it
+	all   float64 // how long that says it is
 	part  float64 // how much of it is there
 	told  time.Time
 }
@@ -76,6 +72,7 @@ type capture struct {
 type fed struct {
 	f    *os.File
 	kind string
+	src  string // of the player it was for
 	n    int64
 }
 
@@ -113,7 +110,7 @@ func (a *App) findMedia(win int) {
 				continue
 			}
 			for _, x := range p.Players {
-				k := found{Title: x.Title, Sound: x.Sound, Secs: x.Secs, High: x.High, src: x.Src, page: p.URL, agent: p.Agent, tab: t.ID, box: t.container, frame: f, lists: x.Lists, sure: x.Sure}
+				k := found{Title: x.Title, Sound: x.Sound, Secs: x.Secs, High: x.High, src: x.Src, page: p.URL, agent: p.Agent, tab: t.ID, box: t.container, frame: f, lists: x.Lists, sure: x.Sure, once: t.Once}
 				if k.Title == "" {
 					k.Title = t.Title
 				}
@@ -183,7 +180,7 @@ func (a *App) saveClip(tab int, data string) {
 		a.mu.Unlock()
 		return
 	}
-	win, box := a.winOf(t).id, t.container
+	win, box, once := a.winOf(t).id, t.container, t.Once
 	a.mu.Unlock()
 	if d.Words {
 		a.copyPicture(tab, d.Frame, d.Ref)
@@ -227,7 +224,7 @@ func (a *App) saveClip(tab int, data string) {
 		return
 	}
 	x := p.Player
-	c := found{Title: p.Title, Secs: x.Secs, High: x.High, src: x.Src, page: p.URL, agent: p.Agent, tab: tab, box: box, frame: d.Frame, lists: x.Lists, sure: x.Sure, at: p.At, own: d.Own}
+	c := found{Title: p.Title, Secs: x.Secs, High: x.High, src: x.Src, page: p.URL, agent: p.Agent, tab: tab, box: box, frame: d.Frame, lists: x.Lists, sure: x.Sure, at: p.At, own: d.Own, once: once}
 	c.sort(x.Locked, x.Live)
 	c = a.pinned(ctx, c)
 	end(true)
@@ -355,6 +352,15 @@ func (a *App) saveFound(c found, sound bool) {
 	if sound {
 		ext = ".m4a"
 	}
+	said := "" // where the site says the file is, which saves playing it
+	if c.Kind == "played" {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		(control{a}).Call(ctx, c.tab, c.frame, "given", map[string]any{"src": c.src, "secs": c.Secs}, &said)
+		cancel()
+		if strings.HasPrefix(said, "http") {
+			c.Kind, c.src = "file", said
+		}
+	}
 	convert := c.Kind != "file" || sound && !c.Sound
 	if !convert {
 		if e := extOf(c.src); e != "" {
@@ -371,21 +377,30 @@ func (a *App) saveFound(c found, sound bool) {
 	if err != nil || to == "" {
 		return
 	}
-	ctx, stop := context.WithCancel(context.Background())
-	a.mu.Lock()
-	n := a.newJob(to, stop)
-	a.mu.Unlock()
-	if c.Kind == "played" {
-		a.startCapture(c, sound, n, to)
-		return
-	}
-	defer stop()
-	dir, err := os.MkdirTemp("", "kc-media-")
-	if err == nil {
-		defer os.RemoveAll(dir)
-		err = a.fetchMedia(ctx, c, sound, convert, n, dir, to)
-	}
-	a.saved(n, c, to, err, ctx.Err() != nil)
+	a.queue(c, to, c.Kind == "played", func(ctx context.Context, n int) {
+		if c.Kind == "played" {
+			a.startCapture(c, sound, n, to)
+			return
+		}
+		dir, err := os.MkdirTemp("", "kc-media-")
+		if err == nil {
+			defer os.RemoveAll(dir)
+			err = a.fetchMedia(ctx, c, sound, convert, n, dir, to)
+		}
+		if err != nil && said != "" && ctx.Err() == nil { // then as it plays, when that can begin
+			c.Kind, c.src, c.Host = "played", "", privacy.Site(c.page)
+			a.mu.Lock()
+			if j := a.jobs[n]; j != nil {
+				j.reset()
+				j.film = true
+				a.markLoad(n, "waiting")
+				a.next()
+			}
+			a.mu.Unlock()
+			return
+		}
+		a.saved(n, c, to, err, ctx.Err() != nil)
+	})
 }
 
 // saved tells how it ended.
@@ -441,7 +456,12 @@ func (a *App) fetchInto(ctx context.Context, c found, sound, convert bool, n int
 		}
 	}
 	a.progress(n, c, to, "going", 0, 0, "")
-	get := a.getter(c)
+	get := func(ctx context.Context, u string, from, size int64) (io.ReadCloser, error) {
+		if _, err := a.myTurn(ctx, n); err != nil { // a pause lets the parts on their way arrive
+			return nil, err
+		}
+		return a.getter(c)(ctx, u, from, size)
+	}
 	stream := func(src string) error {
 		p, err := media.HLS(ctx, get, src, dir, sound, func(got int64, done float64) { tell(got, int64(float64(got)/max(done, .001))) })
 		if err != nil {
@@ -462,40 +482,93 @@ func (a *App) fetchInto(ctx context.Context, c found, sound, convert bool, n int
 			return err
 		}
 	} else {
-		r, size, kind, err := a.request(ctx, c, c.src, 0, 0)
+		kind, err := a.fetchFile(ctx, c, n, tmp, tell)
 		if err != nil {
 			return err
 		}
-		defer r.Close()
 		if strings.Contains(kind, "mpegurl") {
-			r.Close()
 			return stream(c.src)
 		}
 		if strings.HasPrefix(kind, "text/") || strings.Contains(kind, "json") || strings.Contains(kind, "dash+xml") {
 			return errors.New("The site sent a page instead of the file")
 		}
 		if filepath.Ext(tmp) == "" {
+			was := tmp
 			tmp += ".mp4"
 			if c.Sound {
-				tmp = strings.TrimSuffix(tmp, ".mp4") + map[bool]string{true: ".m4a", false: ".mp3"}[strings.Contains(kind, "mp4")]
+				tmp = was + map[bool]string{true: ".m4a", false: ".mp3"}[strings.Contains(kind, "mp4")]
 			}
-		}
-		f, err := os.Create(tmp)
-		if err != nil {
-			return err
-		}
-		_, err = io.Copy(f, &meter{r: r, tell: func(n int64) { tell(n, size) }})
-		if e := f.Close(); err == nil {
-			err = e
-		}
-		if err != nil {
-			return errors.New("The connection was lost")
+			if err := os.Rename(was, tmp); err != nil {
+				return err
+			}
 		}
 	}
 	if convert {
 		return a.finish(ctx, []media.Piece{{Path: tmp, At: -1}}, sound, dir, to)
 	}
 	return move(tmp, to)
+}
+
+// fetchFile gets one file. After a pause, or when the connection was lost, it goes on where
+// it was, if the site lets it and the file is still the same.
+func (a *App) fetchFile(ctx context.Context, c found, n int, to string, tell func(got, size int64)) (string, error) {
+	f, err := os.Create(to)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	have, whole, tries := int64(0), int64(0), 0
+	for {
+		leg, err := a.myTurn(ctx, n)
+		if err != nil {
+			return "", err
+		}
+		r, size, kind, err := a.request(leg, c, c.src, have, -1)
+		if err == nil && (strings.Contains(kind, "mpegurl") || strings.HasPrefix(kind, "text/")) {
+			r.Close()
+			return kind, nil
+		}
+		if err == nil && have > 0 && size != whole { // another file by now
+			r.Close()
+			have = 0
+			if _, err := f.Seek(0, io.SeekStart); err != nil {
+				return "", err
+			}
+			if err := f.Truncate(0); err != nil {
+				return "", err
+			}
+			continue
+		}
+		was := have
+		if err == nil {
+			whole = size
+			var m int64
+			m, err = io.Copy(f, &meter{r: r, tell: func(n int64) { tell(was+n, size) }})
+			r.Close()
+			have += m
+			if err == nil && (whole == 0 || have >= whole) {
+				return kind, nil
+			}
+		} else if leg.Err() == nil && have == 0 {
+			return "", err
+		}
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+		if leg.Err() != nil { // paused
+			continue
+		}
+		if have > was {
+			tries = 0
+		}
+		if tries++; tries > 4 {
+			return "", errors.New("The connection was lost")
+		}
+		select {
+		case <-time.After(time.Duration(tries) * time.Second):
+		case <-leg.Done():
+		}
+	}
 }
 
 type meter struct {
@@ -560,7 +633,8 @@ func (a *App) getter(c found) media.Get {
 }
 
 // request fetches as the page would: same cookies, same referrer, and no way from a
-// website into the home network.
+// website into the home network. n is how many bytes, 0 for all, or -1 for all from there on.
+// The size returned is that of the whole file, if all is asked for.
 func (a *App) request(ctx context.Context, c found, raw string, from, n int64) (io.ReadCloser, int64, string, error) {
 	home := privacy.Local(c.page)
 	jar, _ := a.Host.Cookies(ctx, c.box)
@@ -599,6 +673,8 @@ func (a *App) request(ctx context.Context, c found, raw string, from, n int64) (
 	}
 	if n > 0 {
 		req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", from, from+n-1))
+	} else if n < 0 && from > 0 {
+		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", from))
 	}
 	client := mediaClient
 	if home {
@@ -630,8 +706,19 @@ func (a *App) request(ctx context.Context, c found, raw string, from, n int64) (
 			io.Closer
 		}{io.LimitReader(r.Body, n), r.Body}
 	}
+	size := max(0, r.ContentLength)
+	if n < 0 && from > 0 {
+		if r.StatusCode == 200 {
+			if _, err := io.CopyN(io.Discard, body, from); err != nil {
+				body.Close()
+				return nil, 0, "", errors.New("The connection was lost")
+			}
+		} else if size > 0 {
+			size += from
+		}
+	}
 	kind, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	return body, max(0, r.ContentLength), kind, nil
+	return body, size, kind, nil
 }
 
 func transport(home bool) *http.Transport {
@@ -655,12 +742,23 @@ var mediaClient, homeClient = transport(false), transport(true)
 // ---- saving while it plays
 
 func (a *App) startCapture(c found, sound bool, n int, to string) {
+	a.mu.Lock()
+	t := a.get(c.tab)
+	away := t == nil || t.asleep || strings.SplitN(t.web, "#", 2)[0] != strings.SplitN(c.page, "#", 2)[0] && c.frame == 0
+	secret := t == nil && c.once || t != nil && t.Once
+	a.mu.Unlock()
+	if away && !secret && c.page != "" { // it had to wait, and the user went on
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		c.tab, c.frame, c.own, c.at = control{a}.Open(c.page, false), 0, true, 0
+		(control{a}).Settle(ctx, c.tab)
+		cancel()
+	}
 	dir, err := os.MkdirTemp("", "kc-media-")
 	a.mu.Lock()
 	if a.playing != nil || err != nil || a.get(c.tab) == nil {
 		a.mu.Unlock()
 		os.RemoveAll(dir)
-		a.saved(n, c, to, errors.New("Something else is being saved while it plays. Finish that first"), false)
+		a.saved(n, c, to, errors.New("Its page is closed. Open it and save the video again"), false)
 		return
 	}
 	a.playing = &capture{found: c, sound: sound, id: n, path: to, dir: dir, files: map[int64]*fed{}}
@@ -689,6 +787,7 @@ func (a *App) hasten(c found, n int) {
 		var s struct {
 			End, All float64
 			Done     bool
+			Src      string
 		}
 		err := (control{a}).Call(ctx, c.tab, max(0, c.frame), "hasten", map[string]any{"secs": c.Secs}, &s)
 		cancel()
@@ -700,12 +799,12 @@ func (a *App) hasten(c found, n int) {
 		}
 		if s.All > 0 {
 			a.mu.Lock()
-			p.part = min(1, s.End/s.All)
+			p.part, p.src, p.all = min(1, s.End/s.All), s.Src, s.All
 			a.mu.Unlock()
 		}
 		if s.Done {
 			time.Sleep(700 * time.Millisecond) // the last parts are on their way
-			a.endCapture(true)
+			a.finishCapture(true, true)
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			(control{a}).Call(ctx, c.tab, max(0, c.frame), "rest", map[string]any{"at": c.at}, nil)
 			cancel()
@@ -726,6 +825,7 @@ func (a *App) played(tab int, data string) {
 	var p struct {
 		ID   int64
 		Type string
+		Src  string
 		Data []byte
 		End  int
 		DRM  int
@@ -741,7 +841,7 @@ func (a *App) played(tab int, data string) {
 		go a.toUI("capture", map[string]any{"got": c.got, "all": true})
 	case p.Type != "":
 		if len(c.files) < 64 {
-			c.files[p.ID] = &fed{kind: p.Type}
+			c.files[p.ID] = &fed{kind: p.Type, src: p.Src}
 		}
 	case len(p.Data) > 0 && c.files[p.ID] != nil && c.got < mostFed:
 		f := c.files[p.ID]
@@ -766,7 +866,10 @@ func (a *App) played(tab int, data string) {
 }
 
 // endCapture puts together what was played, or throws it away.
-func (a *App) endCapture(keep bool) {
+func (a *App) endCapture(keep bool) { a.finishCapture(keep, false) }
+
+// finishCapture is told whether all of it should be there.
+func (a *App) finishCapture(keep, whole bool) {
 	a.mu.Lock()
 	c := a.playing
 	a.playing = nil
@@ -777,14 +880,21 @@ func (a *App) endCapture(keep bool) {
 	defer os.RemoveAll(c.dir)
 	a.Host.Capture(c.tab, false)
 	a.toUI("capture", nil)
-	var video, sound *fed // advertisements have players of their own; the longest is the one
+	known := false // advertisements and the next videos have players of their own
+	for _, f := range c.files {
+		known = known || f.f != nil && f.src != "" && f.src == c.src
+	}
+	var video, sound *fed // the longest is the one
 	for _, f := range c.files {
 		if f.f == nil {
 			continue
 		}
 		f.f.Close()
+		if known && f.src != c.src {
+			continue
+		}
 		at := &video
-		if strings.HasPrefix(f.kind, "audio/") {
+		if onlySound(f.kind) {
 			at = &sound
 		}
 		if *at == nil || f.n > (*at).n {
@@ -793,12 +903,19 @@ func (a *App) endCapture(keep bool) {
 	}
 	err := media.ErrProtected
 	if keep && !c.drm {
-		err = a.assemble(c, video, sound)
+		err = a.assemble(c, video, sound, whole)
 	}
 	a.saved(c.id, c.found, c.path, err, !keep)
 }
 
-func (a *App) assemble(c *capture, video, sound *fed) error {
+var pictureCodec = regexp.MustCompile(`(?i)avc|hvc|hev|dvh|vp0?[89]|av01|mp4v`)
+
+// onlySound reads what a page says of a part. Some call the sound of a video video/mp4 too.
+func onlySound(kind string) bool {
+	return strings.HasPrefix(kind, "audio/") || strings.Contains(kind, "codecs") && !pictureCodec.MatchString(kind)
+}
+
+func (a *App) assemble(c *capture, video, sound *fed, whole bool) error {
 	var all []media.Piece
 	use := []*fed{video, sound}
 	if c.sound && sound != nil {
@@ -823,7 +940,18 @@ func (a *App) assemble(c *capture, video, sound *fed) error {
 	if len(all) == 0 {
 		return errors.New("Nothing was played, or the site uses a player that can’t be saved")
 	}
-	return a.finish(context.Background(), all, c.sound, c.dir, c.path)
+	tmp := filepath.Join(c.dir, "out"+map[bool]string{true: ".m4a", false: ".mp4"}[c.sound])
+	if err := a.Host.Convert(context.Background(), all, tmp, c.sound); err != nil {
+		return err
+	}
+	if whole { // a file that is not what it seems is worse than none
+		for _, got := range media.Seconds(tmp) {
+			if got < c.all*.9-1 {
+				return fmt.Errorf("Only %.0f of %.0f seconds arrived. Try again", got, c.all)
+			}
+		}
+	}
+	return move(tmp, c.path)
 }
 
 // ---- recording
@@ -942,6 +1070,12 @@ func (a *App) dropMedia() {
 		a.over(r.id)
 		go a.stopRecording("")
 	}
+	for _, j := range a.jobs {
+		if !j.over && (j.state == "waiting" || j.state == "paused") {
+			j.gone = true
+			a.halt(j)
+		}
+	}
 	if c := a.playing; c != nil {
 		a.playing = nil
 		a.over(c.id)
@@ -954,37 +1088,6 @@ func (a *App) dropMedia() {
 		a.Host.Capture(c.tab, false)
 		a.toUI("capture", nil)
 	}
-}
-
-// newJob gives a file being made its place among the downloads. Call with mu held.
-func (a *App) newJob(to string, stop context.CancelFunc) int {
-	if a.jobs == nil {
-		a.jobs, a.nextDL = map[int]*job{}, 1000000
-	}
-	maps.DeleteFunc(a.jobs, func(n int, j *job) bool { return j.over && a.loads[n] == nil }) // cleared from the list
-	a.nextDL++
-	a.jobs[a.nextDL] = &job{stop: stop, path: to}
-	a.count()
-	return a.nextDL
-}
-
-// over notes that a job has ended. Call with mu held.
-func (a *App) over(n int) {
-	if j := a.jobs[n]; j != nil {
-		j.over = true
-	}
-	a.count()
-}
-
-// count tells the window system how many jobs quitting would cut short.
-func (a *App) count() {
-	n := 0
-	for _, j := range a.jobs {
-		if !j.over {
-			n++
-		}
-	}
-	a.Host.Busy(n)
 }
 
 func (a *App) mediaCommand(win int, cmd string, id int, text string, on bool) bool {
@@ -1001,24 +1104,6 @@ func (a *App) mediaCommand(win int, cmd string, id int, text string, on bool) bo
 		go a.stopRecording("")
 	case "mediaEnd":
 		go a.endCapture(on)
-	case "loadDo":
-		a.mu.Lock()
-		j, c, path := a.jobs[id], a.playing, ""
-		if j != nil {
-			path = j.path
-		}
-		a.mu.Unlock()
-		if j == nil {
-			return false
-		}
-		switch {
-		case text == "show":
-			a.Host.Reveal(path)
-		case c != nil && c.id == id:
-			go a.endCapture(false)
-		default:
-			j.stop()
-		}
 	default:
 		return false
 	}

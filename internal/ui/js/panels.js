@@ -1,5 +1,5 @@
 // ---- panels
-function show(p) { closeMenu(); if (p === 'loads') { closePanels(); return post('loads'); } panel = panel === p ? '' : p; if (panel === 'settings') { setFind.value = setAt = ''; drawSettings(); post('kept'); } if (panel === 'ledger') drawLedger(); if (panel === 'tour') drawTour(0); else unpoint(); if (panel === 'remote') { drawRemote(); if (Date.now() - nearAt > 30000) scan(); } if (!find.hidden) { find.hidden = true; unfind(); } $('#page').scrollTop = 0; post('overlay', { on: !!panel }); draw(); }
+function show(p) { closeMenu(); if (p === 'loads') { closePanels(); untoast(); return post('loads'); } panel = panel === p ? '' : p; if (panel === 'settings') { setFind.value = setAt = ''; drawSettings(); post('kept'); } if (panel === 'ledger') drawLedger(); if (panel === 'tour') drawTour(0); else unpoint(); if (panel === 'remote') { drawRemote(); if (Date.now() - nearAt > 30000) scan(); } if (!find.hidden) { find.hidden = true; unfind(); } $('#page').scrollTop = 0; post('overlay', { on: !!panel }); draw(); }
 function closePanels() { if (panel) show(panel); }
 // Opens the settings at one of them.
 let setAt = ''; // stays marked when the page is drawn again
@@ -94,6 +94,7 @@ function drawSettings() {
     el('h2', {}, 'Bars'),
     el('p', {}, 'You can also right-click a bar.'),
     row('Show downloads in a tab', 'When a download starts, a tab opens with how far it is. The Downloads button opens it at any time.', sw('loadsTab', S.loadsTab)),
+    row('Downloads at once', 'The others wait for their turn.', choose('loadsAtOnce', [1, 2, 3, 4, 5, 6, 8, 10].map(n => [n, String(n)]), true)),
     row('Small sounds', 'Soft clicks when a tab closes, a download finishes, a page is pinned or something is removed for good.', sw('sounds', S.sounds)),
     row('Keep it simple', 'The tools bar starts with eight tools. Others join once you use them, and recording and torrents show up once you need them. Everything stays within reach under More, in the menus and with ⌘K.', sw('simple', S.simple)),
     row('Tabs', '', choose('tabBar', [['bottom', 'Bottom'], ['top', 'Top']])),

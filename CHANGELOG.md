@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.22.0 – 2027-01-02
+
+- **A download queue.** Three downloads go at once and the rest wait for their turn; choose 1 to 10 in the list or in Settings. *Pause* and *Resume* go on where the file was, also after a lost connection, if the site allows it. *Start now* skips the queue, *Try again* repeats one that failed. This covers files, videos, sounds and torrents.
+- **A new Downloads page** with a search field and four buttons: pause, resume or try again, remove from the list, and clear what has ended. They work on the rows you select (⌘ and ⇧ select several), or on all of them. Removing from the list leaves finished files alone.
+- **Torrents are part of it.** *Add torrent* on the Downloads page takes a magnet link or a .torrent file. Torrents wait, pause, go on and try again like every other download, and keep the parts they have in a pause. As before, nothing is sent until you agree.
+- **TikTok videos are saved properly.** Before, a saved video could be a fraction of a second long, without sound, or the next one in the feed. The whole video now comes straight from TikTok in its best quality, also from further down the feed, while you go on watching.
+- **Videos saved as they play** are the one you clicked, even when the page already loads the next one, and have their sound. If only part of a video arrives, the download says it failed instead of leaving a broken file. Several wait for each other instead of being refused.
+
 ## 0.21.0 – 2027-01-02
 
 - **Notes beside pages.** Write sticky notes that belong to a website. They show up next to the page whenever you come back. The new *Notes* button in the tools bar (⌃⌘N) starts one, puts them away and counts them. Four paper colors, *Undo* after removing one, and ⌘K finds them. They are encrypted on this Mac, and neither the site nor the AI can read them. Backups include them.

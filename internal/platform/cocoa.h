@@ -9,6 +9,7 @@ void kcLeave(void);
 void kcSavePath(const char *name, const char *msg, int token);
 void kcReveal(const char *path);
 void kcBusy(int n);
+void kcSaveInto(const char *dir);
 void kcMark(const char *path);
 void kcAnswer(int question, const char *s);
 void kcRules(const char *name, const char *ident, const char *rules, int token);

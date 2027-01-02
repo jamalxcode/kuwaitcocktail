@@ -79,8 +79,17 @@ func TestDownload(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
 	defer cancel()
-	if _, err := (&Job{File: file, Dir: t.TempDir(), private: true}).Run(ctx, func(State) {}); err == nil {
+	j := &Job{File: file, Dir: t.TempDir(), private: true}
+	if _, err := j.Run(ctx, func(State) {}); err == nil {
 		t.Error("nobody had it")
+	}
+	j.peers = peer // after a pause it goes on in the same place
+	ctx, cancel = context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	if at, err := j.Run(ctx, func(State) {}); err != nil {
+		t.Error(err)
+	} else if a, _ := os.ReadFile(filepath.Join(at, "a.bin")); !bytes.Equal(a, data[0]) {
+		t.Error("contents differ after a pause")
 	}
 }
 

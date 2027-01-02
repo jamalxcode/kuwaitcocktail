@@ -975,7 +975,7 @@ func (a *App) handle(win int, raw string) {
 	}
 	w := a.wins[win]
 	a.mu.Unlock()
-	if a.signCommand(win, c.Cmd, c.Tab, c.ID, c.Text) || a.extraCommand(win, c.Cmd, c.ID) || a.docCommand(win, c.Cmd, c.Text, c.Value) || a.helpCommand(win, c.Cmd, c.Text, c.Value) || a.chatCommand(c.Cmd, c.ID, c.Text, c.On, c.Value) || a.backupCommand(c.Cmd, c.Text, c.Value) || a.startCommand(win, c.Cmd, c.Text, c.On, c.Value) || a.termCommand(c.Cmd, c.Tab, c.ID, c.Text, c.Value) || a.makeCommand(win, c.Cmd, c.ID, c.Text, c.Value) || a.mediaCommand(win, c.Cmd, c.ID, c.Text, c.On) || a.torrentCommand(win, c.Cmd, c.Text) || a.memoCommand(c.Cmd, c.ID, c.Text, c.On, c.Value) {
+	if a.signCommand(win, c.Cmd, c.Tab, c.ID, c.Text) || a.extraCommand(win, c.Cmd, c.ID) || a.docCommand(win, c.Cmd, c.Text, c.Value) || a.helpCommand(win, c.Cmd, c.Text, c.Value) || a.chatCommand(c.Cmd, c.ID, c.Text, c.On, c.Value) || a.backupCommand(c.Cmd, c.Text, c.Value) || a.startCommand(win, c.Cmd, c.Text, c.On, c.Value) || a.termCommand(c.Cmd, c.Tab, c.ID, c.Text, c.Value) || a.makeCommand(win, c.Cmd, c.ID, c.Text, c.Value) || a.mediaCommand(win, c.Cmd, c.ID, c.Text, c.On) || a.loadsCommand(c.Cmd, c.Text, c.ID) || a.torrentCommand(win, c.Cmd, c.Text) || a.memoCommand(c.Cmd, c.ID, c.Text, c.On, c.Value) {
 		return
 	}
 	switch c.Cmd {
@@ -1088,6 +1088,9 @@ func (a *App) handle(win int, raw string) {
 			a.toUI("notice", tip("bad", "Settings could not be saved: "+err.Error()))
 		}
 		a.settingsChanged(was)
+		a.mu.Lock()
+		a.next() // more may go at once now
+		a.mu.Unlock()
 		return
 	}
 
@@ -1136,11 +1139,9 @@ func (a *App) handle(win int, raw string) {
 		a.Host.SetNote(win, r)
 	case "window":
 		a.newWindow(nil)
-	case "loadDo":
-		a.Host.Download(c.ID, c.Text)
 	case "loadsClear":
 		for id, d := range a.loads {
-			if !strings.Contains(string(d), `"state":"going"`) {
+			if !underway(d) {
 				delete(a.loads, id)
 			}
 		}
@@ -1265,26 +1266,60 @@ func (a *App) openLoads(front bool) {
 func (a *App) loading(data string) {
 	var d struct {
 		ID    int
+		Name  string
 		State string
+		Again bool
 	}
 	json.Unmarshal([]byte(data), &d)
 	busy, _ := a.Agent.Busy()
 	a.mu.Lock()
-	if j := a.jobs[d.ID]; j != nil && j.over && d.State == "going" { // came late
+	j := a.jobs[d.ID]
+	if j == nil && d.State == "waiting" { // WebKit's own
+		a.haveJobs()
+		j = &job{id: d.ID, path: d.Name, native: true, again: d.Again}
+		j.reset()
+		a.jobs[d.ID] = j
+		a.count()
+	}
+	if j != nil && (j.gone || d.State == "going" && (j.over || j.state != "" && j.state != "going")) { // came late
+		if j.native && !underway(json.RawMessage(data)) {
+			a.over(d.ID)
+		}
 		a.mu.Unlock()
 		return
 	}
-	if a.loads[d.ID] == nil && d.State == "going" && a.Store.Get().LoadsTab {
-		first := !slices.ContainsFunc(slices.Collect(maps.Values(a.loads)), func(l json.RawMessage) bool { return strings.Contains(string(l), `"state":"going"`) })
-		film := a.playing != nil && a.playing.id == d.ID // saved as it plays, so its page stays on screen
-		a.openLoads(first && !busy && !film)             // nor does a second one, or one while the AI works, take the user away
+	if j != nil && j.state != "" { // what can be done with it
+		var m map[string]any
+		json.Unmarshal([]byte(data), &m)
+		m["pause"], m["again"] = !j.film, j.again
+		b, _ := json.Marshal(m)
+		data = string(b)
+	}
+	if a.loads[d.ID] == nil && underway(json.RawMessage(data)) && a.Store.Get().LoadsTab {
+		first := !slices.ContainsFunc(slices.Collect(maps.Values(a.loads)), underway)
+		film := j != nil && j.film           // saved as it plays, so its page stays on screen
+		a.openLoads(first && !busy && !film) // nor does a second one, or one while the AI works, take the user away
 	}
 	if d.State == "done" && !strings.Contains(string(a.loads[d.ID]), `"state":"done"`) {
 		a.chime("done")
 	}
 	a.loads[d.ID] = json.RawMessage(data)
-	a.mu.Unlock()
 	a.toUI("download", json.RawMessage(data))
+	if j != nil && j.native {
+		if d.State == "waiting" {
+			a.next()
+		} else if !underway(json.RawMessage(data)) {
+			a.over(d.ID)
+		}
+	}
+	a.mu.Unlock()
+}
+
+// underway tells whether a download in the list has not ended.
+func underway(d json.RawMessage) bool {
+	var s struct{ State string }
+	json.Unmarshal(d, &s)
+	return s.State == "going" || s.State == "waiting" || s.State == "paused"
 }
 
 func (a *App) sendKeyState(errText string) {

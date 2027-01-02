@@ -21,6 +21,7 @@ import (
 )
 
 type host struct {
+	loads []string // what was asked of WebKit’s downloads
 	platform.Host
 	opened    int
 	removed   chan string
@@ -47,7 +48,7 @@ func (h *host) EvalIn(int, string)             {}
 func (h *host) OpenWindow(w int)               { h.wins = append(h.wins, w) }
 func (h *host) CloseWindow(w int)              { h.wins = append(h.wins, -w) }
 func (h *host) SetInsets(int, platform.Insets) {}
-func (h *host) Download(int, string)           {}
+func (h *host) Download(n int, what string)    { h.loads = append(h.loads, fmt.Sprint(n, " ", what)) }
 func (h *host) Show(int, []platform.View, int) {}
 func (h *host) SetTabs(l []string, _ int)      { boxMu.Lock(); h.menu = l; boxMu.Unlock() }
 func (h *host) OpenTab(int, int, bool, bool)   { h.opened++ }

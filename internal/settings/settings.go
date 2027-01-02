@@ -67,6 +67,7 @@ type Settings struct {
 	BlockTrackers bool              `json:"blockTrackers"`
 	BlockAds      bool              `json:"blockAds"`
 	LoadsTab      bool              `json:"loadsTab"`    // downloads open a tab of their own
+	LoadsAtOnce   int               `json:"loadsAtOnce"` // the others wait
 	HideBanners   bool              `json:"hideBanners"` // cookie banners
 	Disguise      bool              `json:"disguise"`    // blur what identifies this computer
 	FraudWarnings bool              `json:"fraudWarnings"`
@@ -129,7 +130,7 @@ func Defaults() Settings {
 		SleepMinutes: 30, SiteIcons: "seen", BarLabels: true, Tips: true, Bubble: true, Previews: true,
 		Model: "auto", Router: "anthropic/claude-haiku-5.5", Slots: map[string]string{},
 		Approval: ApproveSensitive, AskShare: true, HidePersonal: true, ZDR: true, DenyTraining: true,
-		Search: "duckduckgo", BlockTrackers: true, BlockAds: true, HideBanners: true, LoadsTab: true, Disguise: true, CookieMinutes: 5, SidebarWidth: 400, AutoBookmarks: true, TaskLimit: 1, AutoUpdate: true, LearnUse: true, News: true, NewsOff: map[string]bool{}, StartOff: map[string]bool{}, StartStill: map[string]bool{},
+		Search: "duckduckgo", BlockTrackers: true, BlockAds: true, HideBanners: true, LoadsTab: true, LoadsAtOnce: 3, Disguise: true, CookieMinutes: 5, SidebarWidth: 400, AutoBookmarks: true, TaskLimit: 1, AutoUpdate: true, LearnUse: true, News: true, NewsOff: map[string]bool{}, StartOff: map[string]bool{}, StartStill: map[string]bool{},
 		Lists: map[string]bool{"threats": true, "shops": true, "ads": true}, ListUpdates: true, Mistypes: true, ShortLinks: true, HomeShield: true,
 		BookmarkBar: "top", ToolsBar: "left", TabBar: "bottom", TabLayout: "one",
 		Favorites: []Favorite{}, AIs: []AI{}, Language: "English", LocalURL: "http://127.0.0.1:11434",

@@ -177,3 +177,35 @@ func TestLength(t *testing.T) {
 		t.Error(s, err)
 	}
 }
+
+// Fragments numbered with gaps, as where a page counts picture and sound together, are all
+// kept: macOS would stop at the first gap.
+func TestNumbersInARow(t *testing.T) {
+	b, _ := os.ReadFile("testdata/v.mp4")
+	n := 0
+	for i := range b[:len(b)-12] {
+		if string(b[i:i+4]) == "mfhd" {
+			n += 2
+			b[i+11] = byte(n)
+		}
+	}
+	dir := t.TempDir()
+	in := filepath.Join(dir, "in")
+	os.WriteFile(in, b, 0o600)
+	p, err := Pieces(in, dir, 0)
+	if err != nil || len(p) != 1 || n < 4 {
+		t.Fatal(p, err, n)
+	}
+	out, _ := os.ReadFile(p[0].Path)
+	want := byte(0)
+	for i := range out[:len(out)-12] {
+		if string(out[i:i+4]) == "mfhd" {
+			if want++; out[i+11] != want {
+				t.Error(out[i+11], want)
+			}
+		}
+	}
+	if int(want) != n/2 {
+		t.Error(want, n)
+	}
+}

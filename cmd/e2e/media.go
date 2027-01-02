@@ -90,7 +90,7 @@ func mediaPart(out string) {
 	var other string // the same server under another name, so another site
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		html := func(s string) { w.Header().Set("Content-Type", "text/html; charset=utf-8"); io.WriteString(w, s) }
-		if feed(w, r, other) {
+		if feed(w, r, other) || queued(w, r) {
 			return
 		}
 		switch r.URL.Path {
@@ -236,6 +236,11 @@ func mediaPart(out string) {
 			time.Sleep(100 * time.Millisecond)
 		}
 		mine := app.Agent.Browser.Tabs()[0].ID
+		if os.Getenv("KC_PART") == "queue" {
+			queueTest{native: native, into: native.(interface{ SaveInto(string) }).SaveInto, set: func(f func(*settings.Settings)) { st.Update(f) }, dir: host.dir, out: out, tab: func() int { return app.Agent.Browser.Tabs()[0].ID }, eval: eval, open: open, wait: wait,
+				shot: func(n string) { shot(host, 0, out+"/"+n+".jpg") }, menu: func(sel string) string { return menuOf(native, app.Agent.Browser.Tabs()[0].ID, sel, "Save Video…") }}.run()
+			return
+		}
 		if _, err := native.Call(context.Background(), mine, 0, "skip", map[string]any{"video": "", "parts": [][2]float64{{0, 4}}}); err != nil {
 			check(false, "sponsors", err)
 		}
@@ -411,7 +416,7 @@ func mediaPart(out string) {
 		native.EvalUI("show('loads')")
 		time.Sleep(400 * time.Millisecond)
 		got = eval("[cur().shows, tabs.length, document.querySelector('.tab.dl .ttl').textContent, $('#loads .ld').innerText].join('|')")
-		check(strings.HasPrefix(got, fmt.Sprintf("loads|%d|Downloads|Slow.mp4", had+1)) && strings.Contains(got, "Done") && strings.Contains(got, "Show in Finder"), "the Downloads button goes to the same tab", got)
+		check(strings.HasPrefix(got, fmt.Sprintf("loads|%d|Downloads|MP4\nSlow.mp4", had+1)) && strings.Contains(got, "Done") && strings.Contains(got, "Show in Finder"), "the Downloads button goes to the same tab", got)
 		shot(host, 0, out+"/loads-list.jpg")
 		ui("go", "text", srv.URL+"/file")
 		time.Sleep(900 * time.Millisecond)

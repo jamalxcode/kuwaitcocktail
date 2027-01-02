@@ -209,7 +209,7 @@ func main() {
 		live(os.Args[1:], out)
 		return
 	}
-	if os.Getenv("KC_PART") == "media" {
+	if p := os.Getenv("KC_PART"); p == "media" || p == "queue" {
 		mediaPart(out)
 		return
 	}

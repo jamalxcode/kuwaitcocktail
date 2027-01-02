@@ -85,8 +85,8 @@ window.kc = {
     $('#site').hidden = false; layout();
   },
   download(d) {
-    const was = loads.get(d.id)?.state; loads.set(d.id, d); clockLoad(d); if (was === 'going' && ended(d) && !inLoads()) fresh++; const n = [...loads.values()].filter(x => x.state === 'going').length, b = $('#loadb'); b.querySelector('i:not(.ring)')?.remove(); if (n) b.append(el('i', {}, n));
-    if (was !== d.state) { if (d.state === 'going') toast('Downloading ' + d.name, 'wait load'); else if (d.state === 'failed') toast(`Download failed: ${d.error}`, 'bad load', 'See downloads', () => show('loads')); else if (d.state !== 'stopped') toast((d.state === 'saved' ? 'Saved ' : 'Downloaded ') + d.name, 'good load'); }
+    const was = loads.get(d.id)?.state; loads.set(d.id, d); clockLoad(d); if (was === 'going' && ended(d) && !inLoads()) fresh++;
+    if (was !== d.state && !inLoads()) { if (d.state === 'going') toast('Downloading ' + d.name, 'wait load'); else if (d.state === 'waiting') { if ([...loads.values()].filter(x => x.state === 'going').length >= (S.loadsAtOnce || 3)) toast(d.name + ' waits for its turn', 'load'); } else if (d.state === 'failed') toast(`Download failed: ${d.error}`, 'bad load', 'See downloads', () => show('loads')); else if (ended(d)) toast((d.state === 'saved' ? 'Saved ' : 'Downloaded ') + d.name, 'good load'); }
     if (inLoads()) drawLoads(); markLoads();
   },
   work(d) { job(d.key, d.end ? null : d, d.end); },
@@ -101,8 +101,8 @@ window.kc = {
   capture(d) { const t = $('#capt'); t.hidden = !d; if (d) t.querySelector('span').textContent = d.all ? `Everything has loaded (${kb(d.got)}). Save it now.` : d.part ? `Saving the video: ${Math.round(d.part * 100)}%. Keep its page open.` : d.got ? `Saving as it plays: ${kb(d.got)} so far. Let it run to the end.` : 'Press play on the page. It is saved as it plays.'; layout(); },
   recording(d) { clearInterval(recTick); const t = $('#recb'); t.hidden = !d; if (d) { recAt = Date.now(); t.querySelector('button').disabled = false; const say = () => t.querySelector('span').textContent = `Recording ${d.sound ? 'sound' : 'picture and sound'} of ${d.site}: ${clock((Date.now() - recAt) / 1000)}`; say(); recTick = setInterval(say, 1000); } layout(); },
   closePanels,
-  loadsCleared() { dropLoads(); },
-  erased() { jobs.clear(); ticks.clear(); summing = false; drawJobs(); untoast(); handoff = making = waiting = recTo = briefed = null; afterMade = ''; for (const i of [ta, fi, $('#picker input'), $('#hform input'), bkPw, bkPw2, bkIn]) i.value = ''; report = null; ta.oninput(); dropLoads(true); $('#loadb i:not(.ring)')?.remove(); past = []; drawQuote(null); clearChat(); closeForm(); closePanels(); toast('Erased', 'good trash'); },
+  loadsCleared() { dropLoads(); }, loadsGone: forget,
+  erased() { jobs.clear(); ticks.clear(); summing = false; drawJobs(); untoast(); handoff = making = waiting = recTo = briefed = null; afterMade = ''; for (const i of [ta, fi, $('#picker input'), $('#hform input'), bkPw, bkPw2, bkIn]) i.value = ''; report = null; ta.oninput(); dropLoads(true); past = []; drawQuote(null); clearChat(); closeForm(); closePanels(); toast('Erased', 'good trash'); },
   menu(c) {
     const bar = BARS.find(b => b.key === c); if (bar) return save({ [c]: S[c] === 'off' ? bar.home : 'off' });
     if (c === 'palette') palette(); else if (c === 'memo') runTool('memo'); else if (c === 'translate') askTranslate(); else if (c === 'attach') runTool('clip'); else if (c === 'archive') runTool('arch'); else if (c === 'freeCopy') runTool('copy'); else if (c === 'summarize') { if (cur().url) summarize(); else toast('Open a web page first', 'need globe'); } else if (c === 'dup' || c === 'pin') post(c, { tab: active }); else if (c === 'others') post('closeOthers', { tab: active }); else if (c === 'location') focusUrl(); else if (c === 'update') $('#upd').click(); else if (c === 'bookmark') $('#star').click(); else if (c === 'remote') runTool('remote'); else if (c === 'settings' || c === 'ledger') show(c); else if (c === 'downloads') show('loads'); else if (c === 'media') openMedia(); else if (c === 'float') runTool('float'); else if (c === 'sidebar') toggleSide(); else if (c === 'erase') erase();

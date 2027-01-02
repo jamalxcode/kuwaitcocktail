@@ -1,5 +1,5 @@
 # Local builds only. Needs Go 1.26+ and the Xcode command line tools.
-VERSION  := 0.21.0
+VERSION  := 0.22.0
 APP      := build/Kuwait Cocktail.app
 MIN      := 14.5
 IDENTITY ?= -
@@ -42,7 +42,7 @@ test: $(VAULT)
 	go test -count=1 ./...
 
 e2e: $(VAULT) ## Real WebKit, scripted AI, nothing leaves the machine
-	go build -o build/bin/e2e ./cmd/e2e && ./build/bin/e2e && KC_PART=new ./build/bin/e2e && KC_PART=media ./build/bin/e2e
+	go build -o build/bin/e2e ./cmd/e2e && ./build/bin/e2e && KC_PART=new ./build/bin/e2e && KC_PART=media ./build/bin/e2e && KC_PART=queue ./build/bin/e2e
 
 dmg: universal
 	@rm -rf build/dmg "build/Kuwait-Cocktail-$(VERSION).dmg"; mkdir -p build/dmg

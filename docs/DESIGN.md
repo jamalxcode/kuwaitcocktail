@@ -93,6 +93,9 @@ The protocol has many parts that only fail in the wild, so this is one of the fe
 ### One question about money
 The task pauses at a limit the user sets. Old pages are dropped from the chat in groups rather than one at a time, because providers only discount text that is the same from the start.
 
+### One queue for every download
+WebKit downloads files itself; videos, sounds and torrents are fetched by the browser. All of them stand in one queue, kept in Go, which decides whose turn it is. WebKit's own are held at the moment they ask where to go, so a waiting one has already reached the site. **Cost:** a site may hang up on one that waits very long; *Try again* then asks anew. Videos saved as they play go one at a time and cannot pause, because their page has to run.
+
 ### Updates are signed with our own key
 Once a day the browser reads the changelog in this repository and lights up a button. Pressing it downloads the release, checks an Ed25519 signature over the version and the file, and swaps the app when the user agrees to restart; if anything fails, the old app stays. The public key is built in and the private key stays on the developer's Mac, so control of the repository alone is not enough to send out a false update. The daily check is the only request the browser makes by itself, and it can be turned off. **Cost:** losing the private key ends automatic updates for existing copies.
 

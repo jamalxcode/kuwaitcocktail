@@ -254,12 +254,27 @@ static int menuToken;
 @property(strong) WKDownload *d; // nil once it ended
 @property(strong) NSURL *to;
 @property(copy) NSString *from;
+@property(copy) void (^held)(NSURL *); // starts it, when it is its turn
+@property(strong) NSURLRequest *ask;
+@property(strong) NSData *rest;  // to go on with after a pause
+@property BOOL going, busy; // busy: WebKit is starting or pausing it
+@property BOOL wanted; // it should go on, whatever WebKit is doing just now
+@property BOOL wrote;  // what is at its place is its own
+@property BOOL placed; // WebKit has asked where this go of it belongs; before, nothing is written
+@property BOOL parts;  // it came in more than one go
+@property int64_t whole; // how large it should be
+@property int box;
+@property int64_t got, size;
 @end
 @implementation Load
 - (void)tell:(NSString *)state error:(NSString *)e {
   NSProgress *p = self.d.progress;
+  if (p && self.going) {
+    self.got = p.completedUnitCount;
+    self.size = MAX(0, p.totalUnitCount);
+  }
   emitJ("download", 0, @{@"id" : @(self.ident), @"name" : self.to.lastPathComponent ?: @"", @"from" : self.from ?: @"", @"state" : state,
-                         @"got" : @(p.completedUnitCount), @"size" : @(MAX(0, p.totalUnitCount)), @"error" : e ?: @""});
+                         @"got" : @(self.got), @"size" : @(self.size), @"error" : e ?: @"", @"again" : @([self.ask.HTTPMethod ?: @"" isEqual:@"GET"])});
 }
 @end
 static NSMutableDictionary<NSNumber *, Load *> *loads;
@@ -280,7 +295,7 @@ static void watchLoads(void) {
   if (loadTimer) return;
   loadTimer = [NSTimer scheduledTimerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *t) {
     for (Load *l in loads.allValues)
-      if (l.d) [l tell:@"going" error:nil];
+      if (l.d && l.going) [l tell:@"going" error:nil];
     if (!loading()) {
       [t invalidate];
       loadTimer = nil;
@@ -709,16 +724,29 @@ static void quarantine(NSURL *u) {
 }
 static void endLoad(WKDownload *d, NSString *state, NSString *error) {
   Load *l = objc_getAssociatedObject(d, "load");
-  if (!l.d) return;
+  if (!l.d || l.d != d) return;
   if (l.to && [state isEqual:@"done"]) quarantine(l.to);
   if (l.to) [l tell:state error:error];
   l.d = nil;
+  l.going = NO;
+  if (l.held) { // WebKit insists on an answer
+    void (^no)(NSURL *) = l.held;
+    l.held = nil;
+    no(nil);
+  }
   objc_setAssociatedObject(l, "tab", nil, OBJC_ASSOCIATION_RETAIN);
 }
 - (void)download:(WKDownload *)d
     decideDestinationUsingResponse:(NSURLResponse *)r
                  suggestedFilename:(NSString *)name
                  completionHandler:(void (^)(NSURL *))done {
+  Load *known = objc_getAssociatedObject(d, "load");
+  if (known.to) { // once more, or the rest of it
+    if (!known.rest) [NSFileManager.defaultManager removeItemAtURL:known.to error:nil];
+    known.rest = nil;
+    known.wrote = known.placed = YES;
+    return done(known.to);
+  }
   // Hidden marks can make "fdp.app" read as "ppa.pdf".
   name = [[name ?: @"download" componentsSeparatedByCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"]]
       componentsJoinedByString:@""];
@@ -744,28 +772,49 @@ static void endLoad(WKDownload *d, NSString *state, NSString *error) {
                }];
   });
 }
+static NSString *saveInto; // in tests, instead of asking
+void kcSaveInto(const char *dir) {
+  NSString *s = S(dir);
+  onMain(^{ saveInto = s.length ? s : nil; });
+}
 - (void)save:(WKDownload *)d from:(NSURLResponse *)r name:(NSString *)name note:(NSString *)note done:(void (^)(NSURL *))done {
   NSSavePanel *p = [NSSavePanel savePanel];
   p.nameFieldStringValue = name;
   p.directoryURL = [NSFileManager.defaultManager URLsForDirectory:NSDownloadsDirectory inDomains:NSUserDomainMask].firstObject;
   p.message = [NSString stringWithFormat:@"Download from %@%@%@", r.URL.host ?: @"this page", note.length ? @"\n" : @"", note];
-  [p beginSheetModalForWindow:self.win
-            completionHandler:^(NSModalResponse m) {
-              if (m != NSModalResponseOK) {
-                done(nil);
-                return endLoad(d, @"stopped", nil);
-              }
-              [NSFileManager.defaultManager removeItemAtURL:p.URL error:nil]; // the panel already confirmed replacing
-              Load *l = objc_getAssociatedObject(d, "load");
-              l.to = p.URL;
-              l.from = r.URL.host ?: @"";
-              done(p.URL);
-              [l tell:@"going" error:nil];
-              watchLoads();
-            }];
+  void (^chosen)(NSURL *) = ^(NSURL *to) {
+    if (!to) {
+      done(nil);
+      return endLoad(d, @"stopped", nil);
+    }
+    Load *l = objc_getAssociatedObject(d, "load");
+    l.to = to;
+    l.from = r.URL.host ?: @"";
+    l.ask = d.originalRequest;
+    l.box = self.container;
+    l.size = l.whole = MAX(0, r.expectedContentLength);
+    l.held = ^(NSURL *u) {
+      if (u) [NSFileManager.defaultManager removeItemAtURL:u error:nil]; // the panel already confirmed replacing
+      done(u);
+    };
+    [l tell:@"waiting" error:nil];
+  };
+  if (saveInto) return chosen([NSURL fileURLWithPath:[saveInto stringByAppendingPathComponent:name]]);
+  [p beginSheetModalForWindow:self.win completionHandler:^(NSModalResponse m) { chosen(m == NSModalResponseOK ? p.URL : nil); }];
 }
-- (void)downloadDidFinish:(WKDownload *)d { endLoad(d, @"done", nil); }
-- (void)download:(WKDownload *)d didFailWithError:(NSError *)e resumeData:(NSData *)x { endLoad(d, @"failed", e.localizedDescription); }
+- (void)downloadDidFinish:(WKDownload *)d {
+  Load *l = objc_getAssociatedObject(d, "load");
+  if (l.d == d && l.parts && l.whole > 0 && [NSFileManager.defaultManager attributesOfItemAtPath:l.to.path error:nil].fileSize != (unsigned long long)l.whole) {
+    l.rest = nil; // from the start next time
+    return endLoad(d, @"failed", @"It did not arrive whole. Try again");
+  }
+  endLoad(d, @"done", nil);
+}
+- (void)download:(WKDownload *)d didFailWithError:(NSError *)e resumeData:(NSData *)x {
+  Load *l = objc_getAssociatedObject(d, "load");
+  if (l.d == d && l.placed) l.rest = x;
+  endLoad(d, @"failed", e.localizedDescription);
+}
 @end
 
 // ---- trusted UI -----------------------------------------------------------
@@ -1192,9 +1241,11 @@ static NSString *const captureJS = @"(()=>{"
 "back=()=>{back=()=>{};setTimeout(()=>{try{was===null?localStorage.removeItem(k):localStorage.setItem(k,was)}catch(e){}},3000)};setTimeout(()=>back(),20000);"
 "let n=0;const hold=setInterval(()=>{const p=document.querySelector('#movie_player, #shorts-player'),q=p&&p.getAvailableQualityLevels&&p.getAvailableQualityLevels().find(x=>!/^(hd1440|hd2160|highres|auto)$/.test(x));if(q)p.setPlaybackQualityRange(q,q);if(q||++n>200)clearInterval(hold)},50)}}catch(e){}"
 "const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};"
+// Each part says which player it is for: pages have several, such as for the next video.
+"const at=new WeakMap(),mk=URL.createObjectURL;URL.createObjectURL=function(o){const u=mk.call(this,o);if(o&&typeof o==='object')at.set(o,u);return u};"
 "for(const M of [window.MediaSource,window.ManagedMediaSource]){if(!M)continue;"
 "const ok=M.isTypeSupported.bind(M);M.isTypeSupported=t=>!/webm|av01|vp0?9/i.test(t)&&ok(t);" // so that the site sends MP4 that plays anywhere
-"const add=M.prototype.addSourceBuffer;M.prototype.addSourceBuffer=function(t){const b=add.call(this,t);ids.set(b,next);post({id:next++,type:String(t)});back();return b};"
+"const add=M.prototype.addSourceBuffer;M.prototype.addSourceBuffer=function(t){const b=add.call(this,t);ids.set(b,next);post({id:next++,type:String(t),src:at.get(this)||''});back();return b};"
 "const end=M.prototype.endOfStream;M.prototype.endOfStream=function(...a){if(!a.length)post({end:1});return end.apply(this,a)}}"
 "const S=window.SourceBuffer&&SourceBuffer.prototype,T=window.ManagedSourceBuffer&&ManagedSourceBuffer.prototype;"
 "for(const P of [S,T]){if(!P||!Object.hasOwn(P,'appendBuffer'))continue;const f=P.appendBuffer;P.appendBuffer=function(d){"
@@ -1536,16 +1587,76 @@ void kcInsets(int win, double t, double r, double b, double l) {
     wins[@(win)].win.contentView.needsLayout = YES;
   });
 }
-// kcLoad stops a download or shows its file in the Finder.
+static void runLoad(Load *l) {
+  l.wanted = YES;
+  if (l.busy) return;
+  if (l.held) {
+    void (^go)(NSURL *) = l.held;
+    l.held = nil;
+    l.going = l.wrote = l.placed = YES;
+    go(l.to);
+    [l tell:@"going" error:nil];
+    return watchLoads();
+  }
+  if (l.d) return;
+  Tab *t = objc_getAssociatedObject(l, "tab");
+  for (Tab *o in tabs.allValues)
+    if (!t && o.container == l.box) t = o;
+  if (!t) return [l tell:@"failed" error:@"Its page is closed. Open it and download again"];
+  l.busy = l.parts = YES;
+  l.placed = NO;
+  void (^on)(WKDownload *) = ^(WKDownload *d) {
+    l.busy = NO;
+    if (!l.wanted) return [d cancel:^(NSData *x) { }]; // paused or stopped meanwhile
+    d.delegate = t;
+    l.d = d;
+    l.going = YES;
+    objc_setAssociatedObject(d, "load", l, OBJC_ASSOCIATION_RETAIN);
+    objc_setAssociatedObject(l, "tab", t, OBJC_ASSOCIATION_RETAIN);
+    [l tell:@"going" error:nil];
+    watchLoads();
+  };
+  if (l.rest) [t.wv resumeDownloadFromResumeData:l.rest completionHandler:on];
+  else [t.wv startDownloadUsingRequest:l.ask completionHandler:on];
+}
+// kcLoad starts a download whose turn it is, pauses or stops it, or shows its file in the
+// Finder.
 void kcLoad(int ident, const char *what) {
   NSString *c = S(what);
   onMain(^{
     Load *l = loads[@(ident)];
     if ([c isEqual:@"show"] && l.to) return [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[ l.to ]];
     WKDownload *d = l.d;
-    if (![c isEqual:@"stop"] || !d) return;
+    if (!l) return;
+    if ([c isEqual:@"start"]) return runLoad(l);
+    l.wanted = NO;
+    if ([c isEqual:@"pause"]) {
+      if (l.held || !d) return; // it has not begun
+      l.d = nil;
+      l.going = NO;
+      l.busy = YES;
+      return [d cancel:^(NSData *x) {
+        l.busy = NO;
+        if (l.placed) l.rest = x; // else the file is still as the last pause left it
+        if (!l.rest) l.got = 0; // the site can't go on, so it begins again
+        if (l.wanted) runLoad(l);
+      }];
+    }
+    if (![c isEqual:@"stop"]) return;
+    if (!d) { // paused
+      [l tell:@"stopped" error:nil];
+      l.rest = nil;
+      objc_setAssociatedObject(l, "tab", nil, OBJC_ASSOCIATION_RETAIN);
+      if (l.wrote) [NSFileManager.defaultManager removeItemAtURL:l.to error:nil]; // else it was there before
+      l.wrote = NO;
+      return;
+    }
+    BOOL wrote = l.wrote;
+    l.wrote = NO;
     endLoad(d, @"stopped", nil);
-    [d cancel:^(NSData *x) { [NSFileManager.defaultManager removeItemAtURL:l.to error:nil]; }]; // only the unfinished part
+    [d cancel:^(NSData *x) {
+      if (wrote) [NSFileManager.defaultManager removeItemAtURL:l.to error:nil]; // only the unfinished part
+    }];
   });
 }
 

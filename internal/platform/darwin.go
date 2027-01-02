@@ -157,7 +157,10 @@ func (cocoa) StopRecord(ctx context.Context) ([]byte, error) {
 func (cocoa) SavePath(ctx context.Context, name, msg string) (string, error) {
 	return await(ctx, func(t C.int) { with(name, func(n *C.char) { with(msg, func(m *C.char) { C.kcSavePath(n, m, t) }) }) })
 }
-func (cocoa) Busy(n int)               { C.kcBusy(C.int(n)) }
+func (cocoa) Busy(n int) { C.kcBusy(C.int(n)) }
+
+// SaveInto answers the panel of downloads, for tests.
+func (cocoa) SaveInto(dir string)      { with(dir, func(d *C.char) { C.kcSaveInto(d) }) }
 func (cocoa) Reveal(path string)       { with(path, func(p *C.char) { C.kcReveal(p) }) }
 func (cocoa) Mark(path string)         { with(path, func(p *C.char) { C.kcMark(p) }) }
 func (cocoa) Answer(q int, s string)   { with(s, func(c *C.char) { C.kcAnswer(C.int(q), c) }) }

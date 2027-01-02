@@ -125,10 +125,11 @@ func (a *App) startTorrent() {
 			return
 		}
 	}
-	ctx, stop := context.WithCancel(context.Background())
-	defer stop()
-	n := a.newJob(to, stop)
 	a.mu.Unlock()
+	a.queue(found{Host: "Torrent"}, to, false, func(ctx context.Context, n int) { a.runTorrent(ctx, n, o, to, dir) })
+}
+
+func (a *App) runTorrent(ctx context.Context, n int, o *offer, to, dir string) {
 	what := o.magnet
 	if what == "" {
 		what = "torrent file “" + o.Name + "”"
@@ -145,7 +146,17 @@ func (a *App) startTorrent() {
 	}
 	os.MkdirAll(dir, 0o755)
 	job := torrent.Job{Magnet: o.magnet, File: o.file, Dir: dir}
-	at, err := runTorrent(&job, ctx, tell)
+	var at string
+	var err error
+	for {
+		leg, e := a.myTurn(ctx, n)
+		if err = e; err != nil {
+			break
+		}
+		if at, err = runTorrent(&job, leg, tell); err == nil || ctx.Err() != nil || leg.Err() == nil {
+			break
+		}
+	} // what is there is kept in a pause
 	if err == nil {
 		if st, e := os.Stat(at); e == nil && !st.IsDir() && filepath.Ext(to) == "" {
 			to += filepath.Ext(at)

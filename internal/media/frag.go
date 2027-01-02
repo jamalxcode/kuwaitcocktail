@@ -142,6 +142,43 @@ func times(moof []byte, f func(track int64, t uint64) uint64) {
 	})
 }
 
+// numbered gives fragments numbers in a row. A page may number those of picture and sound
+// together; macOS takes a missing number for a missing part and stops there.
+func numbered(moof []byte, n int) {
+	walk(moof, "mfhd", func(b []byte) {
+		if len(b) >= 8 {
+			binary.BigEndian.PutUint32(b[4:], uint32(n))
+		}
+	})
+}
+
+// Seconds returns how long each track of a finished file is.
+func Seconds(path string) (out []float64) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return nil
+	}
+	l, _ := boxes(f, st.Size())
+	for _, b := range l {
+		if b.kind != "moov" {
+			continue
+		}
+		walk(b.inside, "mdhd", func(b []byte) {
+			if len(b) >= 32 && b[0] == 1 {
+				out = append(out, float64(binary.BigEndian.Uint64(b[24:]))/max(1, float64(be32(b[20:]))))
+			} else if len(b) >= 20 && b[0] == 0 {
+				out = append(out, float64(be32(b[16:]))/max(1, float64(be32(b[12:]))))
+			}
+		})
+	}
+	return
+}
+
 func startOf(moof []byte, sc map[int64]float64) float64 {
 	at := -1.0
 	times(moof, func(id int64, t uint64) uint64 {
@@ -282,7 +319,7 @@ func Pieces(path, dir string, track int) ([]Piece, error) {
 		x, y := heads[a][len(heads[a])-1].inside, heads[b][len(heads[b])-1].inside
 		return a == b || slices.Equal(x, y)
 	}
-	last := -1
+	last, count := -1, 0
 	for _, p := range keep {
 		if last < 0 || !same(p.head, last) {
 			if w != nil {
@@ -308,6 +345,8 @@ func Pieces(path, dir string, track int) ([]Piece, error) {
 		}
 		last = p.head
 		shift(p.moof, clocks[p.head], out[len(out)-1].At)
+		count++
+		numbered(p.moof, count)
 		var h [8]byte
 		binary.BigEndian.PutUint32(h[:], uint32(len(p.moof)+8))
 		copy(h[4:], "moof")

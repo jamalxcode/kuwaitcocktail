@@ -270,6 +270,7 @@ func TestTorrentSaved(t *testing.T) {
 	start := func() {
 		a.offerMagnet(1, "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Film")
 		a.startTorrent()
+		idle(t, a)
 	}
 	has := func(p string) bool { _, err := os.Stat(filepath.Join(h.folder, p)); return err == nil }
 	fail = errors.New("offline")
