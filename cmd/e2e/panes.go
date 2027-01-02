@@ -156,6 +156,21 @@ func panesChecks(r *rig) {
 	r.ui("paneSwap", "tab", ids["a"], "id", ids["b"])
 	r.ui("paneStay", "tab", ids["b"])
 	until(fmt.Sprintf("tabOf(%d).stay", ids["b"]))
+	// A bar that comes in above moves the page, and with it the place cut out for a message.
+	r.host.EvalUI("toast('Version 9 is available.', 'good update')")
+	time.Sleep(400 * time.Millisecond)
+	apart := "(() => { const b = $('#toast').getBoundingClientRect(), [x, y] = toastAt.split(','); return Math.round(b.left - area.left - x) + ' ' + Math.round(b.top - area.top - y) })()"
+	r.host.EvalUI("window.was = area.top; $('#due .ttl').textContent = 'x'; $('#due').hidden = false; layout()")
+	check(r.peek("area.top > was + 10") == "true" && r.peek(apart) == "0 0", "a message stays on its place when a bar comes in above", r.peek(apart))
+	if d := os.Getenv("KC_PICS"); d != "" {
+		ahead()
+		time.Sleep(400 * time.Millisecond)
+		picture(d + "/toast4.png")
+	}
+	r.host.EvalUI("$('#due').hidden = true; layout(); pop(spot($('#star')), [el('div.note', {}, 'A menu')])")
+	r.host.EvalUI("$('#due').hidden = false; layout()")
+	check(r.peek("cutAt.in === area.left + ' ' + area.top") == "true", "and so does a menu")
+	r.host.EvalUI("closeMenu(); $('#due').hidden = true; layout()")
 	r.host.EvalUI("toast('Saved', 'good'); stayToast(150); $('#toast').onmouseenter()")
 	wait(500)
 	stays := r.peek("$('#toast').hidden")

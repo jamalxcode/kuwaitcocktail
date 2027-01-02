@@ -22,8 +22,9 @@ function placeToast() {
   e.style.maxWidth = Math.min(520, area.width - 16) + 'px';
   const u = $('#url').getBoundingClientRect(), w = e.offsetWidth, h = e.offsetHeight, heads = [...document.querySelectorAll('#page header, .pbar')].filter(x => x.checkVisibility()).map(x => x.getBoundingClientRect()).filter(b => b.height && b.top < area.top + 60);
   const x = Math.round(Math.max(area.left + 8, Math.min(u.left + u.width / 2 - w / 2, area.right - w - 8))), y = Math.round(Math.max(area.top, ...heads.map(b => b.bottom)) + 10);
+  Object.assign(e.style, { left: x + 'px', top: y + 'px' }); // also when a bar above has come or gone, and it stays where it was on the page
   const to = [x - area.left, y - area.top, w, h].join(); if (to === toastAt) return; toastAt = to;
-  Object.assign(e.style, { left: x + 'px', top: y + 'px' }); post('note', { value: { X: x - area.left, Y: y - area.top, W: w, H: h } });
+  post('note', { value: { X: x - area.left, Y: y - area.top, W: w, H: h } });
 }
 $('#toast').onmouseenter = () => clearTimeout(toastT);
 $('#toast').onmouseleave = () => { if ($('#toast').classList.contains('in')) stayToast(2000); };

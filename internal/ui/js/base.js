@@ -88,7 +88,7 @@ function layout() {
   Object.assign($('#grip').style, { top: box.top + 'px', bottom: box.bottom + 'px', right: edge + width + 8 + 'px' });
   $('#aside').classList.toggle('on', sideOpen);
   post('layout', { value: { Top: box.top, Right: right, Bottom: box.bottom, Left: box.left } });
-  fitTerm(); placeToast();
+  fitTerm(); placeToast(); recut();
 }
 addEventListener('resize', () => { closeMenu(); closeSug(); layout(); });
 

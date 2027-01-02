@@ -19,9 +19,16 @@ function lift(m, b, at, light) {
   const t = $('#tail'); t.hidden = !b.side; t.className = b.side;
   if (b.side) Object.assign(t.style, { left: (b.side === 'left' ? b.x + b.w : b.side === 'right' ? b.x : b.x + b.tail) + 'px', top: (b.side === 'up' ? b.y + b.h : b.side === 'down' ? b.y : b.y + b.tail) + 'px' });
   document.querySelector('.held')?.classList.remove('held'); at?.from?.classList.add('held');
+  cutAt = { b, light }; cutOut();
+}
+// The place is told as a place on the page, so it is told again when a bar moves the page.
+let cutAt = null;
+function cutOut() {
+  const { b, light } = cutAt; cutAt.in = area.left + ' ' + area.top;
   post('popover', { value: { X: b.x - area.left, Y: b.y - area.top, W: b.w, H: b.h, Light: !!light, Side: b.side, Tail: b.tail } });
 }
-function sink() { $('#tail').hidden = true; document.querySelector('.held')?.classList.remove('held'); post('popover', { value: {} }); }
+function recut() { if (cutAt && cutAt.in !== area.left + ' ' + area.top) cutOut(); }
+function sink() { cutAt = null; $('#tail').hidden = true; document.querySelector('.held')?.classList.remove('held'); post('popover', { value: {} }); }
 function pop(at, kids, w = 260, id = '') {
   closeMenu(); hush(); const m = $('#pop'); m.replaceChildren(...kids.filter(Boolean)); m.hidden = false; popFor = id; popAt = at; raw('focus'); lift(m, place(m, at, w), at);
   setTimeout(() => (m.querySelector('[aria-pressed=true]') || m.querySelector('input,button'))?.focus(), 60);

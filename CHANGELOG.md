@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.2 – 2027-01-02
+
+- No more empty box below a message. When a bar came in above the page while a message was showing, such as the bookmark bar at the start, the space made for the message moved down without it. The same is fixed for menus.
+
 ## 0.19.1 – 2027-01-02
 
 - **Sites without accounts keep what you gave them.** A feed reader, for example, saves your list of feeds only in the browser. After an update that list was gone if the site had stored more than 3 MB, or if its tab was asleep. Now up to 40 MB per site come along, and of more than that, the smaller parts.
