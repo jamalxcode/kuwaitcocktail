@@ -8,6 +8,7 @@ package platform
 import (
 	"context"
 	"io"
+	"time"
 
 	"github.com/jamalxcode/kuwaitcocktail/internal/media"
 )
@@ -114,7 +115,19 @@ type Computer struct {
 	Screen bool   `json:"screen"`
 }
 
+// Appointment is an entry of the user's calendar for today.
+type Appointment struct {
+	Title string    `json:"title"`
+	Where string    `json:"where,omitempty"`
+	Start time.Time `json:"start"`
+	End   time.Time `json:"end"`
+	Day   bool      `json:"day,omitempty"` // all day
+}
+
 type Host interface {
+	// Events reads today's appointments. Only with ask may the system put its question to
+	// the user; without permission the error says so.
+	Events(ctx context.Context, ask bool) ([]Appointment, error)
 	// Run shows the window and blocks on the OS event loop. Call from main().
 	Run(uiHTML string, blockRules string, onEvent func(Event))
 	EvalUI(js string) // in every window

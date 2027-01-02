@@ -4,7 +4,7 @@ package platform
 
 /*
 #cgo CFLAGS: -fobjc-arc -mmacosx-version-min=14.5 -Wno-unguarded-availability-new
-#cgo LDFLAGS: -mmacosx-version-min=14.5 -framework Cocoa -framework WebKit -framework QuartzCore -framework AVFoundation -framework CoreMedia -framework CoreVideo -framework ScreenCaptureKit -framework PDFKit -framework Vision
+#cgo LDFLAGS: -mmacosx-version-min=14.5 -framework Cocoa -framework WebKit -framework QuartzCore -framework AVFoundation -framework CoreMedia -framework CoreVideo -framework ScreenCaptureKit -framework PDFKit -framework EventKit -framework Vision
 #include <stdlib.h>
 #include "cocoa.h"
 */
@@ -21,6 +21,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 	"unsafe"
 
 	"github.com/jamalxcode/kuwaitcocktail/internal/media"
@@ -196,6 +197,22 @@ func Languages() []string {
 	s := C.kcLanguages()
 	defer C.free(unsafe.Pointer(s))
 	return strings.Fields(C.GoString(s))
+}
+func (cocoa) Events(ctx context.Context, ask bool) (out []Appointment, err error) {
+	s, err := await(ctx, func(t C.int) { C.kcEvents(C.bool(ask), t) })
+	if err != nil {
+		return nil, err
+	}
+	var l []struct {
+		Title, Where string
+		Start, End   float64
+		Day          bool
+	}
+	err = json.Unmarshal([]byte(s), &l)
+	for _, e := range l {
+		out = append(out, Appointment{e.Title, e.Where, time.Unix(int64(e.Start), 0), time.Unix(int64(e.End), 0), e.Day})
+	}
+	return out, err
 }
 func (cocoa) OpenTab(t, c int, block, fraud bool) {
 	C.kcOpenTab(C.int(t), C.int(c), C.bool(block), C.bool(fraud))

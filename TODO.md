@@ -19,11 +19,11 @@ Open work, most useful first within each group. Finished work is in the [changel
 - [ ] Check by hand with a real mouse: dragging tabs and bars, resizing the sidebar, full screen.
 - [ ] Confirm that long tasks continue while the screen is locked.
 - [ ] Watch whether the news order feels right after some weeks of real use.
+- [ ] Try today’s appointments with a real calendar. The automatic test cannot answer the question macOS asks.
 
 ## Later
 
 - [ ] Sign and notarize the app, so macOS opens it without a warning. Needs a paid Apple Developer account.
-- [ ] Weather on the start page. It would tell a weather service roughly where the user is, so it has to be asked for.
 - [ ] Tor browsing: a Tor window whose tabs reach sites only through the Tor network, `.onion` addresses included. WebKit can send a tab's traffic through a SOCKS proxy from macOS 14 (`WKWebsiteDataStore.proxyConfigurations`). To settle first: shipping Tor with the app or using one already installed; nothing may go around it (name lookups, WebRTC, downloads, torrents, the AI); a page must fail rather than load without Tor; and the window must say plainly that WebKit does not hide a computer as well as Tor Browser does.
 
 ## Windows

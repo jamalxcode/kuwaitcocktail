@@ -25,28 +25,30 @@ $('#url').onblur = () => { closeSug(); drawBar(); };
 // Suggestions come from bookmarks and open tabs only; nothing is looked up.
 let sug = [], at = -1;
 function closeSug() { if ($('#sug').hidden) return; $('#sug').hidden = true; sug = []; at = -1; sink(); }
-function suggest() {
-  hush();
-  const q = $('#url').value.trim().toLowerCase().split(/\s+/).filter(Boolean), seen = new Set(), bare = u => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
-  sug = []; at = -1;
-  const add = (o, text) => { const k = bare(o.url); if (sug.length < 7 && !seen.has(k) && q.every(w => text.includes(w))) { seen.add(k); sug.push(o); } };
+function suggestFor(text, most = 7) {
+  const q = text.trim().toLowerCase().split(/\s+/).filter(Boolean), seen = new Set(), out = [], bare = u => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+  const add = (o, text) => { const k = bare(o.url); if (out.length < most && !seen.has(k) && q.every(w => text.includes(w))) { seen.add(k); out.push(o); } };
   if (q.length) {
     for (const b of book.items) if (bare(b.url).startsWith(q[0])) add({ url: b.url, title: b.title }, (b.title + ' ' + bare(b.url)).toLowerCase());
     for (const t of tabs) if (t.id !== active && t.url) add({ url: t.url, title: t.title || host(t.url), tab: t.id }, (t.title + ' ' + bare(t.url)).toLowerCase());
     for (const b of book.items) add({ url: b.url, title: b.title }, (b.title + ' ' + bare(b.url)).toLowerCase());
   }
-  if (!sug.length) return closeSug();
-  $('#sug').hidden = false; drawSug();
+  return out;
 }
+let sugIn = null; // the bar they hang from
+function showSug(l, bar, first = -1) { hush(); sug = l; at = first; sugIn = bar; if (!l.length) return closeSug(); $('#sug').hidden = false; drawSug(); }
+const suggest = () => showSug(suggestFor($('#url').value), $('#addr'));
 function drawSug() {
-  const m = $('#sug'), b = $('#addr').getBoundingClientRect();
-  m.replaceChildren(...sug.map((s, i) => el('button' + (i === at ? '.on' : ''), { role: 'option', tabIndex: -1, 'aria-selected': i === at, onpointerdown: e => { e.preventDefault(); take(s); } }, fav(s.url), el('span', { dir: 'auto' }, s.title), el('small', {}, s.tab ? 'Open tab' : host(s.url)))));
+  const m = $('#sug'), b = sugIn.getBoundingClientRect();
+  m.replaceChildren(...sug.map((s, i) => el('button' + (i === at ? '.on' : ''), { role: 'option', tabIndex: -1, 'aria-selected': i === at, onpointerdown: e => { e.preventDefault(); take(s); } }, s.run ? icon(s.icon) : fav(s.url), el('span', { dir: 'auto' }, s.title), el('small', {}, s.run ? (i === at ? '↩' : '') : s.tab ? 'Open tab' : host(s.url)))));
   m.style.width = b.width + 'px'; lift(m, { x: b.left, y: b.bottom + 5, w: b.width, h: m.offsetHeight, side: '', tail: 0 });
 }
-function take(s) { closeSug(); $('#url').blur(); closePanels(); if (s.tab) post('activate', { tab: s.tab }); else { post('go', { text: s.url }); post('nav', { text: 'focus' }); } }
+function take(s) { closeSug(); if (s.run) return s.run(); $('#url').blur(); $('#hform input').value = ''; closePanels(); if (s.tab) post('activate', { tab: s.tab }); else { post('go', { text: s.url }); post('nav', { text: 'focus' }); } }
 $('#url').oninput = suggest;
-$('#url').onkeydown = e => {
-  if (e.key === 'Escape') { if ($('#sug').hidden) $('#url').blur(); else closeSug(); }
+const sugKey = e => {
+  const i = e.target;
+  if (e.key === 'Escape') { if ($('#sug').hidden) i.blur(); else closeSug(); }
   else if (sug.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); at = (at + (e.key === 'ArrowDown' ? 1 : sug.length + (at < 0 ? 0 : -1))) % sug.length; drawSug(); }
-  else if (e.key === 'Enter' && sug[at]) { e.preventDefault(); take(sug[at]); }
+  else if (e.key === 'Enter' && !e.isComposing && sug[at]) { e.preventDefault(); take(sug[at]); }
 };
+$('#url').onkeydown = sugKey;

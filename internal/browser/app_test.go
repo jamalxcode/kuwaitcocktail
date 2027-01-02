@@ -144,8 +144,11 @@ func (h *host) Convert(_ context.Context, p []media.Piece, out string, sound boo
 	}
 	return err
 }
-func (h *host) Save(n string, _ []byte)       { h.saved = append(h.saved, n) }
-func (h *host) DropContainer(int)             {}
+func (h *host) Save(n string, _ []byte) { h.saved = append(h.saved, n) }
+func (h *host) DropContainer(int)       {}
+func (h *host) Events(context.Context, bool) ([]platform.Appointment, error) {
+	return []platform.Appointment{{Title: "Call", Start: time.Now()}}, nil
+}
 func (h *host) SetPopover(int, platform.Rect) {}
 func (h *host) Command(int, string)           {}
 func (h *host) ContainerSites(context.Context, int) ([]string, error) {

@@ -124,6 +124,10 @@ A personal page usually means an account that knows its user. Here the publisher
 
 News follows The World Now, whose lesson is that the number of different outlets on a story says more about its weight than any one headline. Reports are joined when their headlines share several telling words. **Cost:** some reports of one event stay apart, and now and then two events meet; the other headlines are one press away.
 
+Widgets have a column, a width of one to three columns and, if the user chose one, a height; the page stacks them itself, so they cannot overlap and a narrower window needs no second arrangement. A layout is only this list of places. Contents are kept apart, which is why changing the layout loses nothing. **Cost:** a widget cannot float with a gap above it.
+
+Weather and prices need a stranger, so they wait for a press and say who is asked. News pictures are chosen by how many outlets carry a story, never by what the user reads, so a publisher learns nothing from being asked. Surprises come from a list in the app for the same reason.
+
 The start page and My website are two buttons because one button that did either depended on a setting nobody remembers.
 
 ### A source has to be shown, not claimed

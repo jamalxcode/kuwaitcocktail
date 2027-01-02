@@ -81,6 +81,7 @@ type Story struct {
 	about string
 	geo   []string // countries it is about
 	minor bool     // not from a well-known outlet
+	pic   string   // address of its picture
 }
 
 type entry struct {
@@ -97,6 +98,19 @@ type entry struct {
 	Date      string `xml:"date"`
 	Published string `xml:"published"`
 	Updated   string `xml:"updated"`
+
+	Media   []media `xml:"http://search.yahoo.com/mrss/ content"`
+	Group   []media `xml:"http://search.yahoo.com/mrss/ group>content"`
+	Thumbs  []media `xml:"http://search.yahoo.com/mrss/ thumbnail"`
+	Files   []media `xml:"enclosure"`
+	Encoded string  `xml:"http://purl.org/rss/1.0/modules/content/ encoded"`
+	Body    string  `xml:"http://www.w3.org/2005/Atom content"`
+}
+
+type media struct {
+	URL    string `xml:"url,attr"`
+	Type   string `xml:"type,attr"`
+	Medium string `xml:"medium,attr"`
 }
 
 var tags = regexp.MustCompile(`<[^>]*>`)
@@ -168,7 +182,7 @@ func Parse(r io.Reader, f Feed) (out []Story, err error) {
 		}
 		u.RawQuery = q.Encode()
 		if title := plain(e.Title, 200); title != "" {
-			out = append(out, Story{Title: title, URL: u.String(), Source: f.Name, Topic: f.Topic, Time: date(e.PubDate, e.Published, e.Date, e.Updated), about: plain(e.About+" "+e.Summary, 400), Feed: f.Name})
+			out = append(out, Story{Title: title, URL: u.String(), Source: f.Name, Topic: f.Topic, Time: date(e.PubDate, e.Published, e.Date, e.Updated), about: plain(e.About+" "+e.Summary, 400), Feed: f.Name, pic: e.picture(base)})
 		}
 	}
 	if len(out) == 0 {
@@ -190,7 +204,7 @@ func fetch(ctx context.Context, f Feed) ([]Story, error) {
 	if err != nil {
 		return nil, err
 	}
-	r.Header.Set("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15")
+	r.Header.Set("User-Agent", agentName)
 	p, err := Client.Do(r)
 	if err != nil {
 		return nil, err
@@ -223,12 +237,20 @@ func Fetch(ctx context.Context, feeds []Feed) (out []Story, failed []string) {
 }
 
 // Pick orders stories by what the user reads about, how new they are, and variety.
-func (u *Use) Pick(all []Story, n int) []Story {
+func (u *Use) Pick(all []Story, n int) []Story { return u.pick(all, n, true) }
+
+// Latest orders them without regard to what the user reads.
+func (u *Use) Latest(all []Story, n int) []Story { return u.pick(all, n, false) }
+
+func (u *Use) pick(all []Story, n int, mine bool) []Story {
 	u.mu.Lock()
-	words, now := u.interests(), u.Now()
+	words, now := map[string]float64{}, u.Now()
 	sites := map[string]float64{}
-	for k, s := range u.d.Sites {
-		sites[k] = faded(s.Score, s.Last, now, siteLife)
+	if mine {
+		words = u.interests()
+		for k, s := range u.d.Sites {
+			sites[k] = faded(s.Score, s.Last, now, siteLife)
+		}
 	}
 	u.mu.Unlock()
 	topics := map[string]float64{}

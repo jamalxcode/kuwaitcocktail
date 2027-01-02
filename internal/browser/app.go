@@ -93,6 +93,8 @@ type App struct {
 	scores
 	homepage string // what the My website button opens; "" until chosen
 	habits   *start.Use
+	lately   []recentPage // newest first
+	out      outside
 	news     news
 	shield
 	saver
@@ -144,6 +146,7 @@ func New(h platform.Host, st *settings.Store, sec platform.Secrets, api string) 
 	a.openResults()
 	a.openHome()
 	a.openStart()
+	a.openRecent()
 	a.openChats()
 	return a
 }
@@ -355,6 +358,9 @@ func (a *App) closeTab(id int) {
 				if len(a.closed) > 50 {
 					a.closed = a.closed[1:]
 				}
+				if slices.ContainsFunc(a.lately, func(p recentPage) bool { return p.URL == t.URL }) { // only what was looked at
+					a.remember(t, true)
+				}
 			}
 			if !t.Once {
 				a.leaving(t)
@@ -468,6 +474,7 @@ func (a *App) Erase() {
 	}
 	a.traps.Forget()
 	clear(a.new)
+	a.forgetRecent(func(recentPage) bool { return true })
 	a.clips = nil
 	a.saveShield()
 	a.show()
@@ -912,6 +919,9 @@ func (a *App) handle(win int, raw string) {
 			a.saveStart()
 		}
 		a.mu.Lock()
+		if was.KeepRecent != a.Store.Get().KeepRecent {
+			a.saveRecent()
+		}
 		a.keepTabs()
 		if how := a.Store.Get().SiteIcons; how != was.SiteIcons {
 			if clear(a.icons.tried); how == "off" {

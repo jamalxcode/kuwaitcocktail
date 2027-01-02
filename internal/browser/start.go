@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jamalxcode/kuwaitcocktail/internal/agent"
+	"github.com/jamalxcode/kuwaitcocktail/internal/platform"
 	"github.com/jamalxcode/kuwaitcocktail/internal/privacy"
 	"github.com/jamalxcode/kuwaitcocktail/internal/start"
 )
@@ -24,6 +25,7 @@ type news struct {
 	tried  time.Time
 	busy   bool
 	failed []string
+	pics   map[string]string // story → its picture
 }
 
 func (a *App) openStart() {
@@ -100,12 +102,59 @@ func (a *App) sendStart() {
 			}
 		}
 	}
-	stories := a.habits.Pick(all, 24)
+	s := a.Store.Get()
+	still := s.StartStill
+	stories := []start.Story{}
+	if still["news"] {
+		stories = a.habits.Latest(all, 24)
+	} else {
+		stories = a.habits.Pick(all, 24)
+	}
+	name := s.Name
+	if name == "" {
+		name = firstName()
+	}
+	place := ""
+	if c, ok := start.PlaceOf(s.City); ok {
+		place = c.Name
+	}
+	layout, plan := a.habits.Layout(s.StartOff)
 	a.mu.Lock()
 	a.stories = stories
+	if a.out.find == nil {
+		f := a.habits.Surprise(!still["explore"])
+		a.out.find = &f
+	}
+	o, pics := a.out, map[string]string{}
+	for _, x := range stories {
+		if p := n.pics[x.URL]; p != "" {
+			pics[x.URL] = p
+		}
+		for _, r := range x.More { // the picture may have come with another report
+			if p := n.pics[r.URL]; p != "" && pics[x.URL] == "" {
+				pics[x.URL] = p
+			}
+		}
+	}
+	recent, left := a.goOn(12)
+	failing := map[string]bool{"weather": o.failed["weather"], "prices": o.failed["prices"]}
 	a.mu.Unlock()
-	a.toUI("start", map[string]any{"pins": a.habits.Pins(), "own": a.habits.Own(), "order": a.habits.Order(), "rising": start.Rising(all, 6, time.Now()), "prayer": a.prayer(time.Now()),
-		"top": a.habits.Top(12), "words": a.habits.Interests(12), "shelves": a.habits.Shelves(), "stories": stories,
+	var sky *start.Weather
+	if s.Weather && o.place == place {
+		sky = o.weather
+	}
+	var prices []start.Quote
+	if s.Market {
+		prices = o.prices
+	}
+	var events []platform.Appointment
+	if s.Calendar {
+		events = o.events
+	}
+	a.toUI("start", map[string]any{"name": name, "place": place, "layout": layout, "plan": plan, "layouts": start.Layouts, "tasks": a.habits.Tasks(), "hidden": a.habits.Hidden(), "kinds": a.habits.Kinds(!still["kinds"]), "weather": sky,
+		"prices": prices, "symbols": a.habits.Symbols(), "known": start.Known, "priced": o.priced, "events": events, "eventsNo": o.eventsNo, "find": o.find, "pics": pics, "recent": recent, "left": left, "failing": failing,
+		"pins": a.habits.Pins(), "own": a.habits.Own(), "rising": start.Rising(all, 6, time.Now()), "prayer": a.prayer(time.Now()),
+		"top": a.habits.Top(12), "words": a.habits.Interests(12), "stories": stories,
 		"note": a.habits.Note(), "feeds": a.habits.Feeds(), "topics": start.Topics(), "at": n.at, "busy": n.busy, "failed": n.failed})
 }
 
@@ -205,13 +254,42 @@ func (a *App) readNews(now bool) {
 	}
 	a.mu.Unlock()
 	a.sendStart()
+	a.readPictures(all)
+}
+
+// readPictures fetches those of the stories most outlets carry. Which they are depends on
+// the news alone, so nobody who is asked learns what the user reads.
+func (a *App) readPictures(all []start.Story) {
+	if a.Store.Get().StartStill["pics"] {
+		a.mu.Lock()
+		a.news.pics = nil
+		a.mu.Unlock()
+		return
+	}
+	front := start.Front(all, 4, time.Now())
+	if len(front) == 0 {
+		return
+	}
+	body := "Pictures of the stories most outlets carry, whatever you read. No cookies.\n"
+	for _, s := range front {
+		body += "\nGET " + s.Picture()
+	}
+	id := a.Ledger.Begin(privacy.Entry{Host: "news publishers", Purpose: "Fetch pictures of the main stories", Body: body})
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+	pics := start.Pictures(ctx, front)
+	a.Ledger.Finish(id, "ok", 0, 0)
+	a.mu.Lock()
+	a.news.pics = pics
+	a.mu.Unlock()
+	a.sendStart()
 }
 
 // startCommand handles the start page. It must not hold mu.
 func (a *App) startCommand(win int, cmd, text string, on bool, value json.RawMessage) bool {
 	switch cmd {
 	case "start":
-		go func() { a.sendStart(); a.readNews(on) }()
+		go func() { a.sendStart(); a.lookOutside(false); a.readNews(on) }()
 		return true
 	case "startNote":
 		a.habits.SetNote(text)
@@ -233,12 +311,70 @@ func (a *App) startCommand(win int, cmd, text string, on bool, value json.RawMes
 			return true
 		}
 		a.habits.SetOwn(text, v)
-	case "startOrder":
-		var v []string
+	case "startPlan": // how the widgets stand; null goes back to how it came
+		var v *start.Layout
 		if json.Unmarshal(value, &v) != nil {
 			return true
 		}
-		a.habits.SetOrder(v)
+		a.habits.SetLayout(text, v)
+		if v != nil {
+			a.saveStart()
+			return true // the page shows it already; other windows when they ask
+		}
+	case "startLayout":
+		a.habits.Choose(text)
+	case "startTask":
+		a.habits.AddTask(text)
+	case "startTick":
+		var v struct{ Done, Gone bool }
+		json.Unmarshal(value, &v)
+		a.habits.SetTask(text, v.Done, v.Gone)
+	case "startMove":
+		var v string
+		json.Unmarshal(value, &v)
+		a.habits.Move(text, v)
+	case "startFind":
+		f := a.habits.Surprise(!a.Store.Get().StartStill["explore"])
+		a.mu.Lock()
+		a.out.find = &f
+		a.mu.Unlock()
+	case "startSymbol":
+		if !a.habits.SetSymbol(text, on) {
+			a.toUI("notice", "Write a symbol as Yahoo Finance does, such as AAPL or BTC-USD. There is room for 12.")
+			return true
+		}
+		if a.Store.Get().Market {
+			defer func() {
+				if a.turn("prices", 0, true) {
+					go a.readPrices()
+				}
+			}()
+		}
+	case "startAgain": // look outside again, after a switch was turned on
+		go a.lookOutside(true)
+		return true
+	case "startCalendar":
+		if a.turn("events", 0, true) {
+			go a.readEvents(true)
+		}
+		return true
+	case "startPast": // forget one page to go on with, or all of them
+		a.mu.Lock()
+		a.forgetRecent(func(p recentPage) bool { return text == "" || p.URL == text })
+		a.mu.Unlock()
+	case "startResume":
+		a.mu.Lock()
+		if w := a.wins[win]; w != nil {
+			for i := len(a.lately) - 1; i >= 0; i-- {
+				if p := &a.lately[i]; p.Open {
+					p.Open = false
+					a.nextTab++ // each loads when it is first looked at
+					a.tabs = append(a.tabs, &tab{ID: a.nextTab, URL: p.URL, Title: p.Title, Win: win})
+				}
+			}
+			a.show()
+		}
+		a.mu.Unlock()
 	case "startHide":
 		a.habits.Hide(text)
 	case "startMute":

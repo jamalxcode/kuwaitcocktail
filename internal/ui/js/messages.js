@@ -3,7 +3,7 @@ window.kc = {
   tabs(d) { const sw = d.active !== active; if (bubFor === 'peek' && !d.tabs.some(t => t.id === peekAt)) unpeek(); setTimeout(() => $('#form').page?.draw()); tabs = d.tabs; panes = d.panes || []; active = d.active; mark = d.mark; if (sw) { closeMenu(); closeSug(); $('#site').hidden = $('#find').hidden = $('#caution').hidden = true; } draw(); if (cur().url && cur().url !== movedTo) { movedTo = cur().url; moves++; if (bubFor === 'sel' || bubFor === 'hint') hush(); } for (const k of [...turned.keys()]) { const t = tabs.find(t => t.id === k); if (!t || turned.get(k).done && !t.lang) turned.delete(k); } if (sw || !cur().lang && $('#turn').querySelector('.ttl')?.textContent.startsWith('Translated')) drawTurn(); if (sw && cur().term && !busy && !panel) setTimeout(() => T.get(active)?.x.focus(), 60); },
   quote: drawQuote,
   used,
-  icons(d) { if (!d) pics = {}; else Object.assign(pics, d); drawTabs(); drawMarks(); if (!$('#start').hidden) drawStart(); },
+  icons(d) { if (!d) pics = {}; else Object.assign(pics, d); drawTabs(); drawMarks(); drawStart(); },
   bubble(r) {
     if (!r.w || panel) return hush('sel'); const p = $('#page').getBoundingClientRect(), b = (t, what, about) => el('button', { title: about, onclick: () => { hush('sel'); post('selection', { text: what }); } }, t);
     light('sel', new DOMRect(p.left + r.x * p.width, p.top + r.y * p.height, r.w * p.width, r.h * p.height), [b('Explain', 'explain', 'Sends the selected text to the assistant (⌃⌘E)'), b('Translate', 'translate', 'Sends the selected text to the assistant (⌃⌘T)'), b('Ask…', 'ask', 'Write your own question about it (⌃⌘A)'),

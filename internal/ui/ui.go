@@ -21,7 +21,7 @@ var scripts embed.FS
 
 // parts are the files in js, in the order they run. They share one script, so each can use
 // what the ones before it define, and a name can be used only once.
-var parts = []string{"base", "tools", "menus", "tabs", "start", "media", "palette", "page", "bookmarks", "panels", "downloads", "tips", "terminals", "models", "forms", "chat", "messages"}
+var parts = []string{"base", "tools", "menus", "tabs", "grid", "start", "media", "palette", "page", "bookmarks", "panels", "downloads", "tips", "terminals", "models", "forms", "chat", "messages"}
 
 // html is the whole page. It is put together once; nothing is loaded while it runs.
 var html = func() string {
@@ -38,6 +38,12 @@ var html = func() string {
 
 //go:embed icons/*.png
 var icons embed.FS
+
+//go:embed brands/*.png
+var brands embed.FS
+
+//go:embed photos/*.jpg
+var photos embed.FS
 
 //go:embed icon.png
 var icon []byte
@@ -61,12 +67,19 @@ func Terminal() string {
 // HTML returns the page with a fresh script nonce, so that injected markup could
 // not run even if it got in.
 func HTML() string {
-	l, _ := icons.ReadDir("icons")
-	pics := map[string]string{} // rendered by assets/icons/render.swift
+	return strings.NewReplacer("{{PICS}}", pictures(icons, "icons"), "{{BRANDS}}", pictures(brands, "brands"), "{{PHOTOS}}", pictures(photos, "photos"), "{{ICON}}", "data:image/png;base64,"+base64.StdEncoding.EncodeToString(icon), "{{NONCE}}", rand.Text()).Replace(html)
+}
+
+// pictures lists those in a folder by name, as data: addresses. The icons are rendered by
+// assets/icons/render.swift.
+func pictures(from embed.FS, dir string) string {
+	l, _ := from.ReadDir(dir)
+	m := map[string]string{}
 	for _, f := range l {
-		b, _ := icons.ReadFile("icons/" + f.Name())
-		pics[strings.TrimSuffix(f.Name(), ".png")] = "data:image/png;base64," + base64.StdEncoding.EncodeToString(b)
+		b, _ := from.ReadFile(dir + "/" + f.Name())
+		name, kind, _ := strings.Cut(f.Name(), ".")
+		m[name] = "data:image/" + strings.Replace(kind, "jpg", "jpeg", 1) + ";base64," + base64.StdEncoding.EncodeToString(b)
 	}
-	j, _ := json.Marshal(pics)
-	return strings.NewReplacer("{{PICS}}", string(j), "{{ICON}}", "data:image/png;base64,"+base64.StdEncoding.EncodeToString(icon), "{{NONCE}}", rand.Text()).Replace(html)
+	j, _ := json.Marshal(m)
+	return string(j)
 }

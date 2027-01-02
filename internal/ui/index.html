@@ -78,15 +78,14 @@
 <div id="tail" hidden></div>
 <div id="glow" hidden></div>
 <main id="page">
-  <div id="home"><img src="{{ICON}}" alt=""><form id="hform"><input placeholder="Search, enter an address, or ask the AI" aria-label="Search or ask" autocomplete="off" dir="auto"><button type="button" class="btn" id="hask">Ask AI</button></form><button class="ib" id="tune" title="Choose what is shown here" aria-label="Choose what is shown here"><svg><use href="#i-tiles"/></svg></button>
-    <div id="most"></div>
-    <div id="cards">
-      <section class="sheet" id="newsc"><h2></h2><div></div></section>
-      <section class="sheet" id="prayc" hidden><h2></h2><div></div></section>
-      <section class="sheet" id="marksc"><h2>Bookmarks</h2><div id="favs"></div></section>
-      <section class="sheet" id="notec"><h2>Note</h2><textarea dir="auto" placeholder="Write something to remember. Encrypted on this Mac." aria-label="Note"></textarea></section>
-    </div>
-    <p class="note">Personal without an account: what you use is counted on this Mac, encrypted, and never sent. Everyone who reads the same topics fetches the same headlines. No telemetry. Cookies live in memory and are removed after you leave a site. Once a day the browser asks GitHub whether there is a new version and downloads the lists of dangerous sites; Settings can turn both off.</p></div>
+  <div id="home">
+    <header id="hh"><img src="{{ICON}}" alt=""><b>Kuwait Cocktail</b><div id="when"></div><button class="ib" id="tune" title="Choose how this page works" aria-label="Choose how this page works"><svg><use href="#i-gear"/></svg></button></header>
+    <h1 id="hi"></h1><p id="soon" hidden></p>
+    <form id="hform"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM16 16l4.5 4.5"/></svg><input placeholder="Search, enter an address or ask AI" aria-label="Search, enter an address or ask AI" autocomplete="off" spellcheck="false" dir="auto"><button type="button" class="btn pri" id="hask">Ask AI</button></form>
+    <div id="shorts"><h2>Your shortcuts</h2><div id="most"></div><button class="btn" id="mostb" title="Add, remove or lock shortcuts">Edit</button></div>
+    <div id="hbar"><div id="views" role="group" aria-label="Layout"></div><button class="ib" id="lockb"></button><button class="btn" id="addw"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add widget</button></div>
+    <div id="cards"><div id="slot" hidden></div></div>
+    <p class="note">Personal without an account: what you use is counted on this Mac, encrypted, and never sent. Everyone who reads the same topics fetches the same headlines. Weather, prices and appointments are off until you turn them on. No telemetry. Cookies live in memory and are removed after you leave a site. Once a day the browser asks GitHub whether there is a new version and downloads the lists of dangerous sites; Settings can turn both off.</p></div>
   <div id="fail" class="center" hidden><span class="pic"></span><h2></h2><p dir="auto"></p><p class="adr" dir="ltr"></p><div class="acts"></div></div>
   <div id="settings" class="doc" hidden></div>
   <div id="ledger" class="doc" hidden></div>

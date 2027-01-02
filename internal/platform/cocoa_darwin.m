@@ -1,3 +1,4 @@
+#import <EventKit/EventKit.h>
 #import <AVFoundation/AVFoundation.h>
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/QuartzCore.h>
@@ -1776,6 +1777,31 @@ void kcPopover(int win, double x, double y, double w, double h, bool light, int 
       CGPathRelease(shape);
     }
     [CATransaction commit];
+  });
+}
+// Today's appointments, from every calendar on this Mac.
+static void listEvents(EKEventStore *store, int token) {
+  NSCalendar *c = NSCalendar.currentCalendar;
+  NSDate *from = [c startOfDayForDate:NSDate.date], *to = [c dateByAddingUnit:NSCalendarUnitDay value:1 toDate:from options:0];
+  NSMutableArray *l = [NSMutableArray new];
+  for (EKEvent *e in [[store eventsMatchingPredicate:[store predicateForEventsWithStartDate:from endDate:to calendars:nil]] sortedArrayUsingSelector:@selector(compareStartDateWithEvent:)]) {
+    if (e.status == EKEventStatusCanceled || l.count >= 30) continue;
+    [l addObject:@{@"title" : e.title ?: @"", @"where" : e.location ?: @"", @"start" : @(e.startDate.timeIntervalSince1970), @"end" : @(e.endDate.timeIntervalSince1970), @"day" : @(e.allDay)}];
+  }
+  reply(token, J(l), nil);
+}
+void kcEvents(bool ask, int token) {
+  onMain(^{
+    static EKEventStore *store;
+    if (!store) store = [EKEventStore new];
+    if ([EKEventStore authorizationStatusForEntityType:EKEntityTypeEvent] == EKAuthorizationStatusFullAccess) return listEvents(store, token);
+    if (!ask) return reply(token, nil, @"Connect the calendar to see today’s appointments.");
+    [store requestFullAccessToEventsWithCompletion:^(BOOL ok, NSError *e) {
+      onMain(^{
+        if (!ok) return reply(token, nil, @"macOS does not let this browser read the calendar. You can allow it in System Settings → Privacy & Security → Calendars.");
+        listEvents(store, token);
+      });
+    }];
   });
 }
 // The languages the user reads, most wanted first. The caller frees the result.

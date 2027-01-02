@@ -167,6 +167,7 @@ func (a *App) track(t *tab) {
 				defer a.mu.Unlock()
 				if a.get(t.ID) == t && !t.Once && t.Err == "" && t.page == k && bookmarks.Key(t.URL) == k {
 					a.learn(t, false)
+					a.remember(t, false)
 				}
 			})
 		}
@@ -368,6 +369,7 @@ func (a *App) forget(site string) {
 		return
 	}
 	a.dropIcons(site)
+	a.forgetRecent(func(p recentPage) bool { return privacy.Site(p.URL) == site })
 	if a.stays[site] != nil {
 		delete(a.stays, site)
 		clear(a.public)

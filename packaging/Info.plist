@@ -18,6 +18,7 @@
   <key>NSMicrophoneUsageDescription</key><string>For dictation when you press the microphone button, and for websites you allow to use the microphone.</string>
   <key>NSScreenCaptureUsageDescription</key><string>To record a tab and its sound when you press Record. Only this browser’s own window is recorded.</string>
   <key>NSAudioCaptureUsageDescription</key><string>To record the sound of a tab when you press Record.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>To show today’s appointments on the start page. They stay on this Mac.</string>
   <key>NSLocalNetworkUsageDescription</key><string>To find and connect to your other computers when you ask for it, and to open websites on your network.</string>
   <key>NSBonjourServices</key><array><string>_ssh._tcp</string><string>_rfb._tcp</string></array>
   <key>CFBundleURLTypes</key><array><dict>

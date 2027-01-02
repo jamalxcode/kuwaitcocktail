@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.16.0 – 2027-01-02
+
+A new start page.
+
+- **Widgets you arrange yourself.** Drag, resize, collapse or hide them; the page saves as you go. New: Continue browsing, Today, AI models, Market watch and Explore.
+- **Four layouts:** Work, Leisure, Minimal and Custom. Each can be locked, and all show the same contents.
+- **One bar** for addresses, bookmarks, searches and questions. It shows what Enter will do.
+- **A greeting** with the time, date and city, and a background that goes from peach in the morning to purple in the evening.
+- **Shortcuts** start with eight well-known sites and then follow what you use. Lock them if you like them as they are.
+- **Websites in groups.** Sites you use are sorted into AI, Shopping, Social, Finance, Entertainment and others. Right-click one to move it.
+- **News with pictures**, for the four stories most outlets carry, whatever you read.
+- **Surprise me:** websites, facts, photographs and tools from a list inside the browser.
+- **Weather, prices and appointments** stay off until you turn them on.
+- Everything the page does by itself can be turned off under its gear.
+- Changed: the order of cards from earlier versions is not carried over. Notes, pins and shelves are.
+- Fixed: website icons that arrived late did not show on an open page.
+
 ## 0.15.2 – 2027-01-02
 
 - **A new icon and logo:** a fruit cocktail in a round glass. It is the app's icon, the logo on the start page and empty tabs, and the picture in the README.

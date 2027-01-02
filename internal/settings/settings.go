@@ -102,6 +102,12 @@ type Settings struct {
 	NewsOff       map[string]bool   `json:"newsOff"`       // topics not wanted
 	City          string            `json:"city"`          // for prayer times; empty goes by the time zone
 	StartOff      map[string]bool   `json:"startOff"`      // parts of the start page not wanted
+	StartStill    map[string]bool   `json:"startStill"`    // what the start page must not do by itself: sites, news, kinds, colour, explore, pics
+	Name          string            `json:"name"`          // for the greeting; empty takes this Mac's, - none
+	Weather       bool              `json:"weather"`       // ask Open-Meteo about the city
+	Market        bool              `json:"market"`        // ask Yahoo Finance for prices
+	Calendar      bool              `json:"calendar"`      // show today's appointments
+	KeepRecent    bool              `json:"keepRecent"`    // pages to go on with, also after quitting
 	BarLabels     bool              `json:"barLabels"`     // names under the tools
 	Tools         map[string]int    `json:"tools"`         // times a tool outside the bar was used; -1 takes one out
 	Simple        bool              `json:"simple"`        // few tools at first; others appear once used
@@ -119,7 +125,7 @@ func Defaults() Settings {
 		SleepMinutes: 30, SiteIcons: "seen", BarLabels: true, Tips: true, Bubble: true, Previews: true,
 		Model: "auto", Router: "anthropic/claude-haiku-5.5", Slots: map[string]string{},
 		Approval: ApproveSensitive, AskShare: true, HidePersonal: true, ZDR: true, DenyTraining: true,
-		Search: "duckduckgo", BlockTrackers: true, BlockAds: true, HideBanners: true, Disguise: true, CookieMinutes: 5, SidebarWidth: 400, AutoBookmarks: true, TaskLimit: 1, AutoUpdate: true, LearnUse: true, News: true, NewsOff: map[string]bool{}, StartOff: map[string]bool{},
+		Search: "duckduckgo", BlockTrackers: true, BlockAds: true, HideBanners: true, Disguise: true, CookieMinutes: 5, SidebarWidth: 400, AutoBookmarks: true, TaskLimit: 1, AutoUpdate: true, LearnUse: true, News: true, NewsOff: map[string]bool{}, StartOff: map[string]bool{}, StartStill: map[string]bool{},
 		Lists: map[string]bool{"threats": true, "shops": true, "ads": true}, ListUpdates: true, Mistypes: true, ShortLinks: true, HomeShield: true,
 		BookmarkBar: "top", ToolsBar: "left", TabBar: "bottom", TabLayout: "one",
 		Favorites: []Favorite{}, AIs: []AI{}, Language: "English", LocalURL: "http://127.0.0.1:11434",
@@ -237,6 +243,7 @@ func (st *Store) Get() Settings {
 	s := st.s
 	s.Lists = maps.Clone(st.s.Lists)
 	s.NewsOff, s.StartOff = maps.Clone(st.s.NewsOff), maps.Clone(st.s.StartOff)
+	s.StartStill = maps.Clone(st.s.StartStill)
 	s.Tools, s.Seen, s.NoTranslate = maps.Clone(st.s.Tools), maps.Clone(st.s.Seen), maps.Clone(st.s.NoTranslate)
 	s.Slots = map[string]string{}
 	for k, v := range st.s.Slots {

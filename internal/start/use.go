@@ -5,6 +5,7 @@ package start
 
 import (
 	"encoding/json"
+	"maps"
 	"math"
 	"net/url"
 	"regexp"
@@ -48,7 +49,14 @@ type data struct {
 	Seeded bool            `json:"seeded"`
 	Pins   []Link          `json:"pins"`  // sites kept in front
 	Own    []Shelf         `json:"own"`   // shelves of the user's own
-	Order  []string        `json:"order"` // of the cards, by name
+	Order  []string        `json:"order"` // of the cards, by name; before there were layouts
+
+	Layout  string            `json:"layout,omitempty"`
+	Layouts map[string]Layout `json:"layouts,omitempty"` // those the user changed
+	Tasks   []Task            `json:"tasks,omitempty"`
+	Moved   map[string]string `json:"moved,omitempty"`   // site → group the user put it in
+	Symbols []string          `json:"symbols,omitempty"` // prices to watch; nil for the usual ones
+	Found   []string          `json:"found,omitempty"`   // surprises already seen
 }
 
 // Use is what was learned. It is safe for concurrent use.
@@ -80,7 +88,7 @@ func (u *Use) fill() {
 func (u *Use) Save() string {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	if len(u.d.Sites)+len(u.d.Words)+len(u.d.Hidden)+len(u.d.Muted)+len(u.d.Feeds)+len(u.d.Note)+len(u.d.Pins)+len(u.d.Own)+len(u.d.Order) == 0 && !u.d.Seeded {
+	if len(u.d.Sites)+len(u.d.Words)+len(u.d.Hidden)+len(u.d.Muted)+len(u.d.Feeds)+len(u.d.Note)+len(u.d.Pins)+len(u.d.Own)+len(u.d.Order)+len(u.d.Layout)+len(u.d.Layouts)+len(u.d.Tasks)+len(u.d.Moved)+len(u.d.Symbols)+len(u.d.Found) == 0 && u.d.Symbols == nil && !u.d.Seeded {
 		return ""
 	}
 	b, _ := json.Marshal(u.d)
@@ -91,7 +99,7 @@ func (u *Use) Save() string {
 func (u *Use) Forget() {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	u.d.Sites, u.d.Words, u.d.Hidden, u.d.Muted = nil, nil, nil, nil
+	u.d.Sites, u.d.Words, u.d.Hidden, u.d.Muted, u.d.Moved, u.d.Found = nil, nil, nil, nil, nil, nil
 	u.fill()
 }
 
@@ -120,6 +128,10 @@ func (u *Use) Drop(site string) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	delete(u.d.Sites, site)
+	if _, ok := u.d.Moved[site]; ok {
+		u.d.Moved = maps.Clone(u.d.Moved)
+		delete(u.d.Moved, site)
+	}
 	u.d.Hidden = slices.DeleteFunc(u.d.Hidden, func(s string) bool { return s == site })
 }
 
@@ -279,6 +291,13 @@ func (u *Use) Interests(n int) []string {
 		return out[i] < out[j]
 	})
 	return out[:min(n, len(out))]
+}
+
+// Hidden lists the sites that should not be shown.
+func (u *Use) Hidden() []string {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return append([]string{}, u.d.Hidden...)
 }
 
 func (u *Use) Hide(raw string) {

@@ -48,6 +48,7 @@ function layout() {
   // The update button lives in the tools bar, or in the toolbar while that is hidden.
   const u = $('#upd'), home = S?.toolsBar === 'off' ? $('#bar') : $('#tools');
   if (u.parentElement !== home) { if (home.id === 'bar') $('#gear').before(u); else home.append(u); }
+  if (!$('#home').hidden) setTimeout(() => { if (begun) pack(); });
   const box = { top, right: 6, bottom: low ? 46 : 6, left: 6 };
   // Each bar takes its strip from the page area. Top and bottom bars run the full
   // width; the AI sidebar fits inside whatever is docked on the right.

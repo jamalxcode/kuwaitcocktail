@@ -139,6 +139,21 @@ func (u *Use) Merge(raw string) {
 	} else if d.Note != "" && !strings.Contains(n, d.Note) {
 		u.SetNote(n + "\n\n" + d.Note)
 	}
+	for n, l := range d.Layouts {
+		u.SetLayout(n, &l)
+	}
+	u.Choose(d.Layout)
+	for _, t := range d.Tasks {
+		if t.Done.IsZero() && !slices.ContainsFunc(u.Tasks(), func(x Task) bool { return x.Text == t.Text }) {
+			u.AddTask(t.Text)
+		}
+	}
+	for _, s := range d.Symbols {
+		u.SetSymbol(s, true)
+	}
+	for s, k := range d.Moved {
+		u.Move("https://"+s+"/", k)
+	}
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	if len(d.Order) > 0 {

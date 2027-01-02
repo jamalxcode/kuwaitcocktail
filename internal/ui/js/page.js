@@ -19,8 +19,20 @@ function drawTurn() {
 }
 
 const focusUrl = () => { raw('focus'); setTimeout(() => { $('#url').focus(); $('#url').select(); }, 60); };
-$('#hform').onsubmit = e => { e.preventDefault(); const i = $('#hform input'); if (i.value.trim()) post('go', { text: i.value, on: true }); i.value = ''; };
-$('#hask').onclick = () => { const i = $('#hform input'); toggleSide(true); i.value.trim() ? send(i.value) : $('#comp textarea').focus(); i.value = ''; };
+// The start page's bar takes addresses, bookmarks, searches and questions. What Enter will do
+// is the first line beneath it.
+const ASKS = /^(who|whom|whose|what|why|how|when|where|which|is|are|was|were|can|could|does|do|did|should|would|will|explain|write|summari[sz]e|tell|compare|translate|draft|help|suggest|recommend|من|ما|ماذا|لماذا|كيف|متى|أين|هل|اشرح|اكتب|لخص)\s+\S+\s+\S/i;
+const isQuestion = t => key.set && !S.startStill?.ask && !/^\S+\.\S+$/.test(t) && (/[?؟]$/.test(t) && /\s/.test(t) || ASKS.test(t));
+function homeGo(t, ask) { t = t.trim(); $('#hform input').value = ''; if (ask) { toggleSide(true); t ? send(t) : $('#comp textarea').focus(); } else if (t) { post('go', { text: t, on: true }); post('nav', { text: 'focus' }); } }
+function homeSug() {
+  const t = $('#hform input').value.trim(); if (!t) return closeSug();
+  const adr = !/\s/.test(t) && (/^https?:\/\//i.test(t) || /^[^.\s]+(\.[^.\s]+)+/.test(t) || /^localhost\b/i.test(t)), found = suggestFor(t, 5), web = { icon: adr ? 'globe' : 'find', title: adr ? 'Open ' + t : 'Search the web for “' + t + '”', run: () => homeGo(t) }, ai = { icon: 'spark', title: 'Ask the AI: “' + t + '”', run: () => homeGo(t, true) };
+  const exact = !isQuestion(t) && !adr && found[0] && (found[0].title.toLowerCase() === t.toLowerCase() || t.length > 2 && host(found[0].url).startsWith(t.toLowerCase())) ? found.shift() : null;
+  showSug([...(isQuestion(t) ? [ai, web] : [exact, web, ai]), ...found].filter(Boolean), $('#hform'), 0);
+}
+$('#hform input').oninput = homeSug; $('#hform input').onblur = () => closeSug(); $('#hform input').onkeydown = e => sugKey(e);
+$('#hform').onsubmit = e => { e.preventDefault(); const t = $('#hform input').value.trim(); if (t) homeGo(t, isQuestion(t)); };
+$('#hask').onclick = () => homeGo($('#hform input').value, true);
 function toggleSide(v = !sideOpen) { sideOpen = v; layout(); if (v) { raw('focus'); setTimeout(() => $('#comp textarea').focus(), 60); } }
 
 // ---- trays
