@@ -376,6 +376,7 @@ func (a *App) forget(site string) {
 		a.saveStays()
 		a.saveRooms()
 	}
+	a.forgetMoved(site)
 	boxes := map[int]bool{}
 	for _, t := range a.tabs {
 		if t.container != 0 {

@@ -20,6 +20,8 @@ type keeper struct {
 	public   map[int]bool                 // jars opened by the AI in which nobody has signed in
 	tabsSent string                       // last list of tabs written
 	last     map[int]string               // jar → kept site its last tab was on
+	moved    map[int]*suitcase            // what an update brought along, by the jar it was in
+	entered  map[int]bool                 // jars in which the user typed a password or code
 
 	capMu  sync.Mutex // one capture at a time
 	saveMu sync.Mutex
@@ -33,11 +35,13 @@ type savedTab struct {
 	Group string `json:"group,omitempty"`
 	Win   int    `json:"win,omitempty"`
 	Pin   bool   `json:"pin,omitempty"`
+	Jar   int    `json:"jar,omitempty"` // only across an update
 }
 
 const staysName, tabsName = "signins", "tabs"
 
 func (a *App) openKeeper() {
+	a.entered = map[int]bool{}
 	a.stays, a.public, a.shut = map[string][]platform.Cookie{}, map[int]bool{}, map[string]bool{}
 	load := func(name string, v any) {
 		raw, err := a.Secrets.Get(name)
@@ -53,11 +57,13 @@ func (a *App) openKeeper() {
 	if a.stays == nil {
 		a.stays = map[string][]platform.Cookie{}
 	}
-	if !a.Store.Get().ReopenTabs {
-		return
+	tabs := a.unpack()
+	if len(tabs) == 0 {
+		if !a.Store.Get().ReopenTabs {
+			return
+		}
+		load(tabsName, &tabs)
 	}
-	var tabs []savedTab
-	load(tabsName, &tabs)
 	var open []*tab
 	wins := map[int]*window{} // the first takes the window that opens anyway
 	for _, s := range tabs {
@@ -75,7 +81,7 @@ func (a *App) openKeeper() {
 			}
 			wins[s.Win] = w
 		}
-		open = append(open, &tab{ID: a.nextTab, URL: s.URL, Title: s.Title, Group: s.Group, Win: w.id, Pin: s.Pin}) // loads when first shown
+		open = append(open, &tab{ID: a.nextTab, URL: s.URL, Title: s.Title, Group: s.Group, Win: w.id, Pin: s.Pin, from: s.Jar}) // loads when first shown
 		if s.On || w.active == 0 {
 			w.active = a.nextTab
 		}
@@ -123,7 +129,7 @@ func (a *App) keepTabs() {
 		var l []savedTab
 		for _, t := range a.tabs {
 			if !t.Once && privacy.Site(t.URL) != "" && len(l) < 100 {
-				l = append(l, savedTab{t.URL, t.Title, t.ID == a.winOf(t).active, t.Group, t.Win, t.Pin})
+				l = append(l, savedTab{t.URL, t.Title, t.ID == a.winOf(t).active, t.Group, t.Win, t.Pin, 0})
 			}
 		}
 		if len(l) > 0 {
@@ -201,6 +207,10 @@ func (a *App) signIn(t *tab, url string) {
 	var set []platform.Cookie
 	for _, c := range a.stays {
 		set = append(set, c...)
+	}
+	if c := a.luggageOf(t); c != nil { // the latest, so it goes last
+		set = append(set, c.Cookies...)
+		c.Cookies = nil
 	}
 	box := t.container
 	go func() {

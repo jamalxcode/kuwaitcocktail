@@ -178,12 +178,17 @@ func (a *App) goBack() {
 	if busy {
 		return
 	}
+	old := a.Host.Kept(a.keepsOld())
+	takes := old == "0.17.1" || newer(old, "0.17.1") // versions before that would leave the sign-ins on disk
 	if err := a.Host.Revert(a.keepsOld()); err != nil {
 		a.mu.Lock()
 		a.fetching = false
 		a.mu.Unlock()
 		a.toUI("notice", "The earlier version could not be brought back: "+err.Error())
 		return
+	}
+	if takes {
+		a.HandOver()
 	}
 	a.Host.Quit()
 }
@@ -210,5 +215,6 @@ func (a *App) installUpdate() {
 		a.toUI("install", map[string]any{"version": d.version, "error": err.Error()})
 		return
 	}
+	a.HandOver()
 	a.Host.Quit()
 }

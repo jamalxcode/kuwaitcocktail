@@ -88,6 +88,12 @@ func (m memory) Set(k, v string) error {
 	return nil
 }
 
+func ctxFor(seconds int) context.Context {
+	ctx, stop := context.WithTimeout(context.Background(), time.Duration(seconds)*time.Second)
+	context.AfterFunc(ctx, stop)
+	return ctx
+}
+
 // live opens real sites (no AI) and saves what the agent would read and see.
 func live(urls []string, out string) {
 	dir, _ := os.MkdirTemp("", "kc-live")
@@ -330,7 +336,8 @@ func main() {
 		fmt.Println(err)
 		os.Exit(1)
 	}
-	app := browser.New(host, st, memory{"openrouter": "sk-test-not-a-real-key"}, api.URL)
+	left, _ := os.ReadFile(os.Getenv("KC_LEFT")) // by an update
+	app := browser.New(host, st, memory{"openrouter": "sk-test-not-a-real-key", "update": string(left)}, api.URL)
 	ready, done := make(chan bool, 1), make(chan bool, 4)
 	app.OnUIReady = func() { ready <- true }
 	emit := app.Agent.Emit
@@ -393,7 +400,7 @@ func main() {
 		check(true, "UI starts")
 		ctx := context.Background()
 		time.Sleep(700 * time.Millisecond)
-		if p := os.Getenv("KC_PART"); p == "new" || p == "later" || p == "cover" { // runs beside the rest, in a browser of its own
+		if p := os.Getenv("KC_PART"); p == "new" || p == "later" || p == "cover" || strings.HasPrefix(p, "restart") { // runs beside the rest, in a browser of its own
 			say := func(turns ...turn) { // what the AI does next
 				mu.Lock()
 				step = len(script)
@@ -422,6 +429,10 @@ func main() {
 			}
 			r := &rig{app, host, st, ui, peek, say, lastSent, done, front, shop.URL, out}
 			step = len(script) - 1
+			if p == "restart" || p == "restarted" {
+				map[string]func(*rig){"restart": restartChecks, "restarted": restartedChecks}[p](r)
+				return
+			}
 			if os.Getenv("KC_PART") == "cover" {
 				coverChecks(r)
 				return

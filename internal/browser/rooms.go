@@ -83,8 +83,20 @@ func (a *App) furnish(t *tab) {
 				fill[o] = r
 			}
 		}
+		if c := a.luggageOf(t); c != nil {
+			for o, r := range c.Rooms {
+				if !a.rooms.put[t.container][o] {
+					fill[o] = r
+				}
+			}
+			for o, s := range c.DBs {
+				if !a.rooms.put[t.container][o] {
+					dbs[o] = json.RawMessage(s)
+				}
+			}
+		}
 		for o, s := range a.rooms.dbs {
-			if a.stays[privacy.Site(o)] != nil && !a.rooms.put[t.container][o] {
+			if a.stays[privacy.Site(o)] != nil && !a.rooms.put[t.container][o] && dbs[o] == nil {
 				dbs[o] = json.RawMessage(s)
 			}
 		}
@@ -115,7 +127,8 @@ func (a *App) movedIn(t *tab, url string) {
 		a.rooms.put[t.container] = map[string]bool{}
 	}
 	a.rooms.put[t.container][o] = true
-	if a.rooms.kept[o] != nil || a.rooms.dbs[o] != "" {
+	c := a.luggageOf(t)
+	if a.rooms.kept[o] != nil || a.rooms.dbs[o] != "" || c != nil && (c.Rooms[o] != nil || c.DBs[o] != "") {
 		for _, x := range a.tabs {
 			if x.container == t.container && x.filled {
 				a.furnish(x)
@@ -135,15 +148,9 @@ func origin(raw string) string {
 	return s + "://" + h
 }
 
-// captureRoom remembers the storage of a kept site that is open in a tab.
-func (a *App) captureRoom(ctx context.Context, id int) {
-	a.mu.Lock()
-	t := a.get(id)
-	ok := t != nil && !t.asleep && !t.Once && t.container != 0 && t.Err == "" && !slices.Contains(a.behind, t) && a.stays[privacy.Site(t.web)] != nil && a.rooms.put[t.container][origin(t.web)]
-	a.mu.Unlock()
-	if !ok {
-		return
-	}
+// readRoom asks a page what its origin stores. known is false if its databases could not be
+// read.
+func (a *App) readRoom(ctx context.Context, id int) (o string, items room, dbs string, known bool) {
 	s, err := a.Host.Call(ctx, id, 0, "storage", map[string]any{})
 	var r struct {
 		Origin string
@@ -157,21 +164,38 @@ func (a *App) captureRoom(ctx context.Context, id int) {
 		List   json.RawMessage
 	}
 	s, err = a.Host.Call(ctx, id, 0, "databases", map[string]any{})
-	known := err == nil && json.Unmarshal([]byte(s), &d) == nil && d.Origin == r.Origin && len(d.List) > 0 && d.List[0] == '['
-	dbs := string(d.List)
-	if dbs == "[]" {
-		dbs = ""
+	if err == nil && json.Unmarshal([]byte(s), &d) == nil && d.Origin == r.Origin && len(d.List) > 0 && d.List[0] == '[' {
+		known = true
+		if dbs = string(d.List); dbs == "[]" {
+			dbs = ""
+		}
+	}
+	return r.Origin, r.Items, dbs, known
+}
+
+// captureRoom remembers the storage of a kept site that is open in a tab.
+func (a *App) captureRoom(ctx context.Context, id int) {
+	a.mu.Lock()
+	t := a.get(id)
+	ok := t != nil && !t.asleep && !t.Once && t.container != 0 && t.Err == "" && !slices.Contains(a.behind, t) && a.stays[privacy.Site(t.web)] != nil && a.rooms.put[t.container][origin(t.web)]
+	a.mu.Unlock()
+	if !ok {
+		return
+	}
+	o, items, dbs, known := a.readRoom(ctx, id)
+	if o == "" {
+		return
 	}
 	a.mu.Lock()
 	changed := false
-	if a.stays[privacy.Site(r.Origin)] != nil {
-		if !maps.Equal(a.rooms.kept[r.Origin], r.Items) {
-			a.rooms.kept[r.Origin], changed = r.Items, true
+	if a.stays[privacy.Site(o)] != nil {
+		if !maps.Equal(a.rooms.kept[o], items) {
+			a.rooms.kept[o], changed = items, true
 		}
-		if known && a.rooms.dbs[r.Origin] != dbs {
+		if known && a.rooms.dbs[o] != dbs {
 			changed = true
-			if a.rooms.dbs[r.Origin] = dbs; dbs == "" {
-				delete(a.rooms.dbs, r.Origin)
+			if a.rooms.dbs[o] = dbs; dbs == "" {
+				delete(a.rooms.dbs, o)
 			}
 		}
 	}

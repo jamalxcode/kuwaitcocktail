@@ -168,6 +168,9 @@ Whether a hidden sentence is an attack cannot be decided reliably. Whether the u
 ### A language cookie only where a site has none
 Setting it each time would undo a choice made on the site. Front pages are swapped once for each site, so going back works.
 
+### An update is not quitting
+Sign-ins end when the browser quits. An update also restarts it, but the user did not mean to leave. So the sessions of open tabs travel in one encrypted file, which the new version deletes before it opens anything and ignores after ten minutes. Versions from before this exists would leave the file, so going back to one of them signs the user out. **Cost:** a tab that was asleep brings its cookies but not its local storage.
+
 ## Testing
 
 - **Unit tests** cover policy, consent, routing, bookmarks, cookie rules and settings, and run with Go's race detector.

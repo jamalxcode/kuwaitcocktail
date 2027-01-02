@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.1 – 2027-01-02
+
+- **Updates no longer sign you out.** Open tabs and their sign-ins are handed to the new version, encrypted, and that copy is deleted as soon as it starts. This works from this version on: the update to 0.17.1 itself is still done by the old version.
+- **Stay signed in** appears in the address bar after you sign in to a site. Press it to stay signed in there after quitting too. Until now this was only in the bookmark menu.
+
 ## 0.17.0 – 2027-01-02
 
 - **Websites in your language.** LinkedIn and others that go by your country now open in English, or the language you choose under *Settings → Websites in*.

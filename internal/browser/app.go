@@ -48,7 +48,10 @@ type tab struct {
 	Lang  string `json:"lang"` // translated into
 	Doze  bool   `json:"doze"` // asleep, for the interface
 
+	Entered bool `json:"entered"` // signed in here, which is forgotten on quitting; for the interface
+
 	container   int // 0 until the first page is opened
+	from        int // the jar it had before an update
 	dialog, msg string
 	web         string    // address of the web page on screen, which may still be the previous one
 	typed       bool      // the user typed the address on its way
@@ -211,6 +214,7 @@ func (a *App) push() {
 			for i, t := range l {
 				tabs[i] = *t
 				tabs[i].Doze = t.asleep
+				tabs[i].Entered = a.entered[t.container] && !t.Once && a.stays[privacy.Site(t.web)] == nil
 			}
 			all = append(all, state{w.id, map[string]any{"tabs": tabs, "active": w.active, "mark": a.mark(a.get(w.active)), "panes": a.viewsOf(w), "windows": len(a.wins)}})
 		}
@@ -274,9 +278,24 @@ func (a *App) navigate(t *tab, url string) {
 				break
 			}
 		}
+		if t.container == 0 && t.from == 0 && !t.Once && !slices.Contains(a.behind, t) { // a tab from before an update may have a session there
+			for _, o := range a.tabs {
+				if o != t && a.moved[o.from] != nil && o.container == 0 && privacy.Site(o.URL) == site {
+					t.from = o.from
+					break
+				}
+			}
+		}
+		c := a.luggageOf(t)
+		if t.container == 0 && c != nil {
+			t.container = c.box
+		}
 		if t.container == 0 {
 			a.nextBox++
 			t.container, fresh = a.nextBox, true
+			if c != nil {
+				c.box = t.container
+			}
 		}
 		s := a.Store.Get()
 		a.Host.OpenTab(t.ID, t.container, s.BlockTrackers, s.FraudWarnings)
@@ -289,7 +308,7 @@ func (a *App) navigate(t *tab, url string) {
 	}
 	t.URL, t.Err, t.Warn, t.Loading, t.Title, t.pending = url, "", nil, true, "", true
 	t.front = isFront(url)
-	if fresh && !t.Once && len(a.stays) > 0 && !slices.Contains(a.behind, t) {
+	if fresh && !t.Once && (len(a.stays) > 0 || a.luggageOf(t) != nil) && !slices.Contains(a.behind, t) {
 		a.signIn(t, url) // then navigates
 	} else {
 		a.Host.Navigate(t.ID, url)
@@ -401,7 +420,9 @@ func (a *App) dropUnused(box int) bool {
 			return false
 		}
 	}
+	a.unclaimed()
 	a.janitor.Forget(box)
+	delete(a.entered, box)
 	delete(a.public, box)
 	delete(a.rooms.put, box)
 	a.drop(box)
@@ -467,6 +488,9 @@ func (a *App) Erase() {
 	clear(a.stays)
 	clear(a.public)
 	clear(a.last)
+	clear(a.moved)
+	clear(a.entered)
+	a.Secrets.Set(carryName, "")
 	a.saveStays()
 	a.dropIcons("")
 	clear(a.rooms.kept)
@@ -643,6 +667,10 @@ func (a *App) onEvent(e platform.Event) {
 		a.played(t.ID, e.Data)
 	case platform.EvSignIn:
 		delete(a.public, t.container)
+		if !a.entered[t.container] {
+			a.entered[t.container] = true
+			a.push()
+		}
 	case platform.EvNewTab:
 		var n struct {
 			URL   string
@@ -1222,7 +1250,7 @@ func (c control) Open(url string, hidden bool) int {
 		c.a.gather()
 		c.a.push()
 	}
-	alone := true // in a new cookie jar, so signed out everywhere
+	alone := c.a.luggageOf(t) == nil // in a new cookie jar, so signed out everywhere
 	for _, o := range c.a.tabs {
 		alone = alone && (o == t || o.container != t.container)
 	}
