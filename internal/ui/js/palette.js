@@ -24,7 +24,7 @@ function palette() {
   };
   i.oninput = () => { cmdAt = 0; draw(); fitPop(); };
   i.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') closeMenu(); else if (e.key === 'Enter' && cmds[cmdAt]) { e.preventDefault(); run(cmds[cmdAt]); } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); cmdAt = (cmdAt + (e.key === 'ArrowDown' ? 1 : cmds.length - 1)) % cmds.length; draw(); } };
-  cmdAt = 0; draw(); const r = $('#rim').getBoundingClientRect(), w = Math.min(560, r.width - 12); pop(new DOMRect(r.left + (r.width - w) / 2, r.top + Math.min(70, r.height / 8), 0, 0), [i, list], w, 'palette');
+  cmdAt = 0; draw(); const r = area, w = Math.min(560, r.width - 12); pop(new DOMRect(r.left + (r.width - w) / 2, r.top + Math.min(70, r.height / 8), 0, 0), [i, list], w, 'palette');
 }
-function fitPop() { const m = $('#pop'), p = $('#rim').getBoundingClientRect(), b = m.getBoundingClientRect(); post('popover', { value: { X: b.left - p.left, Y: b.top - p.top, W: b.width, H: b.height } }); }
+function fitPop() { const m = $('#pop'); lift(m, place(m, popAt, m.offsetWidth), popAt); }
 

@@ -64,7 +64,7 @@ $('#tabs').addEventListener('mouseover', e => {
   const open = bubFor === 'peek'; unpeek(); if (!id || !S?.previews || e.buttons) return; peekAt = id;
   peekT = setTimeout(() => {
     const t = tabs.find(t => t.id === id), b = $(`#tabs [data-id="${id}"]`); if (!t || !b || peekAt !== id) return; const seen = id === active || panes.length > 1 && panes.some(p => p.tab === id), why = t.once ? 'Visit once' : t.doze ? 'Asleep. It loads when you open it' : '';
-    if (light('peek', b.getBoundingClientRect(), [seen || !t.url || t.once || t.doze || t.err ? null : el('div.shot', {}, fav(t.url)), el('div', {}, el('b', { dir: 'auto' }, t.title || host(t.url) || 'New tab'), el('small', {}, [host(t.url), t.group, why].filter(Boolean).join(' · ')))], 270) && $('#bub .shot')) post('peek', { tab: id });
+    if (light('peek', spot(b), [seen || !t.url || t.once || t.doze || t.err ? null : el('div.shot', {}, fav(t.url)), el('div', {}, el('b', { dir: 'auto' }, t.title || host(t.url) || 'New tab'), el('small', {}, [host(t.url), t.group, why].filter(Boolean).join(' · ')))], 270) && $('#bub .shot')) post('peek', { tab: id });
   }, open ? 60 : 550);
 });
 $('#tabs').addEventListener('mouseleave', unpeek); $('#tabs').addEventListener('pointerdown', unpeek, true);
@@ -76,7 +76,7 @@ function drawOffer() {
   b.hidden = !o; if (!o) { b.dataset.o = ''; return; } if (b.dataset.o === key(o[0])) return; b.dataset.o = key(o[0]);
   b.replaceChildren(icon(o[0]), el('span', {}, o[1])); b.title = o[2] + '. Right-click for more'; b.ariaLabel = o[1];
   b.onclick = () => { passed.add(key(o[0])); b.hidden = true; runTool(o[0]); };
-  b.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); pop(b.getBoundingClientRect(), [item('x', 'Not on this page', () => { passed.add(key(o[0])); drawOffer(); }), o[0] === 'lang' && item('no', `Never for ${tongueOf(t.tongue)}`, () => { const was = t.tongue; passed.add(key('lang')); save({ noTranslate: { [was]: true } }); drawOffer(); toast(`Pages in ${tongueOf(was)} are left alone`, 'Undo', () => { passed.delete(key('lang')); save({ noTranslate: { [was]: false } }); drawOffer(); }); })], 240); };
+  b.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); pop(spot(b), [item('x', 'Not on this page', () => { passed.add(key(o[0])); drawOffer(); }), o[0] === 'lang' && item('no', `Never for ${tongueOf(t.tongue)}`, () => { const was = t.tongue; passed.add(key('lang')); save({ noTranslate: { [was]: true } }); drawOffer(); toast(`Pages in ${tongueOf(was)} are left alone`, 'Undo', () => { passed.delete(key('lang')); save({ noTranslate: { [was]: false } }); drawOffer(); }); })], 240); };
 }
 for (const e of [$('#strip'), $('#bar')]) {
   e.onmousedown = e => { if (!e.target.closest('.tab,button,form')) raw('drag'); };
@@ -86,10 +86,10 @@ $('#newtab').onclick = () => { closePanels(); post('new'); focusUrl(); };
 $('#back').onclick = () => post('nav', { text: 'back' }); $('#fwd').onclick = () => post('nav', { text: 'forward' });
 $('#homeb').onclick = () => { closePanels(); post('home'); }; $('#webb').onclick = () => { closePanels(); post('web'); };
 let homepage = ''; const web = () => /^https?:/.test(cur().url), setHome = u => post('setHome', { text: u });
-const typeHome = () => pop($('#webb').getBoundingClientRect(), [el('div.note', {}, 'The heart button opens a website of your own choice. Which one?'), asks('Address, such as example.com', homepage, u => { setHome(u); toast('The heart button now opens it'); }), web() && item('heart', 'Use the open page', () => setHome(cur().url))], 300);
+const typeHome = () => pop(spot($('#webb')), [el('div.note', {}, 'The heart button opens a website of your own choice. Which one?'), asks('Address, such as example.com', homepage, u => { setHome(u); toast('The heart button now opens it'); }), web() && item('heart', 'Use the open page', () => setHome(cur().url))], 300);
 $('#webb').oncontextmenu = e => {
   e.preventDefault();
-  pop($('#webb').getBoundingClientRect(), [web() && cur().url !== homepage && item('heart', 'Make this page My website', () => { setHome(cur().url); toast('The heart button now opens this page'); }), item('new', 'Type an address', typeHome),
+  pop(spot($('#webb')), [web() && cur().url !== homepage && item('heart', 'Make this page My website', () => { setHome(cur().url); toast('The heart button now opens this page'); }), item('new', 'Type an address', typeHome),
     homepage && item('undo', 'Clear it', () => setHome('')), item('gear', 'Settings', () => show('settings'))]);
 };
 function homeRow() {

@@ -33,7 +33,7 @@ const learn = k => { if (S && !S.seen?.[k]) { (S.seen ??= {})[k] = true; save({ 
 function hint() {
   if (!S?.tips || busy || panel || bubFor || document.hidden || Date.now() - hintedAt < 90000 || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName) && document.activeElement.value || cur().loading || !$('#pop').hidden) return;
   const h = HINTS.find(([k, at, , , when]) => !S.seen?.[k.replace('!', '')] && !(S.toured && k[0] === '!') && $(at)?.offsetParent && when()); if (!h) return;
-  const [k, at, t, p] = h; if (!light('hint', $(at).getBoundingClientRect(), [el('b', {}, t), el('p', {}, p), el('button.btn', { onclick: () => hush('hint') }, 'Got it')], 290)) return;
+  const [k, at, t, p] = h; if (!light('hint', spot($(at)), [el('b', {}, t), el('p', {}, p), el('button.btn', { onclick: () => hush('hint') }, 'Got it')], 290)) return;
   hintedAt = Date.now(); $(at).classList.add('point'); learn(k.replace('!', '')); bubT = setTimeout(() => hush('hint'), 20000);
 }
 setInterval(hint, 3000);

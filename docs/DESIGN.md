@@ -147,6 +147,9 @@ Browsers usually fetch an icon file for every site. Here the page that is open a
 ### Sign-ins in databases are put back before the page looks
 Opening a database makes later requests for it wait. So a script that runs before the page opens each kept database first and fills it, and the page then finds it complete. A database is kept whole or not at all: one with files, with keys that cannot leave the browser, or of more than about 3 MB is left out.
 
+### Menus may leave the page
+Menus are part of the interface, which lies beneath the page, so the page is cut out around them. They used to be kept inside the page area for that reason, often far from their button. Now they open beside the button, wherever that is, and the cut follows the menu and its arrow. The shadow is drawn twice with the same numbers: by the interface beside the page, and by the native layer on it. **Cost:** the two have to be changed together.
+
 ### Few tools for newcomers, no change for others
 Taking buttons away from someone who knows where they are is worse than a full bar. The short bar is therefore only the start for new users. *More* lists the rest, so nothing has to be remembered.
 

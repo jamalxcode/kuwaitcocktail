@@ -1,7 +1,7 @@
 // ---- bookmarks
 const when = d => new Date(d).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
 function openMenu() { if ($('#star').disabled || !mark) return; closePop(); armed = dating = filing = false; $('#bm').hidden = false; raw('focus'); drawMenu(); setTimeout(() => $('#bm button')?.focus(), 60); }
-function closeMenu() { closePop(); if ($('#bm').hidden) return; $('#bm').hidden = true; post('popover', { value: {} }); post('nav', { text: 'focus' }); }
+function closeMenu() { closePop(); if ($('#bm').hidden) return; $('#bm').hidden = true; sink(); post('nav', { text: 'focus' }); }
 function drawMenu() {
   if (!mark) return closeMenu();
   const m = $('#bm'), at = [...m.querySelectorAll('button')].indexOf(document.activeElement), k = mark.kind;
@@ -27,11 +27,8 @@ function drawMenu() {
   ].filter(Boolean);
   if (date.value === '' && dating && m.querySelector('input')?.value) date.value = m.querySelector('input').value;
   m.replaceChildren(...kids);
-  const p = $('#rim').getBoundingClientRect(), s = $('#star').getBoundingClientRect(), w = 366;
-  const x = Math.max(6, Math.min(s.right - w, p.right - w - 6) - p.left);
-  Object.assign(m.style, { left: p.left + x + 'px', top: p.top + 5 + 'px', maxHeight: p.height - 11 + 'px' });
+  const star = spot($('#star')); lift(m, place(m, star, 366), star);
   if (at >= 0) m.querySelectorAll('button')[at]?.focus();
-  post('popover', { value: { X: x, Y: 5, W: w, H: m.offsetHeight } });
 }
 $('#bm').onkeydown = $('#pop').onkeydown = e => {
   const b = [...e.currentTarget.querySelectorAll('button')], i = b.indexOf(document.activeElement);

@@ -65,16 +65,17 @@ function layout() {
   // The same sums as placeTabs in the native layer.
   const W = Math.max(0, innerWidth - box.left - right) + 8, H = Math.max(0, innerHeight - box.top - box.bottom) + 8;
   const put = (e, p, by = 0) => { const x = Math.round(p.x * W), y = Math.round(p.y * H); Object.assign(e.style, { left: box.left + x - by + 'px', top: box.top + y - by + 'px', width: Math.max(0, Math.round((p.x + p.w) * W) - 8 - x) + 2 * by + 'px', height: Math.max(0, Math.round((p.y + p.h) * H) - 8 - y) + 2 * by + 'px', right: 'auto', bottom: 'auto' }); };
-  const all = { x: 0, y: 0, w: 1, h: 1 }, spot = id => split ? panes.find(p => p.tab === id) : id === active ? all : null;
+  const all = { x: 0, y: 0, w: 1, h: 1 }, where = id => split ? panes.find(p => p.tab === id) : id === active ? all : null;
+  area = new DOMRect(box.left, box.top, W - 8, H - 8);
   document.body.classList.toggle('split', split);
-  put($('#page'), spot(active) || all); put($('#rim'), all); $('#rim').hidden = split; $('#rim').classList.toggle('dark', !!cur().term && !panel);
-  const glow = busy && !panel && spot(aiTab); $('#glow').hidden = !glow; if (glow) put($('#glow'), glow, 3);
+  put($('#page'), where(active) || all); put($('#rim'), all); $('#rim').hidden = split; $('#rim').classList.toggle('dark', !!cur().term && !panel);
+  const glow = busy && !panel && where(aiTab); $('#glow').hidden = !glow; if (glow) put($('#glow'), glow, 3);
   $('#panes').replaceChildren(...(split ? panes : []).map(p => {
     const t = tabs.find(t => t.id === p.tab) || {}, on = p.tab === active, blank = !on && !t.term && (!t.url || t.err);
     const e = el('div.pane' + (on ? '.on' : '') + (t.term ? '.dark' : ''), { style: `--c: ${t.url ? hue(t.url) : 'var(--accent)'}` }, blank ? el('button.rest', { onclick: () => post('activate', { tab: p.tab }) }, t.err ? null : el('img', { src: $('#home img').src, alt: '' }), el('span', { dir: 'auto' }, t.err ? 'This page didn’t load' : 'New tab')) : null);
     put(e, p); return e;
   }));
-  for (const [id, t] of T) { const p = !panel && spot(id); t.box.hidden = !p; if (p) put(t.box, p); }
+  for (const [id, t] of T) { const p = !panel && where(id); t.box.hidden = !p; if (p) put(t.box, p); }
   $('#terms').hidden = ![...T.values()].some(t => !t.box.hidden);
   $('#viewb use').setAttribute('href', '#i-view-' + (S?.tabLayout || 'one'));
   $('#side').hidden = $('#grip').hidden = !sideOpen;
@@ -90,6 +91,6 @@ addEventListener('resize', () => { closeMenu(); closeSug(); layout(); });
 const VIEWS = [['one', 'One tab'], ['grid', 'Grid'], ['cols', 'Columns'], ['rows', 'Rows'], ['main', 'One large']];
 $('#viewb').onclick = () => {
   if (wasPop === 'views') return closeMenu();
-  pop($('#viewb').getBoundingClientRect(), [el('div.note', {}, 'Show your open tabs as'), el('div.looks', {}, ...VIEWS.map(([v, t]) => el('button', { role: 'menuitemradio', 'data-v': v, 'aria-pressed': v === (S?.tabLayout || 'one'), onclick: () => { closeMenu(); post('arrange', { text: v }); } }, icon('view-' + v), el('span', {}, t))))], 390, 'views');
+  pop(spot($('#viewb')), [el('div.note', {}, 'Show your open tabs as'), el('div.looks', {}, ...VIEWS.map(([v, t]) => el('button', { role: 'menuitemradio', 'data-v': v, 'aria-pressed': v === (S?.tabLayout || 'one'), onclick: () => { closeMenu(); post('arrange', { text: v }); } }, icon('view-' + v), el('span', {}, t))))], 390, 'views');
 };
 

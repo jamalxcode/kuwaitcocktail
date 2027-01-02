@@ -24,7 +24,7 @@ function used(id) {
 const runTool = id => { used(id); TOOLS.find(t => t?.[0] === id)[3](); };
 // The tools that are not in the bar.
 function moreTools() {
-  if (wasPop === 'more') return closeMenu(); const at = $('#moreb').getBoundingClientRect(), off = !cur().url || !!panel;
+  if (wasPop === 'more') return closeMenu(); const at = spot($('#moreb')), off = !cur().url || !!panel;
   pop(at, [...TOOLS.filter(t => t && !inTools(t[0])).map(t => { const b = item(t[0], t[1], () => runTool(t[0]), t[5]); b.disabled = !!t[2] && off; return b; }), el('hr'), item('tiles', 'Choose the tools', () => chooseTools(at))], 320, 'more');
 }
 // Right-click a bar to arrange all of them.
@@ -57,7 +57,7 @@ function drawMarks() {
 }
 function openFolder(f, e) {
   if (wasPop === f) return; const l = inBar().filter(b => b.folder === f);
-  pop(e.getBoundingClientRect(), l.map(b => grab(el('button', { role: 'menuitem', title: b.url, 'data-mark': b.url, onclick: e => goTo(b, e) }, fav(b.url), el('span', { dir: 'auto' }, b.title)), b)), 270, f);
+  pop(spot(e), l.map(b => grab(el('button', { role: 'menuitem', title: b.url, 'data-mark': b.url, onclick: e => goTo(b, e) }, fav(b.url), el('span', { dir: 'auto' }, b.title)), b)), 270, f);
 }
 const item = (ic, t, f, key) => el('button', { role: 'menuitem', onclick: () => { closeMenu(); f(); } }, icon(ic), el('span', { dir: 'auto' }, t), key ? el('kbd', {}, key) : null);
 // A text box inside a menu.

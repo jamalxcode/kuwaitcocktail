@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"unsafe"
@@ -186,7 +187,8 @@ func (cocoa) SetInsets(win int, i Insets) {
 	C.kcInsets(C.int(win), C.double(i.Top), C.double(i.Right), C.double(i.Bottom), C.double(i.Left))
 }
 func (cocoa) SetPopover(win int, r Rect) {
-	C.kcPopover(C.int(win), C.double(r.X), C.double(r.Y), C.double(r.W), C.double(r.H), C.bool(r.Light))
+	C.kcPopover(C.int(win), C.double(r.X), C.double(r.Y), C.double(r.W), C.double(r.H), C.bool(r.Light),
+		C.int(slices.Index([]string{"up", "down", "left", "right"}, r.Side)), C.double(r.Tail))
 }
 
 // Languages are the ones the user reads, by the system settings.

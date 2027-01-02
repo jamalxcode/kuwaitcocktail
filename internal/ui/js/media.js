@@ -2,7 +2,7 @@
 const clock = s => { s = Math.round(s); const h = s / 3600 | 0, m = (s / 60 | 0) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
 function openMedia() { if (wasPop === 'media') return closeMenu(); post('media'); }
 function drawMedia(d) {
-  const at = ($('#filmb').offsetParent ? $('#filmb') : $('#star')).getBoundingClientRect(), go = (c, v) => () => { closeMenu(); post(c, v); };
+  const at = spot($('#filmb').offsetParent ? $('#filmb') : $('#star')), go = (c, v) => () => { closeMenu(); post(c, v); };
   const NOTE = { locked: 'Protected by the site. It can’t be saved.', live: 'Live. It can be recorded.', played: 'Saved as it plays: the page reloads, and you let it run.' };
   const rec = v => () => { used('record'); go('record', v)(); };
   const two = (a, b) => el('div.acts', {}, a, b), one = c => el('div.clip', {}, el('b', { dir: 'auto' }, c.title || c.host), el('small', {}, [c.sound ? 'Sound' : 'Video', c.secs && clock(c.secs), c.high && c.high + 'p', c.host].filter(Boolean).join(' · ')), NOTE[c.kind] && el('small', {}, NOTE[c.kind]),
@@ -24,7 +24,7 @@ $('#url').onfocus = () => { $('#url').value = cur().url; setTimeout(() => $('#ur
 $('#url').onblur = () => { closeSug(); drawBar(); };
 // Suggestions come from bookmarks and open tabs only; nothing is looked up.
 let sug = [], at = -1;
-function closeSug() { if ($('#sug').hidden) return; $('#sug').hidden = true; sug = []; at = -1; post('popover', { value: {} }); }
+function closeSug() { if ($('#sug').hidden) return; $('#sug').hidden = true; sug = []; at = -1; sink(); }
 function suggest() {
   hush();
   const q = $('#url').value.trim().toLowerCase().split(/\s+/).filter(Boolean), seen = new Set(), bare = u => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
@@ -39,11 +39,9 @@ function suggest() {
   $('#sug').hidden = false; drawSug();
 }
 function drawSug() {
-  const m = $('#sug'), p = $('#rim').getBoundingClientRect(), b = $('#addr').getBoundingClientRect();
+  const m = $('#sug'), b = $('#addr').getBoundingClientRect();
   m.replaceChildren(...sug.map((s, i) => el('button' + (i === at ? '.on' : ''), { role: 'option', tabIndex: -1, 'aria-selected': i === at, onpointerdown: e => { e.preventDefault(); take(s); } }, fav(s.url), el('span', { dir: 'auto' }, s.title), el('small', {}, s.tab ? 'Open tab' : host(s.url)))));
-  const x = Math.max(6, b.left - p.left), w = Math.min(b.width, p.width - x - 6);
-  Object.assign(m.style, { left: p.left + x + 'px', top: p.top + 5 + 'px', width: w + 'px' });
-  post('popover', { value: { X: x, Y: 5, W: w, H: m.offsetHeight } });
+  m.style.width = b.width + 'px'; lift(m, { x: b.left, y: b.bottom + 5, w: b.width, h: m.offsetHeight, side: '', tail: 0 });
 }
 function take(s) { closeSug(); $('#url').blur(); closePanels(); if (s.tab) post('activate', { tab: s.tab }); else { post('go', { text: s.url }); post('nav', { text: 'focus' }); } }
 $('#url').oninput = suggest;

@@ -23,7 +23,7 @@ void kcLoad(int ident, const char *what);
 void kcRecord(int token);
 void kcRecordStop(int token);
 void kcInsets(int win, double top, double right, double bottom, double left);
-void kcPopover(int win, double x, double y, double w, double h, bool light);
+void kcPopover(int win, double x, double y, double w, double h, bool light, int side, double tail);
 char *kcLanguages(void);
 void kcOpenTab(int tab, int container, bool block, bool fraud);
 void kcCloseTab(int tab);

@@ -4,6 +4,7 @@
   --ink: light-dark(#0c2a31, #eaf3f1); --dim: light-dark(#557077, #93aeb3); --line: light-dark(#0c2a3118, #ffffff17);
   --hover: light-dark(#0c2a310d, #ffffff12); --accent: light-dark(#d9480f, #ff9142); --hot: #e0244f; --good: light-dark(#4d7c0f, #a3d92f);
   --bad: light-dark(#b91c1c, #ff8f8f);
+  --edge: light-dark(#0c2a3170, #ffffff59); --high: 0 2px 5px light-dark(#00000040, #0009), 0 14px 34px light-dark(#00000061, #000c);
   /* fields are pressed into the surface: dark under the upper lip, lit on the lower one */
   --well: linear-gradient(light-dark(#d3dddd, #071519), light-dark(#eff4f3, #0e262d) 45%, light-dark(#fbfdfc, #15333b));
   --sunk: inset 0 3px 5px light-dark(#0c2a3166, #000c), inset 0 1px 1.5px light-dark(#0c2a3180, #000), inset 2px 0 3px light-dark(#0c2a311f, #0006), inset -2px 0 3px light-dark(#0c2a311f, #0006), inset 0 -1px 1px light-dark(#fff, #ffffff1f), 0 1.5px 0 light-dark(#fff, #ffffff2e), 0 -.5px 0 light-dark(#0c2a3138, #000);
@@ -49,7 +50,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 kbd { font: inherit; font-size: 12px; color: var(--dim); margin-left: auto; padding-left: 14px; flex: none; }
 #offer { display: flex; align-items: center; gap: 5px; height: 25px; padding: 0 10px 0 6px; margin-right: 3px; border-radius: 8px; font-size: 12.5px; font-weight: 600; flex: none; background: color-mix(in srgb, var(--accent) 20%, var(--raise)); animation: come .25s ease-out; } #offer:hover { background: color-mix(in srgb, var(--accent) 34%, var(--raise)); } #offer[hidden] { display: none; } #offer svg { width: 18px; height: 18px; } @keyframes come { from { opacity: 0; translate: 8px; } }
 @media (max-width: 860px) { #offer span { display: none; } #offer { padding: 0 6px; } }
-#bub { position: absolute; z-index: 6; background: var(--panel); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; } #bub.sel { display: flex; align-items: center; padding: 4px; gap: 2px; } #bub[hidden] { display: none; } #bub.sel button { padding: 5px 11px; border-radius: 10px; font-weight: 600; font-size: 13px; } #bub.sel button:hover { background: var(--hover); } #bub.sel .x { padding: 6px; } #bub .x svg { width: 11px; height: 11px; display: block; }
+#bub { position: absolute; z-index: 6; background: var(--panel); border-radius: 14px; overflow: hidden; } #bub.sel { display: flex; align-items: center; padding: 4px; gap: 2px; } #bub[hidden] { display: none; } #bub.sel button { padding: 5px 11px; border-radius: 10px; font-weight: 600; font-size: 13px; } #bub.sel button:hover { background: var(--hover); } #bub.sel .x { padding: 6px; } #bub .x svg { width: 11px; height: 11px; display: block; }
 #bub.peek .shot { height: 168px; background: var(--well) center top / cover no-repeat; display: grid; place-items: center; } #bub.peek .shot svg { width: 44px; height: 44px; opacity: .8; } #bub.peek div:last-child { padding: 8px 12px 9px; } #bub b, #bub small { display: block; } #bub.peek b, #bub.peek small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #bub small { color: var(--dim); font-size: 12px; }
 #bub.hint { padding: 12px 14px; } #bub.hint p { margin: 4px 0 10px; line-height: 1.4; } #bub.hint .btn { padding: 4px 13px; }
 .tab.pin { flex: 0 0 38px; width: 38px; padding: 0; justify-content: center; } .tab.pin .ttl, .tab.pin .x { display: none !important; }
@@ -149,12 +150,18 @@ kbd { font: inherit; font-size: 12px; color: var(--dim); margin-left: auto; padd
 .chip .x { position: absolute; right: -6px; top: -6px; width: 18px; height: 18px; border-radius: 50%; background: var(--raise); box-shadow: 0 0 0 1px var(--line); display: grid; place-items: center; opacity: 0; }
 .chip:hover .x, .chip .x:focus-visible { opacity: 1; } .chip .x svg { width: 11px; height: 11px; }
 
-#sug { position: absolute; z-index: 6; background: var(--raise); border-radius: 14px; padding: 6px; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+#sug { position: absolute; z-index: 6; background: var(--raise); border-radius: 14px; padding: 6px; overflow: hidden; }
 #sug button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 7px 10px; border-radius: 9px; } #sug button.on, #sug button:hover { background: var(--hover); }
 #sug span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #sug .fav { overflow: visible; } #sug small { color: var(--dim); margin-left: auto; white-space: nowrap; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
-/* bookmark menu: floats over the page, which is cut out beneath it */
+/* what floats: a clear edge, a shadow, and an arrow to where it came from. The native layer
+   draws the same shadow over pages (kcPopover), so change both. */
+#pop, #bm, #bub, #sug, #mtip { border: 1px solid var(--edge); box-shadow: var(--high); } #pop, #bm, #bub, #sug { z-index: 30; background: var(--raise); }
+#tail { position: absolute; z-index: 31; width: 16px; height: 16px; margin: -8px; pointer-events: none; background: var(--raise); border: solid var(--edge); border-width: 1px 0 0 1px; clip-path: polygon(0 0, 100% 0, 0 100%); }
+#tail.down { rotate: 45deg; translate: 0 1px; } #tail.up { rotate: 225deg; translate: 0 -1px; } #tail.right { rotate: 315deg; translate: 1px 0; } #tail.left { rotate: 135deg; translate: -1px 0; }
+.held { background: var(--hover); box-shadow: inset 0 0 0 1.5px var(--edge); } .ib.held { border-radius: 9px; }
+/* bookmark menu */
 .menu { --green: light-dark(#2f9e44, #69db7c); --blue: light-dark(#2f6fd0, #74a9ff); --violet: light-dark(#7c55c4, #b197fc); --red: light-dark(#cf3f38, #ff8f8a);
-  position: absolute; z-index: 6; width: 366px; background: var(--raise); border-radius: 14px; padding: 8px; overflow: auto; box-shadow: inset 0 0 0 1px var(--line); }
+  position: absolute; z-index: 6; width: 366px; background: var(--raise); border-radius: 14px; padding: 8px; overflow: auto; }
 .menu button { display: flex; align-items: center; gap: 13px; width: 100%; text-align: left; padding: 8px; border-radius: 12px; }
 .menu button:hover, .menu button.on { background: var(--hover); } .menu button > span { flex: 1; min-width: 0; }
 .menu b { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; } .menu small { display: block; font-size: 13px; color: var(--dim); }
@@ -253,7 +260,7 @@ kbd { font: inherit; font-size: 12px; color: var(--dim); margin-left: auto; padd
 .mk b { margin-right: 5px; font-weight: 650; } .mk b small { font-weight: 400; color: var(--dim); }
 .mk button { padding: 2px 6px; border-radius: 6px; font-size: 12.5px; } .mk button:hover, .mk button:focus-visible { background: var(--hover); }
 .mk button.no { color: var(--dim); opacity: .5; } .mk button.on { background: var(--accent); color: light-dark(#fff, #1c0d02); font-weight: 600; opacity: 1; }
-#mtip { position: absolute; left: 10px; right: 10px; z-index: 2; pointer-events: none; background: var(--raise); border-radius: 11px; padding: 10px 12px; box-shadow: 0 0 0 1px var(--line), 0 8px 24px #0005; font-size: 12.5px; line-height: 1.4; }
+#mtip { position: absolute; left: 10px; right: 10px; z-index: 2; pointer-events: none; background: var(--raise); border-radius: 11px; padding: 10px 12px; font-size: 12.5px; line-height: 1.4; }
 #mtip b { display: block; font-size: 13.5px; } #mtip p { margin: 4px 0 0; } #mtip .d { color: var(--dim); }
 #ktabs { display: flex; flex-wrap: wrap; gap: 4px; } #ktabs button { padding: 4px 9px; border-radius: 8px; font-size: 12.5px; background: var(--hover); }
 #ktabs button[aria-selected=true] { background: linear-gradient(#ffa04d, #f4650c 55%, #e25205); color: #2a0f00; font-weight: 600; box-shadow: inset 0 1px 0 #ffffff8c, 0 1px 2px #0005; }

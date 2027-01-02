@@ -1720,25 +1720,62 @@ void kcScript(int tab, const char *body, int token) {
 void kcFrames(int tab, int token) {
   onMain(^{ reply(token, J([tabs[@(tab)].frames.allKeys sortedArrayUsingSelector:@selector(compare:)] ?: @[]), nil); });
 }
-void kcPopover(int win, double x, double y, double w, double h, bool light) {
+// The outline of a menu and its arrow; side is where the menu lies from its button.
+static CGPathRef menuShape(CGRect r, int side, double tail) {
+  CGPathRef box = CGPathCreateWithRoundedRect(r, MIN(14, r.size.width / 2), MIN(14, r.size.height / 2), NULL);
+  if (side < 0) return box;
+  const CGFloat n = 11; // how far the arrow sticks out, as in style.css
+  CGPoint at = side == 0 ? CGPointMake(r.origin.x + tail, CGRectGetMaxY(r)) : side == 1 ? CGPointMake(r.origin.x + tail, r.origin.y)
+             : side == 2 ? CGPointMake(CGRectGetMaxX(r), r.origin.y + tail) : CGPointMake(r.origin.x, r.origin.y + tail);
+  CGMutablePathRef t = CGPathCreateMutable(); // a square on its corner, half of it inside
+  CGPathMoveToPoint(t, NULL, at.x - n, at.y);
+  CGPathAddLineToPoint(t, NULL, at.x, at.y - n);
+  CGPathAddLineToPoint(t, NULL, at.x + n, at.y);
+  CGPathAddLineToPoint(t, NULL, at.x, at.y + n);
+  CGPathCloseSubpath(t);
+  CGPathRef all = CGPathCreateCopyByUnioningPath(box, t, false);
+  CGPathRelease(t);
+  CGPathRelease(box);
+  return all;
+}
+void kcPopover(int win, double x, double y, double w, double h, bool light, int side, double tail) {
   onMain(^{
     Win *o = wins[@(win)];
     NSView *stage = o.stage;
     o.popover = w > 0 && !light;
     o.hole = light ? NSMakeRect(x, y, w, h) : NSZeroRect;
-    if (w <= 0) {
-      stage.layer.mask = nil;
-      return;
+    [CATransaction begin];
+    CATransaction.disableActions = YES;
+    for (CALayer *l in stage.layer.sublayers.copy)
+      if ([l.name isEqual:@"lift"]) [l removeFromSuperlayer];
+    stage.layer.mask = nil;
+    if (w > 0) {
+      CGPathRef shape = menuShape(CGRectMake(x, y, w, h), side, tail);
+      CGPathRef all = CGPathCreateWithRect(stage.bounds, NULL), p = CGPathCreateCopyBySubtractingPath(all, shape, false);
+      CGPathRelease(all);
+      CAShapeLayer *m = [CAShapeLayer layer];
+      m.frame = stage.bounds;
+      m.path = p;
+      stage.layer.mask = m;
+      // Its shadow on the page: --high in style.css, which draws the part beside the page.
+      BOOL dark = [[stage.effectiveAppearance bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]] isEqual:NSAppearanceNameDarkAqua];
+      const struct { CGFloat y, blur; float day, night; } falls[] = {{2, 5, 0.25, 0.6}, {14, 34, 0.38, 0.8}};
+      for (int i = 0; i < 2; i++) {
+        CALayer *l = [CALayer layer];
+        l.name = @"lift";
+        l.frame = stage.bounds;
+        l.zPosition = 1000;
+        l.shadowPath = shape;
+        l.shadowColor = NSColor.blackColor.CGColor;
+        l.shadowOffset = CGSizeMake(0, falls[i].y);
+        l.shadowRadius = falls[i].blur / 2;
+        l.shadowOpacity = dark ? falls[i].night : falls[i].day;
+        [stage.layer addSublayer:l];
+      }
+      CGPathRelease(p);
+      CGPathRelease(shape);
     }
-    CGMutablePathRef p = CGPathCreateMutable();
-    CGPathAddRect(p, NULL, stage.bounds);
-    CGPathAddRoundedRect(p, NULL, CGRectMake(x, y, w, h), 14, 14);
-    CAShapeLayer *m = [CAShapeLayer layer];
-    m.frame = stage.bounds;
-    m.path = p;
-    m.fillRule = kCAFillRuleEvenOdd;
-    CGPathRelease(p);
-    stage.layer.mask = m;
+    [CATransaction commit];
   });
 }
 // The languages the user reads, most wanted first. The caller frees the result.

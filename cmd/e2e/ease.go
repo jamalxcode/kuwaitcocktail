@@ -130,6 +130,34 @@ func easeChecks(r *rig) {
 	check(until("S.noTranslate?.es && $('#offer').hidden"), "never again, if the user wants")
 	open("/read")
 	check(until("cur().page === 'article'") && peek("$('#offer').hidden + cur().tongue") == "true", "an English article offers nothing", peek("JSON.stringify(cur())"))
+	// Menus stand next to the button they came from, and point at it.
+	const beside = `(b => { const m = [...document.querySelectorAll('#pop,#bm')].find(m => !m.hidden)?.getBoundingClientRect(), t = $('#tail'), k = t.getBoundingClientRect(), x = k.left + k.width / 2, y = k.top + k.height / 2;
+		if (!m) return 'no menu'; const far = Math.max(b.left - m.right, m.left - b.right, b.top - m.bottom, m.top - b.bottom), on = t.className === 'up' || t.className === 'down' ? x >= b.left && x <= b.right : y >= b.top && y <= b.bottom;
+		return far > 0 && far <= 13 && on && m.left >= 0 && m.top >= 0 && m.right <= innerWidth && m.bottom <= innerHeight && !t.hidden ? 'yes ' + t.className : JSON.stringify([far, t.className, x, y, b, m]); })($('%s').getBoundingClientRect())`
+	for _, m := range [][3]string{{"views", "#viewb", "$('#viewb').click()"}, {"more", "#moreb", "moreTools()"}, {"bookmark", "#star", "openMenu()"}, {"home", "#webb", "$('#webb').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))"}} {
+		eval(m[2])
+		wait(150)
+		got = peek(fmt.Sprintf(beside, m[1]))
+		check(strings.HasPrefix(got, "yes") && peek("$('"+m[1]+"').classList.contains('held')") == "true", "the "+m[0]+" menu is next to its button", got)
+		pic("near-" + m[0])
+		eval("closeMenu()")
+	}
+	check(peek("$('#tail').hidden && !document.querySelector('.held')") == "true", "and nothing is left behind when it closes")
+	eval("post('arrange', { text: 'cols' })")
+	eval("post('new')")
+	if until("document.body.classList.contains('split')") {
+		eval("document.documentElement.style.colorScheme = 'dark'; $('#viewb').click()")
+		wait(300)
+		got = peek(fmt.Sprintf(beside, "#viewb"))
+		check(strings.HasPrefix(got, "yes"), "also with tabs side by side", got)
+		pic("near-split")
+		eval("document.documentElement.style.colorScheme = ''; closeMenu()")
+	} else {
+		check(false, "tabs side by side", peek("JSON.stringify(panes)"))
+	}
+	eval("post('arrange', { text: 'one' })")
+	eval("post('close', { tab: active })")
+	until("!document.body.classList.contains('split') && cur().page === 'article'")
 	check(strings.HasPrefix(peek("$('#empty').innerText"), "About this article"), "the assistant knows an article", peek("$('#empty').innerText"))
 	open("/shop")
 	check(until("$('#empty').innerText.startsWith('Thinking of buying this?')"), "and a shop", peek("$('#empty').innerText"))
@@ -345,10 +373,11 @@ func easeChecks(r *rig) {
 
 	// Tips.
 	b.Activate(here)
-	wait(200)
+	until(fmt.Sprintf("active === %d && !cur().loading", here))
 	eval("closePanels(); document.activeElement?.blur(); clearChat(); save({ tips: true, toured: false })")
+	until("S.tips && !S.toured")
 	wait(200)
-	eval("hintedAt = 0; hint()")
+	eval("Object.defineProperty(document, 'hidden', { value: false, configurable: true }); hintedAt = 0; hint()") // another window may cover this one
 	check(until("bubFor === 'hint' && $('.point')"), "a tip explains a feature when it first helps", peek("JSON.stringify([S.seen, busy, panel, bubFor, document.hidden, cur()])"))
 	pic("tip")
 	one := peek("$('#bub b').textContent")

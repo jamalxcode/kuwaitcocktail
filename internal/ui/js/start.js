@@ -46,12 +46,12 @@ function arrange() {
 const https = s => /^https?:\/\//i.test(s = s.trim()) ? s : 'https://' + s;
 function editShelf(c, at) {
   const set = v => post('startOwn', { text: c.name, value: v });
-  pop(at.getBoundingClientRect(), [asks('Name of this shelf', c.name, n => set({ ...c, name: n })), asks('Add a site: its address', '', u => set({ ...c, sites: [...c.sites, { name: '', url: https(u) }] })), ...c.sites.map(s => item('x', 'Remove ' + s.name, () => set({ ...c, sites: c.sites.filter(x => x !== s) }))), el('hr'), item('trash', 'Remove this shelf', () => set(null))], 290);
+  pop(spot(at), [asks('Name of this shelf', c.name, n => set({ ...c, name: n })), asks('Add a site: its address', '', u => set({ ...c, sites: [...c.sites, { name: '', url: https(u) }] })), ...c.sites.map(s => item('x', 'Remove ' + s.name, () => set({ ...c, sites: c.sites.filter(x => x !== s) }))), el('hr'), item('trash', 'Remove this shelf', () => set(null))], 290);
 }
 function drawPrayer(p, off) {
   const c = $('#prayc'); c.hidden = !!off || !p.list; if (c.hidden) return;
   const n = p.list.find(x => x.next) || p.tomorrow, left = n ? Math.max(0, Math.round((new Date(n.at) - Date.now()) / 6e4)) : 0;
-  c.firstChild.replaceChildren('Prayer times', el('button.btn', { title: 'Choose another city', onclick: e => pop(e.currentTarget.getBoundingClientRect(), [el('div.note', {}, 'Worked out on this Mac. Nobody is asked.'), item(S.city ? 'globe' : 'ok', 'By my time zone', () => pickCity('')), ...p.cities.map(x => item(S.city === x ? 'ok' : 'globe', x, () => pickCity(x)))], 260) }, p.city));
+  c.firstChild.replaceChildren('Prayer times', el('button.btn', { title: 'Choose another city', onclick: e => pop(spot(e.currentTarget), [el('div.note', {}, 'Worked out on this Mac. Nobody is asked.'), item(S.city ? 'globe' : 'ok', 'By my time zone', () => pickCity('')), ...p.cities.map(x => item(S.city === x ? 'ok' : 'globe', x, () => pickCity(x)))], 260) }, p.city));
   c.lastChild.replaceChildren(el('div.pray', {}, ...p.list.map(x => el('div' + (x.next ? '.next' : ''), {}, el('small', {}, x.name), el('b', {}, x.clock)))), el('p.note', {}, n ? `${n.name} in ${left >= 60 ? Math.floor(left / 60) + ' h ' : ''}${left % 60} min${p.tomorrow ? ', at ' + n.clock : ''}` : ''));
 }
 function pickCity(c) { save({ city: c, startOff: { pray: false } }); setTimeout(() => post('start'), 120); }
@@ -67,7 +67,7 @@ function drawBrief() {
 { const t = $('#notec textarea'), keep = () => { clearTimeout(noteT); if (begun && begun.note !== t.value) { begun.note = t.value; post('startNote', { text: t.value }); } };
   t.oninput = () => { clearTimeout(noteT); noteT = setTimeout(keep, 600); }; t.onblur = keep; }
 $('#tune').onclick = () => {
-  const at = $('#tune').getBoundingClientRect(), flip = (k, n) => () => { save({ [k]: { [n]: !S[k]?.[n] } }); setTimeout(() => { post('start'); $('#tune').click(); }, 120); }, tick = (k, n, t) => item(S[k]?.[n] ? 'no' : 'ok', t, flip(k, n));
+  const at = spot($('#tune')), flip = (k, n) => () => { save({ [k]: { [n]: !S[k]?.[n] } }); setTimeout(() => { post('start'); $('#tune').click(); }, 120); }, tick = (k, n, t) => item(S[k]?.[n] ? 'no' : 'ok', t, flip(k, n));
   pop(at, [asks('New shelf: its name', '', n => post('startOwn', { value: { name: n, sites: [] } })), asks('Pin a site: its address', '', u => post('startPin', { text: https(u), on: true, value: {} })), el('div.note', {}, 'Show on this page'), ...PARTS.map(([n, t]) => tick('startOff', n, t)), el('div.note', {}, 'News about'), ...(begun?.topics || []).map(t => tick('newsOff', t, t)),
     ...(begun?.feeds || []).map(f => item('x', 'Remove ' + host(f), () => post('startFeed', { text: f }))), asks('Add a feed: its https address', '', f => post('startFeed', { text: f, on: true }))], 280, 'tune');
 };

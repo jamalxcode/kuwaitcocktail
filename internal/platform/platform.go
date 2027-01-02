@@ -72,6 +72,11 @@ type Rect struct {
 	H float64 `json:"h"`
 
 	Light bool `json:"light"` // for a popover: only clicks inside it go to the UI
+
+	// For a popover: where it lies from what opened it (up, down, left or right; "" for no
+	// arrow), and how far along its edge the arrow is.
+	Side string  `json:"side"`
+	Tail float64 `json:"tail"`
 }
 
 // View places a tab. The Rect is in fractions of the page area; views next to each

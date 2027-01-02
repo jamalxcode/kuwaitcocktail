@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.1 – 2027-01-02
+
+- **Menus float and show where they came from.** Every menu, tip and tab preview has a clear edge and a deep shadow, opens right next to its button, and points at it with a small arrow. The button stays outlined while its menu is open. Menus may now lie over the assistant and the bars, so they no longer have to open away from their button.
+- Fixed: with tabs side by side, menus could open in the wrong place.
+
 ## 0.15.0 – 2027-01-01
 
 - **Staying signed in works on more sites.** Besides cookies and local storage, the browser now keeps the small databases (IndexedDB) in which many web apps store a sign-in. Encrypted, and only for sites where you chose *Stay signed in here*.
