@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.1 – 2027-01-02
+
+- **Sites without accounts keep what you gave them.** A feed reader, for example, saves your list of feeds only in the browser. After an update that list was gone if the site had stored more than 3 MB, or if its tab was asleep. Now up to 40 MB per site come along, and of more than that, the smaller parts.
+- **Kept after quitting too.** When you give a site a file and it saves what is in it in the browser, the site is kept like a sign-in, encrypted on this Mac. A box says so, and *No, forget it* undoes it. Banks are asked about first.
+- For any other site, *Keep what it saves* is under the shield in the address bar.
+
 ## 0.19.0 – 2027-01-02
 
 - **Remove this for good.** Right-click an ad banner, a pop-up or anything else you don't want, and it stays away on that site. *Undo* is in the message, and *Show again* under the shield in the address bar and in Settings. What you removed is kept encrypted on this Mac. Where a site gives a part no lasting name, it goes only for now, and the message says so.

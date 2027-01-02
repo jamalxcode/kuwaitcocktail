@@ -77,9 +77,10 @@ window.kc = {
   site(d) {
     const th = Object.entries(d.third).sort((a, b) => b[1] - a[1]);
     $('#site dl').replaceChildren(el('dt', {}, 'This site'), el('dd', {}, d.site), el('dt', {}, 'Also contacted'), el('dd', {}, th.length ? th.map(([h, n]) => `${h} (${n})`).join(', ') : 'No other sites'),
-      el('dt', {}, 'Data in memory'), el('dd', {}, d.stored.length ? `${d.stored.join(', ')}. ${d.stay ? 'You stay signed in here, so it is kept encrypted.' : `Removed ${d.minutes} min after you leave, or when the tab closes.`}` : 'None'));
+      el('dt', {}, 'Data in memory'), el('dd', {}, d.stored.length ? `${d.stored.join(', ')}. ${d.stay ? 'Kept encrypted after you quit.' : `Removed ${d.minutes} min after you leave, or when the tab closes.`}` : 'None'));
     const here = (on, name, cmd) => [el('dt', {}, name), el('dd', {}, on ? 'On ' : 'Off ', el('button.btn', { onclick: () => { $('#site').hidden = true; layout(); post(cmd); } }, on ? 'Turn off for this site' : 'Turn on'))];
     $('#site dl').append(...(S.blockAds ? here(!d.ads, 'Ad blocker', 'siteAds') : []), ...(S.hideBanners ? here(!d.banners, 'Cookie banners', 'siteBanners') : []), ...(S.disguise ? here(!d.plain, 'Disguise this Mac', 'sitePlain') : []));
+    if (d.stored.length && !d.stay && /^https?:/.test(cur().url) && !cur().once) $('#site dl').append(el('dt', {}, 'When you quit'), el('dd', {}, 'Forgotten ', el('button.btn', { onclick: () => { $('#site').hidden = true; layout(); post('stay'); toast(`What ${d.site} saves is kept encrypted on this Mac`, 'good key', 'Undo', () => post('unstay', { text: d.site })); } }, 'Keep what it saves')));
     if (d.gone) $('#site dl').append(el('dt', {}, 'Removed by you'), el('dd', {}, `${d.gone} `, el('button.btn', { onclick: () => { $('#site').hidden = true; layout(); post('goneAll', { text: d.site }); } }, 'Show again')));
     $('#site').hidden = false; layout();
   },

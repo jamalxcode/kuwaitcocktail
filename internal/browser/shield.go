@@ -127,6 +127,7 @@ func (a *App) gate(e platform.Event) {
 		a.Host.Answer(q.ID, "closed")
 		return
 	}
+	a.headsFor(t, origin(q.URL))
 	s := a.Store.Get()
 	o := a.opts()
 	link := q.Link || t.linked

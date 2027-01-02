@@ -45,6 +45,7 @@ type stayAsk struct {
 	Site string   `json:"site"`
 	Also string   `json:"also"` // where the password went, if that is another site
 	Kept bool     `json:"kept"` // already, unless the user says no
+	File bool     `json:"file"` // it is about what the site made of a file
 	all  []string // new ones
 }
 

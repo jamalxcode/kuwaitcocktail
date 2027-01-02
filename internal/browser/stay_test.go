@@ -125,3 +125,38 @@ func TestStayingSignedIn(t *testing.T) {
 		t.Error("not erased")
 	}
 }
+
+func TestKeepingWhatAFileBecame(t *testing.T) {
+	a, _ := bookApp(t, box{})
+	give := func(url string) *stayAsk {
+		a.HandleUI(`{"cmd":"new"}`)
+		load(a, url)
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		x := a.get(a.active)
+		x.web = url
+		a.keepGiven(x)
+		return x.Ask
+	}
+	kept := func(s string) bool { a.mu.Lock(); defer a.mu.Unlock(); return a.stays[s] != nil }
+	if q := give("https://feeds.example/"); q == nil || !q.File || !q.Kept || !kept("feeds.example") {
+		t.Fatalf("%+v", q)
+	}
+	if give("https://feeds.example/") != nil {
+		t.Error("asked about a site that is kept")
+	}
+	a.mu.Lock()
+	a.get(a.active).Ask = &stayAsk{Site: "feeds.example", Kept: true, all: []string{"feeds.example"}}
+	a.mu.Unlock()
+	a.HandleUI(`{"cmd":"stayNo"}`)
+	if kept("feeds.example") || give("https://feeds.example/") != nil {
+		t.Error("no means no")
+	}
+	if q := give("https://www.nbk.com/"); q == nil || q.Kept || kept("nbk.com") {
+		t.Error("a bank is asked about first")
+	}
+	a.Store.Update(func(s *settings.Settings) { s.StayIn = "off" })
+	if give("https://more.example/") != nil || kept("more.example") {
+		t.Error("turned off")
+	}
+}

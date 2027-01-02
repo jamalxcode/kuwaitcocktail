@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 const fake = "sk-or-test-not-a-real-key-0123456789"
@@ -91,12 +92,18 @@ func TestVaultSealsAreUnique(t *testing.T) {
 
 func TestVaultHoldsLargeValues(t *testing.T) { // bookmarks
 	v := open(t)
-	big := strings.Repeat("https://example.com/كويت ", 40000)
+	big := strings.Repeat("https://example.com/كويت ", 1_200_000) // or the databases of a site, 32 MB
+	began := time.Now()
 	if err := v.Set("big", big); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := v.Get("big"); err != nil || got != big {
 		t.Fatal(err, len(got))
+	}
+	if d := time.Since(began); d > 3*time.Second {
+		t.Error("slow", d)
+	} else {
+		t.Log(d)
 	}
 }
 

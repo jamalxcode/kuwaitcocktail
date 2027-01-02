@@ -465,6 +465,7 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
     _besideFront = front;
     return;
   }
+  if ([m.body isEqual:@"gave"]) return m.frameInfo.mainFrame ? emit("gave", _ident, @"") : (void)0;
   if ([m.body isKindOfClass:NSString.class] && [m.body hasPrefix:@"clip:"]) {
     NSDictionary *d = [NSJSONSerialization JSONObjectWithData:[[m.body substringFromIndex:5] dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
     if (![d isKindOfClass:NSDictionary.class]) return;
@@ -673,7 +674,11 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
   o.allowsMultipleSelection = p.allowsMultipleSelection;
   o.canChooseDirectories = p.allowsDirectories;
   o.message = [NSString stringWithFormat:@"Choose what to share with %@", f.securityOrigin.host];
-  [o beginSheetModalForWindow:self.win completionHandler:^(NSModalResponse r) { done(r == NSModalResponseOK ? o.URLs : nil); }];
+  int ident = self.ident;
+  [o beginSheetModalForWindow:self.win completionHandler:^(NSModalResponse r) {
+    if (r == NSModalResponseOK && f.mainFrame) emit("gave", ident, @"");
+    done(r == NSModalResponseOK ? o.URLs : nil);
+  }];
 }
 - (void)webView:(WKWebView *)w
     requestMediaCapturePermissionForOrigin:(WKSecurityOrigin *)o

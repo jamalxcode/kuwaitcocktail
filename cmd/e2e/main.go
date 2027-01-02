@@ -397,6 +397,9 @@ func main() {
 	left, _ := os.ReadFile(os.Getenv("KC_LEFT")) // by an earlier start
 	secrets := memory{"openrouter": "sk-test-not-a-real-key"}
 	json.Unmarshal(left, &secrets)
+	if strings.HasPrefix(os.Getenv("KC_PART"), "feeds") {
+		host = told{host}
+	}
 	app := browser.New(host, st, secrets, api.URL)
 	ready, done := make(chan bool, 1), make(chan bool, 4)
 	app.OnUIReady = func() { ready <- true }
@@ -460,7 +463,7 @@ func main() {
 		check(true, "UI starts")
 		ctx := context.Background()
 		time.Sleep(700 * time.Millisecond)
-		if p := os.Getenv("KC_PART"); p == "new" || p == "later" || p == "cover" || p == "beside" || p == "panes" || strings.HasPrefix(p, "restart") { // runs beside the rest, in a browser of its own
+		if p := os.Getenv("KC_PART"); p == "new" || p == "later" || p == "cover" || p == "beside" || p == "panes" || strings.HasPrefix(p, "restart") || strings.HasPrefix(p, "feeds") { // runs beside the rest, in a browser of its own
 			say := func(turns ...turn) { // what the AI does next
 				mu.Lock()
 				step = len(script)
@@ -489,7 +492,7 @@ func main() {
 			}
 			r := &rig{app, host, st, ui, peek, say, lastSent, done, front, shop.URL, out}
 			step = len(script) - 1
-			if do := map[string]func(*rig){"restart": restartChecks, "restarted": restartedChecks, "restart-quit": reopenedChecks, "restart-leave": leaveAtOnce}[p]; do != nil {
+			if do := map[string]func(*rig){"restart": restartChecks, "restarted": restartedChecks, "restart-quit": reopenedChecks, "restart-leave": leaveAtOnce, "feeds": feedsChecks, "feeds-after": feedsOpen, "feeds-leave": feedsLeave}[p]; do != nil {
 				do(r)
 				return
 			}

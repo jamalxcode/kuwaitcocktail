@@ -72,6 +72,9 @@ type tab struct {
 	asleep      bool      // its page is closed until someone looks
 	front       bool      // the user asked for a site, not for one of its pages
 	filled      bool      // its page is given the storage of kept sites
+	heading     string    // the origin it is going to
+	look        time.Time // when its storage is next worth reading
+	left        *leftRoom // what its page stored before it was put to sleep
 	seen        time.Time // last on screen
 	video       string    // whose sponsors were looked up
 	pending     bool      // URL is where the user or the AI is going, not yet where the tab is
@@ -327,7 +330,7 @@ func (a *App) navigate(t *tab, url string) {
 	} else if t.asleep {
 		s := a.Store.Get()
 		a.Host.OpenTab(t.ID, t.container, s.BlockTrackers, s.FraudWarnings)
-		t.asleep, t.filled = false, false
+		t.asleep, t.filled, t.left = false, false, nil
 		a.furnish(t)
 	}
 	t.URL, t.Err, t.Warn, t.Loading, t.Title, t.pending = url, "", nil, true, "", true
@@ -767,6 +770,8 @@ func (a *App) onEvent(e platform.Event) {
 		}
 	case platform.EvPlayed:
 		a.played(t.ID, e.Data)
+	case platform.EvGave:
+		go a.gave(t.ID)
 	case platform.EvSignIn:
 		delete(a.public, t.container)
 		if host, ok := strings.CutPrefix(e.Data, "password:"); ok {

@@ -81,7 +81,7 @@ function drawOffer() {
   b.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); pop(spot(b), [item('x', o[0] === 'again' ? 'Not on this site' : 'Not on this page', () => { passed.add(key(o[0])); drawOffer(); }), o[0] === 'lang' && item('no', `Never for ${tongueOf(t.tongue)}`, () => { const was = t.tongue; passed.add(key('lang')); save({ noTranslate: { [was]: true } }); drawOffer(); toast(`Pages in ${tongueOf(was)} are left alone`, 'good lang', 'Undo', () => { passed.delete(key('lang')); save({ noTranslate: { [was]: false } }); drawOffer(); }); })], 240); };
 }
 // ---- the key: what happens to the sign-in on this site when the browser quits
-const keyState = t => panel || !t.url || t.term || t.err || t.out ? null : t.unsaved ? ['bad', 'Not saved', 'Your sign-in could not be saved on this Mac, so it lasts until you quit'] : t.kept ? ['kept', 'Kept', 'You stay signed in here after quitting'] : t.entered ? ['lost', 'Forgotten when you quit', 'Your sign-in here is forgotten when you quit'] : null;
+const keyState = t => panel || !t.url || t.term || t.err || t.out ? null : t.unsaved ? ['bad', 'Not saved', 'Your sign-in could not be saved on this Mac, so it lasts until you quit'] : t.kept ? ['kept', 'Kept', 'What this site saves, such as your sign-in, is kept after quitting'] : t.entered ? ['lost', 'Forgotten when you quit', 'Your sign-in here is forgotten when you quit'] : null;
 function drawKey() {
   const t = cur(), b = $('#kept'), k = keyState(t); b.hidden = !k; if (!k) return; b.className = k[0]; b.title = k[2] + '. Click to change'; b.ariaLabel = k[2]; b.lastChild.textContent = k[1];
 }
@@ -96,6 +96,7 @@ const askedStay = new Set();
 function askStay() {
   const t = cur(), q = t.ask; if (!q) for (const k of askedStay) if (k.startsWith(t.id + ' ')) askedStay.delete(k);
   if (!q || panel || askedStay.has(t.id + ' ' + q.site) || !$('#pop').hidden || t.loading) return; askedStay.add(t.id + ' ' + q.site);
+  if (q.file) return askFile(t, q);
   const say = yes => () => { closeMenu(); post(yes ? 'stayYes' : 'stayNo', { tab: t.id }); toast(yes ? `You stay signed in to ${q.site}` : `${q.site} is forgotten when you quit`, 'good key'); };
   pop(spot($('#kept').hidden ? $('#star') : $('#kept')), [el('div.stayq', {}, icon('key'), el('b', {}, `Stay signed in to ${q.site}?`),
     el('p', {}, q.kept ? 'Yes, unless you say no. Next time you open the browser, you will still be signed in.' : 'If you say yes, you will still be signed in the next time you open the browser.'),
@@ -103,6 +104,15 @@ function askStay() {
     el('p.small', {}, 'Kept encrypted on this Mac. Anyone using this Mac under your account is signed in too.'),
     el('div.two', {}, el('button.btn', { onclick: say(false) }, 'No, forget it'), el('button.btn.pri', { onclick: say(true) }, 'Yes, stay signed in')))], 340, 'stayq');
   setTimeout(() => document.activeElement?.blur(), 90); // a key meant for the page is no answer
+}
+// The same after a file was given to a site that keeps what it makes of it in the browser.
+function askFile(t, q) {
+  const say = yes => () => { closeMenu(); post(yes ? 'stayYes' : 'stayNo', { tab: t.id }); toast(yes ? `What ${q.site} saves is kept` : `What ${q.site} saved is forgotten when you quit`, 'good key'); };
+  pop(spot($('#kept').hidden ? $('#star') : $('#kept')), [el('div.stayq', {}, icon('key'), el('b', {}, `Keep what you added to ${q.site}?`),
+    el('p', {}, 'This site saves what was in your file in the browser, perhaps nowhere else. ' + (q.kept ? 'It is kept, unless you say no.' : 'If you say yes, it is still there the next time you open the browser.')),
+    el('p.small', {}, 'Kept encrypted on this Mac, together with a sign-in if you have one there.'),
+    el('div.two', {}, el('button.btn', { onclick: say(false) }, 'No, forget it'), el('button.btn.pri', { onclick: say(true) }, 'Yes, keep it')))], 340, 'stayq');
+  setTimeout(() => document.activeElement?.blur(), 90);
 }
 for (const e of [$('#strip'), $('#bar')]) {
   e.onmousedown = e => { if (!e.target.closest('.tab,button,form')) raw('drag'); };

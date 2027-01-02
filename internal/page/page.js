@@ -291,6 +291,7 @@
   // Where the user selected text, for the small bubble. Only real selections count, and the
   // words themselves stay here until something in the bubble is pressed.
   let shown = false, pickT = 0;
+  addEventListener('drop', e => { if (e.isTrusted && e.dataTransfer?.files.length) say('gave'); }, true);
   const unpick = () => { clearTimeout(pickT); if (shown) { shown = false; say('sel:'); } };
   const pick = () => { clearTimeout(pickT); pickT = setTimeout(() => {
     const s = getSelection(), a = deepActive(); if (!s.rangeCount || s.isCollapsed || clean(String(s)).length < 2 || a?.isContentEditable || a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return unpick();
@@ -568,19 +569,19 @@
       return !scan(document.body);
     },
     // What the site keeps in this browser besides cookies, for sites the user stays signed in to.
-    storage({ max = 1e6 }) {
+    storage({ max = 6e6 }) {
       const o = {}; let n = 0;
       try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), v = localStorage.getItem(k); n += k.length + v.length; if (n > max) return null; o[k] = v; } } catch { return null; }
       return { origin: location.origin, items: o };
     },
-    // Its small databases, packed as text. A database is kept whole or not at all: one that is
-    // large, or holds files or keys that cannot leave the browser, is left out.
-    async databases({ max = 3e6 }) {
+    // Its databases, packed as text. One that holds files or keys that cannot leave the browser
+    // is left out.
+    async databases({ max = 40e6 }) {
       if (!indexedDB.databases) return null;
       const b64 = b => { const u = new Uint8Array(b); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
-      let left = max; const list = [];
+      let left = max; const FULL = {}, list = [];
       const pack = (v, deep = 0) => {
-        if (deep > 40 || left < 0) throw 0;
+        if (deep > 40) throw 0; if (left < 0) throw FULL;
         if (v === null || typeof v === 'boolean') return v;
         if (typeof v === 'string') { left -= v.length; return v; }
         if (typeof v === 'number') return Number.isFinite(v) && !Object.is(v, -0) ? v : ['n', String(v)];
@@ -599,16 +600,25 @@
           const q = indexedDB.open(name); q.onupgradeneeded = () => q.transaction.abort(); // it was deleted just now
           db = await done(q); db.onversionchange = () => db.close();
           const names = [...db.objectStoreNames], stores = []; if (names.length) {
-            const tx = db.transaction(names, 'readonly'); let n = 0;
-            for (const s of names) { n += await done(tx.objectStore(s).count()); if (n > 3000) throw 0; }
+            const tx = db.transaction(names, 'readonly');
             for (const s of names) {
-              const st = tx.objectStore(s), [keys, rows] = await Promise.all([done(st.getAllKeys()), done(st.getAll())]);
-              stores.push({ name: s, path: st.keyPath, auto: st.autoIncrement, index: [...st.indexNames].map(i => { const x = st.index(i); return { name: i, path: x.keyPath, unique: x.unique, multi: x.multiEntry }; }), rows: rows.map((v, i) => st.keyPath === null ? [pack(v), pack(keys[i])] : [pack(v)]) });
+              const st = tx.objectStore(s), rows = []; let from, full = false; left = max;
+              try {
+                for (let n = 0; ; n += 100) { // in parts, so that a huge one is never held whole
+                  const after = n ? IDBKeyRange.lowerBound(from, true) : undefined, [keys, all] = await Promise.all([done(st.getAllKeys(after, 100)), done(st.getAll(after, 100))]);
+                  if (!keys.length) break; if (n > 1e5) throw FULL; from = keys[keys.length - 1];
+                  all.forEach((v, i) => rows.push(st.keyPath === null ? [pack(v), pack(keys[i])] : [pack(v)]));
+                }
+              } catch (e) { if (e !== FULL) throw e; full = true; }
+              stores.push({ name: s, path: st.keyPath, auto: st.autoIncrement, index: [...st.indexNames].map(i => { const x = st.index(i); return { name: i, path: x.keyPath, unique: x.unique, multi: x.multiEntry }; }), rows, size: full ? Infinity : max - left });
             }
           }
           list.push({ name, version, stores });
-        } catch { left = Math.max(left, max / 3); } finally { db?.close(); }
+        } catch { } finally { db?.close(); }
       }
+      // What does not fit goes without its largest parts, such as the text of articles, which a
+      // site can fetch again. What the user put there is small, and losing all would be worse.
+      let room = max; for (const s of list.flatMap(d => d.stores).sort((a, b) => a.size - b.size)) { if (s.size > room) s.rows = []; else room -= s.size; delete s.size; }
       return { origin: location.origin, list: list.sort((a, b) => a.name < b.name ? -1 : 1) };
     },
     // The site's icon as a small picture, made from what the page already holds: an icon written

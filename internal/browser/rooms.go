@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jamalxcode/kuwaitcocktail/internal/agent"
 	"github.com/jamalxcode/kuwaitcocktail/internal/page"
 	"github.com/jamalxcode/kuwaitcocktail/internal/privacy"
 )
@@ -21,7 +22,7 @@ type room map[string]string // what one origin stores
 // rooms is guarded by App.mu.
 type rooms struct {
 	kept map[string]room         // origin →
-	dbs  map[string]string       // origin → its small databases (IndexedDB), as page.js packs them
+	dbs  map[string]string       // origin → its databases (IndexedDB), as page.js packs them
 	put  map[int]map[string]bool // jar → origins that have been open there, which must not be filled again
 }
 
@@ -77,6 +78,7 @@ func (a *App) saveRooms() {
 // mu held, after OpenTab.
 func (a *App) furnish(t *tab) {
 	fill, dbs := map[string]room{}, map[string]json.RawMessage{}
+	now := func(o string, size int) bool { return size < bulky || o == t.heading }
 	if !t.Once && !slices.Contains(a.behind, t) {
 		for o, r := range a.rooms.kept {
 			if len(r) > 0 && a.stays[privacy.Site(o)] != nil && !a.rooms.put[t.container][o] {
@@ -90,13 +92,13 @@ func (a *App) furnish(t *tab) {
 				}
 			}
 			for o, s := range c.DBs {
-				if !a.rooms.put[t.container][o] {
+				if !a.rooms.put[t.container][o] && now(o, len(s)) {
 					dbs[o] = json.RawMessage(s)
 				}
 			}
 		}
 		for o, s := range a.rooms.dbs {
-			if a.stays[privacy.Site(o)] != nil && !a.rooms.put[t.container][o] && dbs[o] == nil {
+			if a.stays[privacy.Site(o)] != nil && !a.rooms.put[t.container][o] && dbs[o] == nil && now(o, len(s)) {
 				dbs[o] = json.RawMessage(s)
 			}
 		}
@@ -115,6 +117,23 @@ func (a *App) furnish(t *tab) {
 		d = []byte("{}")
 	}
 	a.Host.Seed(t.ID, `(()=>{const r=(`+string(b)+`)[location.origin];try{if(r&&!localStorage.length)for(const k in r)localStorage.setItem(k,r[k])}catch{}})();`+page.Refill+`(`+string(d)+`)`)
+}
+
+// bulky databases are given to a page only once it is on its way to their site, as every
+// page of the tab would have to read past them.
+const bulky = 200_000
+
+// headsFor notes where a tab is going. Call with mu held, before the page may open.
+func (a *App) headsFor(t *tab, o string) {
+	was := t.heading
+	t.heading = o
+	big := func(o string) bool {
+		c := a.luggageOf(t)
+		return o != "" && (len(a.rooms.dbs[o]) >= bulky || c != nil && len(c.DBs[o]) >= bulky)
+	}
+	if t.container != 0 && was != o && (big(o) || big(was)) {
+		a.furnish(t)
+	}
 }
 
 // moved in: an origin has opened in a jar. Call with mu held.
@@ -173,6 +192,59 @@ func (a *App) readRoom(ctx context.Context, id int) (o string, items room, dbs s
 	return r.Origin, r.Items, dbs, known
 }
 
+// leftRoom is what a page stored, read before it was closed.
+type leftRoom struct {
+	origin string
+	items  room
+	dbs    string
+}
+
+// gave follows what a site does with a file the user gave it. If it is then storing more in
+// the browser, such as a list of feeds or a project, that may be the only copy: a site without
+// accounts has nowhere else to put it. So it is kept like a sign-in, and a box says so.
+func (a *App) gave(id int) {
+	size := func() (string, int) {
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
+		o, items, dbs, _ := a.readRoom(ctx, id)
+		n := len(dbs)
+		for k, v := range items {
+			n += len(k) + len(v)
+		}
+		return o, n
+	}
+	was, before := size()
+	for _, wait := range []int{2, 4, 9, 15, 30} {
+		time.Sleep(time.Duration(wait) * time.Second)
+		o, now := size()
+		if o == "" || o != was {
+			return
+		}
+		if now > before+300 {
+			a.mu.Lock()
+			if t := a.get(id); t != nil && origin(t.web) == o {
+				a.keepGiven(t)
+			}
+			a.mu.Unlock()
+			return
+		}
+	}
+}
+
+// keepGiven keeps what a site stores, unless the user said no to it. Call with mu held.
+func (a *App) keepGiven(t *tab) {
+	site, how := privacy.Site(t.web), a.Store.Get().StayIn
+	if site == "" || t.Once || t.Ask != nil || how == "off" || a.not[site] || a.stays[site] != nil {
+		return
+	}
+	q := &stayAsk{Site: site, File: true, all: []string{site}, Kept: how != "ask" && !agent.Bank(t.web)}
+	if q.Kept {
+		a.stayAt(t, q.all)
+	}
+	t.Ask = q
+	a.push()
+}
+
 // captureRoom remembers the storage of a kept site that is open in a tab.
 func (a *App) captureRoom(ctx context.Context, id int) {
 	a.mu.Lock()
@@ -182,7 +254,11 @@ func (a *App) captureRoom(ctx context.Context, id int) {
 	if !ok {
 		return
 	}
+	began := time.Now()
 	o, items, dbs, known := a.readRoom(ctx, id)
+	a.mu.Lock()
+	t.look = time.Now().Add(30 * time.Since(began)) // large ones less often
+	a.mu.Unlock()
 	if o == "" {
 		return
 	}
@@ -210,13 +286,13 @@ func (a *App) keepRooms() {
 	a.mu.Lock()
 	var l []int
 	for _, t := range a.tabs {
-		if a.stays[privacy.Site(t.web)] != nil {
+		if a.stays[privacy.Site(t.web)] != nil && time.Now().After(t.look) {
 			l = append(l, t.ID)
 		}
 	}
 	a.mu.Unlock()
 	for _, id := range l {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		a.captureRoom(ctx, id)
 		cancel()
 	}
@@ -258,15 +334,19 @@ func (a *App) Doze(now time.Time) {
 	}
 	a.mu.Unlock()
 	for _, t := range l {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		a.captureRoom(ctx, t.ID)
+		left := &leftRoom{} // for an update, which cannot ask a page that is closed
+		left.origin, left.items, left.dbs, _ = a.readRoom(ctx, t.ID)
 		if a.idle(ctx, t.ID) {
 			a.mu.Lock()
 			if a.get(t.ID) == t && now.Sub(t.seen) >= wait && !t.asleep {
 				a.mu.Unlock()
 				ok, _ := a.Host.Sleep(ctx, t.ID)
 				a.mu.Lock()
-				t.asleep = ok
+				if t.asleep = ok; ok {
+					t.left = left
+				}
 				a.show() // in case the user came back just now
 			}
 			a.mu.Unlock()
@@ -290,7 +370,7 @@ func (a *App) idle(ctx context.Context, id int) bool {
 func (a *App) wake(t *tab) {
 	s := a.Store.Get()
 	a.Host.OpenTab(t.ID, t.container, s.BlockTrackers, s.FraudWarnings)
-	t.asleep, t.Loading, t.filled, t.seen = false, true, false, time.Now()
+	t.asleep, t.Loading, t.filled, t.left, t.seen = false, true, false, nil, time.Now()
 	a.furnish(t)
 	a.Host.Wake(t.ID, t.URL)
 }

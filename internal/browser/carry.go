@@ -24,7 +24,7 @@ const (
 type suitcase struct {
 	Cookies []platform.Cookie
 	Rooms   map[string]room   // origin → its storage
-	DBs     map[string]string // origin → its small databases
+	DBs     map[string]string // origin → its databases
 	Entered bool              // the user signed in there
 	box     int               // the new jar, once a tab has opened it
 }
@@ -37,7 +37,7 @@ type luggage struct {
 
 // HandOver prepares for the restart after an update.
 func (a *App) HandOver() {
-	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	a.Sweep(time.Now()) // sites the user stays signed in to, as of now
 	a.pack(ctx)
@@ -50,6 +50,7 @@ func (a *App) HandOver() {
 func (a *App) pack(ctx context.Context) {
 	a.mu.Lock()
 	l := luggage{When: time.Now(), Jars: map[int]*suitcase{}}
+	lefts := map[int][]*leftRoom{}
 	ids := map[int][]int{} // jar → its tabs with a page
 	for _, t := range a.tabs {
 		if t.Once || privacy.Site(t.URL) == "" {
@@ -65,6 +66,8 @@ func (a *App) pack(ctx context.Context) {
 			}
 			if !t.asleep && t.Err == "" {
 				ids[jar] = append(ids[jar], t.ID)
+			} else if t.asleep && t.left != nil && t.left.origin != "" {
+				lefts[jar] = append(lefts[jar], t.left)
 			}
 		}
 		l.Tabs = append(l.Tabs, savedTab{t.URL, t.Title, t.ID == a.winOf(t).active, t.Group, t.Win, t.Pin, jar})
@@ -78,15 +81,21 @@ func (a *App) pack(ctx context.Context) {
 			continue
 		}
 		c.Cookies, _ = a.Host.Cookies(ctx, jar)
-		for _, id := range ids[jar] {
-			one, cancel := context.WithTimeout(ctx, 2*time.Second) // a page may hang
+		add := func(r *leftRoom) {
+			if len(r.items) > 0 {
+				c.Rooms[r.origin] = r.items
+			}
+			if r.dbs != "" {
+				c.DBs[r.origin] = r.dbs
+			}
+		}
+		for _, r := range lefts[jar] {
+			add(r)
+		}
+		for _, id := range ids[jar] { // these know better
+			one, cancel := context.WithTimeout(ctx, 6*time.Second) // a page may hang
 			if o, items, dbs, _ := a.readRoom(one, id); o != "" {
-				if len(items) > 0 {
-					c.Rooms[o] = items
-				}
-				if dbs != "" {
-					c.DBs[o] = dbs
-				}
+				add(&leftRoom{o, items, dbs})
 			}
 			cancel()
 		}
@@ -138,6 +147,11 @@ func (a *App) unclaimed() {
 
 // forgetMoved removes one site from what an update brought. Call with mu held.
 func (a *App) forgetMoved(site string) {
+	for _, t := range a.tabs {
+		if t.left != nil && privacy.Site(t.left.origin) == site {
+			t.left = nil
+		}
+	}
 	for _, c := range a.moved {
 		c.Cookies = slices.DeleteFunc(c.Cookies, func(k platform.Cookie) bool { return len(cookiesOf([]platform.Cookie{k}, site)) > 0 })
 		for o := range c.Rooms {

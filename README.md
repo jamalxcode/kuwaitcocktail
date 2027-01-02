@@ -207,6 +207,7 @@ Each site has its own colour and letter, used on its tab and bookmarks. Its icon
 - **Disguise.** Sites can recognize a computer by how it draws pictures and makes sound. WebKit adds noise to both, as in Safari's private windows, different for each site and session, and reports the size of the page as that of the screen. Your IP address, language and time zone stay visible, so this is not anonymity.
 - The shield in the address bar turns any of these three off for one site. Those choices are kept encrypted.
 - **Staying signed in.** After you sign in to a site, it still knows you the next time you open the browser. A box says so and lets you say no, and a site you said no to is not asked about again. Banks and payment services are kept only if you say yes. The site that took the password is kept too: signing in to YouTube keeps Google, which signs you in to its other sites as well. Their cookies, local storage and small databases are kept encrypted, like the API key, and used in all tabs except *Visit once*. Anyone using this Mac under your account is signed in too. The key in the address bar says *Kept*, *Not saved* or *Forgotten when you quit*, and changes it. *Settings → Stay signed in* can ask each time or leave it to you, and lists the sites; *Erase everything* signs you out of all of them. Sign-ins are written down about every 20 seconds while a site is open, and when you quit.
+- **Sites that save in the browser.** Some sites have no accounts and save what is yours only in the browser, such as a feed reader with your list of feeds. Once you give such a site a file, it is kept like a sign-in, and a box lets you say no. For others, use *Keep what it saves* under the shield in the address bar. Each site can keep up to 40 MB; of more, the largest parts are left out.
 - **Signing in again.** When a site you stay signed in to has signed you out, *Sign in again* in the address bar goes to its sign-in page and opens the box for Apple Passwords or 1Password by itself.
 - **Reopening tabs** after quitting is off by default. When on, the addresses and titles of open tabs are kept encrypted. *Visit once* tabs are never included.
 - **The address bar** names the page on screen. While a page tries to load another site, its own address stays.
@@ -280,7 +281,7 @@ Torrents use [rain](https://github.com/cenkalti/rain) under the MIT licence.
 ## Known limits
 
 - Cost estimates use published prices. Video models priced by token show no figure until you have used them once.
-- Staying signed in covers cookies, local storage and small databases. A site that ties its sign-in to a key that cannot leave the browser, or keeps it on another company's domain, will still ask again.
+- Staying signed in covers cookies, local storage and up to 40 MB of databases per site. A site that ties its sign-in to a key that cannot leave the browser, or keeps it on another company's domain, will still ask again.
 - No extensions, no passkeys, and no passwords filled directly into pages (Apple restricts those to approved browsers). The box for sign-ins is the way around the last one.
 - Uploading a file always opens the file picker for you; the AI cannot choose files.
 - *Forget completely* cannot remove a site from the back button of another open tab. The current chat and ledger may still mention it until you quit or erase.
