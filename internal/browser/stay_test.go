@@ -2,6 +2,7 @@ package browser
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jamalxcode/kuwaitcocktail/internal/platform"
@@ -104,6 +105,20 @@ func TestStayingSignedIn(t *testing.T) {
 		t.Error(a.inJar([]string{"youtube.com"}))
 	}
 	a.mu.Unlock()
+
+	// Quitting writes down what changed a moment ago.
+	a.HandleUI(`{"cmd":"new"}`)
+	load(a, "https://forum.com/")
+	a.mu.Lock()
+	n := now().container
+	now().web = "https://forum.com/"
+	a.mu.Unlock()
+	h.SetCookies(nil, n, nil, []platform.Cookie{{Name: "sid", Value: "the-newest", Domain: "forum.com", Path: "/"}})
+	a.onEvent(platform.Event{Kind: platform.EvQuit})
+	until(t, "it may quit", func() bool { boxMu.Lock(); defer boxMu.Unlock(); return h.left })
+	if !strings.Contains(sec.peek(staysName), "the-newest") {
+		t.Error("quit before the sign-in was written")
+	}
 
 	a.Erase()
 	if kept("youtube.com") || len(a.not) > 0 {

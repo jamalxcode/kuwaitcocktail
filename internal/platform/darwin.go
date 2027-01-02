@@ -131,7 +131,8 @@ func (cocoa) SetTabs(titles []string, active int) {
 func (cocoa) TabsMenu(ctx context.Context) (string, error) {
 	return await(ctx, func(t C.int) { C.kcTabsMenuText(t) })
 }
-func (cocoa) Quit() { C.kcQuit() }
+func (cocoa) Quit()  { C.kcQuit() }
+func (cocoa) Leave() { C.kcLeave() }
 func (cocoa) Save(name string, data []byte) {
 	p := C.CBytes(data)
 	defer C.free(p)

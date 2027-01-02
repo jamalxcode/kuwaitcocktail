@@ -35,6 +35,7 @@ type host struct {
 	capturing bool
 	tiled     []platform.View
 	kept      string
+	left      bool
 	asked     []string
 	yes       bool
 	reverted  int
@@ -113,6 +114,7 @@ func (h *host) SetCookies(_ context.Context, c int, drop, set []platform.Cookie)
 	return nil
 }
 func (h *host) CloseTab(int) {}
+func (h *host) Leave()       { boxMu.Lock(); h.left = true; boxMu.Unlock() }
 func (h *host) Call(context.Context, int, int, string, any) (string, error) {
 	return "", errors.New("no page")
 }

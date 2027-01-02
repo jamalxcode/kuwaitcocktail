@@ -51,6 +51,7 @@ const (
 	EvSkipped  = "skipped"  // part of a video was jumped over
 	EvPicked   = "picked"   // text was selected, where as JSON in fractions of the page; "" when no longer
 	EvNoCopy   = "nocopy"   // the page kept the user from selecting or copying
+	EvQuit     = "quit"     // the user quits; waits for Leave, but not for long
 	EvPlayed   = "played"   // data the page gave its player, while Capture is on
 )
 
@@ -141,6 +142,7 @@ type Host interface {
 	SetPopover(win int, r Rect)
 	SetTabs(titles []string, active int) // for the Window menu
 	Quit()
+	Leave() // the answer to EvQuit: nothing is left to save
 	// Install replaces the running app with the one in a disk image that was already
 	// checked, and arranges for it to start when this process ends. The one it replaces
 	// is put away at keep, in place of what was there.

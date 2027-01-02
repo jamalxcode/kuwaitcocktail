@@ -167,7 +167,7 @@ func (a *App) Run() {
 	go func() {
 		for range time.Tick(20 * time.Second) {
 			a.Sweep(time.Now())
-			a.watchSignIns()
+			a.watchSignIns(context.Background())
 			a.keepRooms()
 			a.Doze(time.Now())
 			a.Book.Clean()
@@ -561,6 +561,12 @@ func (a *App) onEvent(e platform.Event) {
 		a.use(e.Tab)
 		a.push()
 		a.mu.Unlock()
+		return
+	case platform.EvQuit:
+		go func() {
+			a.lastSave()
+			a.Host.Leave()
+		}()
 		return
 	case platform.EvWinClose:
 		a.mu.Lock()

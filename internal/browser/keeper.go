@@ -95,7 +95,9 @@ func (a *App) openKeeper() {
 // persist encrypts a value in the background. value runs at that moment, so the
 // latest state wins whatever order the writes happen in.
 func (a *App) persist(name string, value func() string) {
+	a.writing.Add(1)
 	go func() {
+		defer a.writing.Add(-1)
 		a.saveMu.Lock()
 		defer a.saveMu.Unlock()
 		v := value()
@@ -261,7 +263,9 @@ func (a *App) drop(box int) {
 		a.Host.DropContainer(box)
 		return
 	}
+	a.writing.Add(1)
 	go func() {
+		defer a.writing.Add(-1)
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		a.capture(ctx, box, site)

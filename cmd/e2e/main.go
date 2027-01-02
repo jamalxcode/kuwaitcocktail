@@ -85,6 +85,10 @@ func (m memory) Set(k, v string) error {
 	memMu.Lock()
 	defer memMu.Unlock()
 	m[k] = v
+	if f := os.Getenv("KC_BOX"); f != "" { // for the program that looks after this one has quit
+		b, _ := json.Marshal(m)
+		os.WriteFile(f, b, 0o600)
+	}
 	return nil
 }
 
@@ -434,7 +438,7 @@ func main() {
 			}
 			r := &rig{app, host, st, ui, peek, say, lastSent, done, front, shop.URL, out}
 			step = len(script) - 1
-			if do := map[string]func(*rig){"restart": restartChecks, "restarted": restartedChecks, "restart-quit": reopenedChecks}[p]; do != nil {
+			if do := map[string]func(*rig){"restart": restartChecks, "restarted": restartedChecks, "restart-quit": reopenedChecks, "restart-leave": leaveAtOnce}[p]; do != nil {
 				do(r)
 				return
 			}

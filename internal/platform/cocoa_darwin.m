@@ -712,18 +712,35 @@ static void endLoad(WKDownload *d, NSString *state, NSString *error) {
 }
 - (void)menu:(NSMenuItem *)i { emit("menu", keyWin().ident, i.representedObject); }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)a { return YES; }
+// The newest sign-ins are written down before the app goes. If that hangs, it goes anyway.
+static BOOL leaving;
+static void leave(void) {
+  if (!leaving) return;
+  leaving = NO;
+  [NSApp replyToApplicationShouldTerminate:YES];
+}
+static NSApplicationTerminateReply lastWords(void) {
+  if (!leaving) {
+    leaving = YES;
+    emit("quit", 0, @"");
+    NSTimer *t = [NSTimer timerWithTimeInterval:4 repeats:NO block:^(NSTimer *x) { leave(); }];
+    [NSRunLoop.mainRunLoop addTimer:t forMode:NSRunLoopCommonModes];
+    [NSRunLoop.mainRunLoop addTimer:t forMode:NSModalPanelRunLoopMode];
+  }
+  return NSTerminateLater;
+}
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)a {
   if (kcFilming()) { // finish the file first
     emit("recend", 0, @"it was saved. Quit again to close the browser");
     return NSTerminateCancel;
   }
-  if (!loading() && !busyJobs) return NSTerminateNow;
+  if (!loading() && !busyJobs) return lastWords();
   NSAlert *al = [NSAlert new];
   al.messageText = @"A download is still running";
   al.informativeText = @"Quitting stops it.";
   [al addButtonWithTitle:@"Keep Downloading"];
   [al addButtonWithTitle:@"Quit"];
-  return [al runModal] == NSAlertSecondButtonReturn ? NSTerminateNow : NSTerminateCancel;
+  return [al runModal] == NSAlertSecondButtonReturn ? lastWords() : NSTerminateCancel;
 }
 - (BOOL)applicationSupportsSecureRestorableState:(NSApplication *)a { return YES; }
 - (void)application:(NSApplication *)a openURLs:(NSArray<NSURL *> *)urls {
@@ -1359,7 +1376,9 @@ void kcBusy(int n) { onMain(^{ busyJobs = n; }); }
 void kcMark(const char *path) { // files from websites are checked by macOS before they open
   @autoreleasepool { quarantine([NSURL fileURLWithPath:S(path)]); }
 }
-void kcQuit(void) { onMain(^{ [NSApp terminate:nil]; }); }
+// Not from within the block: the main queue would stand still while the app waits to leave.
+void kcQuit(void) { onMain(^{ [NSApp performSelector:@selector(terminate:) withObject:nil afterDelay:0]; }); }
+void kcLeave(void) { onMain(^{ leave(); }); }
 void kcEvalUI(int win, const char *js) {
   NSString *s = S(js);
   onMain(^{

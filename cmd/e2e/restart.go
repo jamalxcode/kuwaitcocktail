@@ -38,6 +38,9 @@ func restartChecks(r *rig) {
 		case q.URL.Path == "/back":
 			enter()
 			http.Redirect(w, q, "/home", http.StatusSeeOther)
+		case q.URL.Path == "/new": // the site replaces its cookie, as YouTube does
+			http.SetCookie(w, &http.Cookie{Name: "login", Value: "renewed", HttpOnly: true, Path: "/"})
+			io.WriteString(w, "<title>New</title>Renewed")
 		case q.URL.Path == "/door" && err == nil && !out.Load():
 			io.WriteString(w, "<title>Door</title>Known as "+c.Value)
 		case q.URL.Path == "/door":
@@ -137,6 +140,34 @@ func restartChecks(r *rig) {
 		check(err == nil && strings.Contains(string(b), "0 failed"), part+" starts well", err, string(b))
 	}
 	start("restart-quit", "signins", "storage", "databases")
+	// A browser that quits right after the cookie was replaced, and right after a sign-in.
+	quit := func(what, want string, m map[string]string) {
+		f := r.out + "/restart-box.json"
+		in, _ := json.Marshal(m)
+		os.WriteFile(f+".in", in, 0o600)
+		defer os.Remove(f + ".in")
+		defer os.Remove(f)
+		c := exec.Command(os.Args[0])
+		c.Env = append(os.Environ(), "KC_PART=restart-leave", "KC_LEFT="+f+".in", "KC_BOX="+f)
+		began := time.Now()
+		b, err := c.CombinedOutput()
+		gone := time.Now().UnixMilli()
+		left, _ := os.ReadFile(f)
+		var got map[string]string
+		json.Unmarshal(left, &got)
+		at := strings.LastIndex(string(b), "quits ")
+		took := int64(99999)
+		if at >= 0 {
+			var ms int64
+			fmt.Sscan(string(b)[at+6:], &ms)
+			took = gone - ms
+		}
+		check(err == nil && strings.Contains(got["signins"], want), what, err, got["signins"], time.Since(began), string(b))
+		check(took < 3000, "without keeping the user waiting", took, "ms")
+	}
+	signins, _ := r.app.Secrets.Get("signins")
+	quit("a cookie replaced just before quitting is kept", "renewed", map[string]string{"go": site + "/new", "signins": signins})
+	quit("so is a sign-in just before quitting", "someone", map[string]string{"go": door, "type": "yes"})
 	r.app.HandOver()
 	left, _ = r.app.Secrets.Get("update")
 	check(strings.Contains(left, "someone"), "an update takes the sign-in along")
@@ -165,6 +196,28 @@ func restartChecks(r *rig) {
 		time.Sleep(150 * time.Millisecond)
 	}
 	check(strings.Contains(v, "me@mail.example"), "which fills in the page", v)
+}
+
+// leaveAtOnce quits as the user would, without giving the browser time to notice anything.
+func leaveAtOnce(r *rig) {
+	to, _ := r.app.Secrets.Get("go")
+	r.ui("go", "text", to)
+	if r.app.Secrets.Has("type") {
+		for range 50 {
+			if s, _ := r.host.RunScript(ctxFor(3), r.front().ID, "return !!document.forms[0]"); s == "true" {
+				break
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		r.host.RunScript(ctxFor(5), r.front().ID, "const p = document.querySelector('[type=password]'); p.value = 'not-a-real-one'; p.dispatchEvent(new Event('input', { bubbles: true })); p.form.submit()")
+		pageText(r, "Welcome")
+	} else {
+		pageText(r, "Renewed")
+	}
+	fmt.Println("quits", time.Now().UnixMilli())
+	r.host.Quit()
+	time.Sleep(10 * time.Second) // it is gone before this ends
+	check(false, "quits")
 }
 
 func pageText(r *rig, want string) string {

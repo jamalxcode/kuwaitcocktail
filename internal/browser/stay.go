@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jamalxcode/kuwaitcocktail/internal/agent"
@@ -23,6 +25,7 @@ type staying struct {
 	not     map[string]bool  // sites the user said no to
 	unsaved bool             // the last attempt to write sign-ins failed
 	again   map[int]*again   // tab → the user is signing in again with one button
+	writing atomic.Int32     // captures and writes under way
 	filling bool             // the box for passwords is open
 }
 
@@ -63,7 +66,7 @@ func hostName(raw string) string {
 }
 
 func (a *App) openStaying() {
-	a.staying = staying{signing: map[int]*signing{}, not: map[string]bool{}, again: map[int]*again{}}
+	a.signing, a.not, a.again = map[int]*signing{}, map[string]bool{}, map[int]*again{}
 	if raw, err := a.Secrets.Get(notName); err == nil && raw != "" {
 		json.Unmarshal([]byte(raw), &a.not)
 	}
@@ -134,7 +137,7 @@ func (a *App) signedIn(t *tab, asks bool) {
 }
 
 // watchSignIns asks pages that did not change their address after a password.
-func (a *App) watchSignIns() {
+func (a *App) watchSignIns(ctx context.Context) {
 	a.mu.Lock()
 	var l []int
 	for id := range a.signing {
@@ -146,8 +149,8 @@ func (a *App) watchSignIns() {
 	}
 	a.mu.Unlock()
 	for _, id := range l {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		raw, err := a.Host.Call(ctx, id, 0, "about", map[string]any{})
+		one, cancel := context.WithTimeout(ctx, 5*time.Second)
+		raw, err := a.Host.Call(one, id, 0, "about", map[string]any{})
 		cancel()
 		var s struct{ Login, Ident bool }
 		if err != nil || json.Unmarshal([]byte(raw), &s) != nil {
@@ -187,7 +190,9 @@ func (a *App) stayAt(t *tab, sites []string) {
 		delete(a.not, s)
 	}
 	box, id := t.container, t.ID
+	a.writing.Add(1)
 	go func() {
+		defer a.writing.Add(-1)
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		for _, s := range sites {
@@ -297,4 +302,39 @@ func (a *App) keeps(url string) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.stays[privacy.Site(url)] != nil
+}
+
+// lastSave writes down the sign-ins as they are now, because the browser is about to quit.
+// Sites replace their cookies as they go, and an old one may no longer be good.
+func (a *App) lastSave() {
+	ctx, cancel := context.WithTimeout(context.Background(), 2500*time.Millisecond)
+	defer cancel()
+	a.watchSignIns(ctx) // a password typed just now
+	a.mu.Lock()
+	open, pages := map[int][]string{}, []int{}
+	for _, t := range a.tabs {
+		if t.container != 0 && !t.Once {
+			open[t.container] = append(open[t.container], privacy.Site(t.URL), privacy.Site(t.web))
+			if a.stays[privacy.Site(t.web)] != nil {
+				pages = append(pages, t.ID)
+			}
+		}
+	}
+	for box, l := range open {
+		open[box] = a.inJar(l)
+	}
+	a.mu.Unlock()
+	for box, l := range open {
+		for _, s := range l {
+			a.capture(ctx, box, s)
+		}
+	}
+	var wg sync.WaitGroup
+	for _, id := range pages {
+		wg.Go(func() { a.captureRoom(ctx, id) })
+	}
+	wg.Wait()
+	for a.writing.Load() > 0 && ctx.Err() == nil {
+		time.Sleep(5 * time.Millisecond)
+	}
 }

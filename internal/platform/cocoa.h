@@ -5,6 +5,7 @@ void kcRun(const char *html, const char *pageJS, const char *rules, const char *
 void kcTabsMenu(const char *titles, int active);
 void kcTabsMenuText(int token);
 void kcQuit(void);
+void kcLeave(void);
 void kcSavePath(const char *name, const char *msg, int token);
 void kcReveal(const char *path);
 void kcBusy(int n);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.3 – 2027-01-02
+
+- **Sign-ins are saved as you quit.** They were written down every 20 seconds, so one from just before quitting, or a cookie the site had just replaced, could be lost.
+
 ## 0.17.2 – 2027-01-02
 
 - **You stay signed in where you sign in.** Sites still know you the next time you open the browser. Until now this was off until you turned it on for a site. Banks and payment services are kept only if you say yes. *Settings → Stay signed in* changes this.
