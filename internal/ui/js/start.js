@@ -94,7 +94,7 @@ function drawNews(d) {
 function askBrief(v) { briefed = { busy: true }; if (at3('news').fold) change('news', { fold: false }); drawStart(); post('brief', { text: '', value: v }); }
 function drawBrief() {
   const b = briefed; if (!b) return null; const shut = () => { briefed = null; drawStart(); }, k = (s, f, pri) => el('button.btn' + (pri ? '.pri' : ''), { onclick: f }, s);
-  if (b.busy) return el('div.brief', {}, 'Reading the headlines…');
+  if (b.busy) return el('div.brief', {}, ring(), ' Reading the headlines…');
   if (b.ask) return el('div.brief', {}, el('b', {}, b.ask), el('p', {}, b.detail), el('div.acts', {}, k('Get the brief', () => askBrief({ allow: true }), 1), k('Cancel', shut)));
   if (b.error) return el('div.brief', {}, b.error, el('div.acts', {}, ...[b.over && k('Go over the limit', () => askBrief({ allow: true, over: true })), k('Close', shut)].filter(Boolean)));
   return el('div.brief', { onclick: e => { const a = e.target.closest('a[data-u]'); if (a) goTo({ url: a.dataset.u }, e); } }, ...md(b.text), el('div.acts', {}, el('small', {}, ['From the headlines only', b.cost ? usd(b.cost) : ''].filter(Boolean).join(' · ')), k('Close', shut)));

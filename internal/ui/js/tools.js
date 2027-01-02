@@ -3,7 +3,8 @@ const SIDES = [['top', 'Under the address bar'], ['left', 'Left side'], ['right'
 const BARS = [{ id: '#marks', key: 'bookmarkBar', home: 'top' }, { id: '#tools', key: 'toolsBar', home: 'left' }];
 // A website with its own button: its tab if there is one, else a new one.
 const openSite = u => { closePanels(); const t = tabs.find(t => host(t.url) === host(u)); t ? post('activate', { tab: t.id }) : post('open', { text: u }); };
-const summarize = () => { toggleSide(true); send('Summarize this page'); };
+let summing = false; // the assistant's task began with this button
+const summarize = () => { toggleSide(true); const was = busy; if (send('Summarize this page') && !was && !cmp) summing = true; };
 // [icon, what it does, needs a page, action, name, shortcut]. The last ones join the bar by
 // themselves once they have been used a few times.
 const TOOLS = [['find', 'Find on page', 1, () => kc.menu('find'), 'Find', '⌘F'], ['out', 'Zoom out', 1, () => post('nav', { text: 'zoomout' }), 'Smaller', '⌘−'], ['in', 'Zoom in', 1, () => post('nav', { text: 'zoomin' }), 'Larger', '⌘+'], ['film', 'Save video, sound and pictures, or record', 1, () => openMedia(), 'Save', '⌥⌘S'], ['float', 'Float the video over other windows', 1, () => post('float'), 'Float', '⌥⌘P'], ['lang', 'Translate this page', 1, () => askTranslate(), 'Translate', '⌃⌘L'], ['print', 'Print', 1, () => post('nav', { text: 'print' }), 'Print', '⌘P'],
@@ -48,7 +49,7 @@ const handle = () => el('div.h', { title: 'Drag to another side' }, icon('grip')
 function drawTools() {
   const off = !cur().url || !!panel;
   for (const b of $('#tools').querySelectorAll('[data-tool]')) { b.hidden = !inTools(b.dataset.tool); if (b.dataset.page) b.disabled = b.dataset.tool === 'find' ? off && !panel : off; }
-  $('#moreb').hidden = TOOLS.every(t => !t || inTools(t[0]));
+  $('#moreb').hidden = TOOLS.every(t => !t || inTools(t[0])); drawJobs();
 }
 const inBar = () => book.items.filter(b => b.kind !== 'later'), foldersOf = l => [...new Set(l.map(b => b.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 // With the command key held, or the middle button, things open in a new tab; with shift too, in front.

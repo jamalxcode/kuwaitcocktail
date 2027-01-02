@@ -153,6 +153,7 @@ func (a *App) backupCommand(cmd, password string, value json.RawMessage) bool {
 		}()
 	case "restore":
 		go func() {
+			defer a.working(int(a.inUse.Load()), "restore", "", 0, "Opening the backup…")(true)
 			n, err := a.restore(password, []byte(text(value)))
 			if err != nil {
 				a.toUI("notice", tip("bad", err.Error()))

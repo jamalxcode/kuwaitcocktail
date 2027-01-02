@@ -33,7 +33,7 @@ const translatePrompt = `You translate the text of a web page into %s. You get a
 
 // Translate sends the pieces of a page to the quick model and hands back what arrives.
 // It returns NeedsOK before anything is sent if the user has not agreed.
-func (a *Agent) Translate(ctx context.Context, url string, all []Piece, to string, ok Consent, apply func([]Piece)) (cost float64, err error) {
+func (a *Agent) Translate(ctx context.Context, url string, all []Piece, to string, ok Consent, apply func([]Piece), part func(ready, of int)) (cost float64, err error) {
 	s, c := a.Settings(), a.Client
 	model := s.Slots["quick"]
 	if !local(model) && !c.HasKey() {
@@ -70,7 +70,8 @@ func (a *Agent) Translate(ctx context.Context, url string, all []Piece, to strin
 	var mu sync.Mutex
 	var first error
 	var wg sync.WaitGroup
-	room := make(chan bool, 4)
+	room, ready := make(chan bool, 4), 0
+	part(0, len(batches)) // the user has agreed, and it is on its way
 	do := func(l []Piece) {
 		for try := 0; try < 2 && len(l) > 0; try++ {
 			raw, _ := json.Marshal(l)
@@ -109,6 +110,12 @@ func (a *Agent) Translate(ctx context.Context, url string, all []Piece, to strin
 			case room <- true:
 				defer func() { <-room }()
 				do(b)
+				mu.Lock()
+				if first == nil && ctx.Err() == nil {
+					ready++
+					part(ready, len(batches))
+				}
+				mu.Unlock()
 			case <-ctx.Done():
 			}
 		})

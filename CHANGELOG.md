@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.18.5 – 2027-01-02
+
+- **You can see when something is working.** From the first moment, the picture on the button turns inside a ring. The ring fills and shows a percentage once that is known.
+- **Translating says what it is doing:** reading the page, waiting for the AI, then how many parts are ready.
+- **The tab shows it too**, so you can look at something else meanwhile. A green tick appears when it is done, and a red cross if it failed.
+- **The same everywhere:** translating, summarizing, tasks of the assistant, archived copies, full-size pictures, files, backups, downloads and updates. Messages about such work stay until it is done.
+- The number on *Downloads* no longer covers its name.
+
 ## 0.18.4 – 2027-01-02
 
 - **Messages look like the rest of the browser:** light and raised, with a picture, and below the address bar instead of over it. The edge is green when something worked, orange when it needs you, and red when it failed.

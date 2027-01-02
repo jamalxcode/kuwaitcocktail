@@ -21,7 +21,7 @@ var scripts embed.FS
 
 // parts are the files in js, in the order they run. They share one script, so each can use
 // what the ones before it define, and a name can be used only once.
-var parts = []string{"base", "panes", "tools", "menus", "tabs", "grid", "start", "media", "palette", "page", "bookmarks", "panels", "downloads", "tips", "terminals", "models", "forms", "toast", "chat", "messages"}
+var parts = []string{"base", "work", "panes", "tools", "menus", "tabs", "grid", "start", "media", "palette", "page", "bookmarks", "panels", "downloads", "tips", "terminals", "models", "forms", "toast", "chat", "messages"}
 
 // html is the whole page. It is put together once; nothing is loaded while it runs.
 var html = func() string {

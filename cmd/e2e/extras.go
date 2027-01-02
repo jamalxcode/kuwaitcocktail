@@ -49,11 +49,17 @@ func tinyPDF(line string) []byte {
 	return b.Bytes()
 }
 
+// slowly holds the translator back while it is set.
+var slowly atomic.Bool
+
 // extraAPI answers what the page translator and the brief ask for.
 func extraAPI(w http.ResponseWriter, body string) bool {
 	text := ""
 	switch {
 	case strings.Contains(body, "You translate the text of a web page"):
+		for slowly.Load() {
+			time.Sleep(20 * time.Millisecond)
+		}
 		var q struct{ Messages []struct{ Content string } }
 		json.Unmarshal([]byte(body), &q)
 		var l []map[string]any
@@ -156,12 +162,31 @@ func extraChecks(r *rig) {
 	eval("askTranslate()")
 	wait(200)
 	pic("translate-ask")
+	slowly.Store(true)
 	eval("[...$('#turn').querySelectorAll('button')].find(b => b.textContent === 'العربية').click()")
 	if until("$('#turn').textContent.includes('sent through OpenRouter')") {
 		pic("translate-cost")
 		eval("[...$('#turn').querySelectorAll('button')].find(b => b.textContent === 'Translate').click()")
 	}
+	works := "$('#tools [data-tool=lang]').classList.contains('work') && !!document.querySelector(`.tab[data-id=\"${active}\"] .ring`)"
+	check(until("$('#turn').textContent.includes('waiting for the AI')") && peek(works) == "true", "a translation shows that it is under way", peek("$('#turn').textContent"), peek("$('#tools [data-tool=lang]').outerHTML"))
+	pic("working")
+	eval("kc.translate({ tab: active, to: 'Arabic', percent: 42, ready: 3, of: 8 })")
+	wait(200)
+	check(strings.Contains(peek("$('#turn').textContent"), "3 of 8 parts ready") && peek("$('#tools [data-tool=lang] span').textContent") == "42%", "and how far it is", peek("$('#turn').textContent"), peek("$('#tools [data-tool=lang]').outerHTML"))
+	pic("working-part")
+	slowly.Store(false)
 	ok := until("$('#turn').textContent.includes('Translated into Arabic')")
+	check(peek("("+works+") + $('#tools [data-tool=lang] span').textContent + !!ticks.get(active)") == "falseTranslatetrue", "then a tick, and the button as before", peek("$('#tools [data-tool=lang]').outerHTML"))
+	// The same for a tab behind, until it is looked at, and for a message about a job.
+	eval("{ const t = tabs.find(t => t.id !== active).id; window.behind = t; kc.work({ key: 'k', tool: 'arch', tab: t, say: 'Asking for it', sign: true }); stayToast(10) }")
+	wait(300)
+	check(peek("[!$('#toast').hidden, $('#toast').textContent, $('#moreb').classList.contains('work'), !!document.querySelector(`.tab[data-id=\"${behind}\"] .ring`)].join()") == "true,Asking for it,true,true", "a job shows on its tab, its button and in a message that stays", peek("$('#toast').outerHTML"))
+	pic("working-sign")
+	eval("kc.work({ key: 'k', end: 'ok' })")
+	check(until("$('#toast').hidden && !$('#moreb').classList.contains('work') && !document.querySelector('.tab .ring') && !!ticks.get(behind)"), "all of it goes when the job is done", peek("$('#toast').outerHTML"))
+	eval("lookedAt(behind)")
+	check(until("!ticks.size || !ticks.get(behind)"), "and the tick once it was seen")
 	txt := call("article", map[string]any{})
 	check(ok && strings.Contains(txt, "ترجمة The harbour") && peek("cur().lang") == "Arabic", "the page is translated in place", peek("$('#turn').textContent"), txt)
 	mu.Lock()

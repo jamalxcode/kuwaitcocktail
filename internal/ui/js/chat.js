@@ -95,7 +95,7 @@ function drawMic(d) {
   recOn = d.state === 'on'; $('#mic').classList.toggle('on', recOn); $('#micbar').hidden = true; if ($('#recbar')) $('#recbar').hidden = true;
   if (d.error) toast(d.error, 'bad');
   if (recOn) e.replaceChildren(d.full ? '' : el('i.rec'), el('span', {}, d.full ? 'The recording is full' : 'Listening', el('small', { style: 'white-space:normal' }, d.full ? `The microphone is off: ${d.full} minutes is the most one recording holds. What you said until now is kept.` + (recTo || !d.model ? '' : ` Done sends it to ${d.model}.`) : recTo ? 'Nothing is sent until you press the button below.' : d.keeps ? `${d.model} may keep recordings, which your zero data retention setting blocks. Choose another for dictation in Settings.` : d.model ? `Done sends the recording to ${d.model} through OpenRouter.` : 'Nothing has been sent yet.')), b('Cancel', 'drop'), recTo ? b('Done', 'file', true) : b('Done', 'text', true));
-  else if (d.state === 'working') e.replaceChildren(el('span', {}, 'Turning it into text…'), b('Cancel', 'drop'));
+  else if (d.state === 'working') e.replaceChildren(ring(), el('span', {}, 'Turning it into text…'), b('Cancel', 'drop'));
   if (recOn || d.state === 'working') e.hidden = false;
   if (d.state === 'file' && recTo?.isConnected) recTo.put({ name: d.name, data: d.data });
   if (d.state === 'text') { if (!d.text) toast('No speech was heard', 'need mic'); else { ta.value = (ta.value.trim() ? ta.value.trim() + ' ' : '') + d.text.trim(); ta.oninput(); ta.focus(); } }
@@ -109,7 +109,7 @@ function drawCmp() {
     el('small', { style: 'white-space:normal;flex-basis:100%' }, 'Only your question is sent, not pages or the chat so far.'));
 }
 function roundOf(e) {
-  const r = { q: e.text, cols: e.steps.map(m => ({ m, s: '', note: el('small', {}, 'Thinking…'), out: el('div.ai'), box: null })) }; rounds.set(e.id, r);
+  const r = { q: e.text, cols: e.steps.map(m => ({ m, s: '', note: el('small', {}, ring(), ' Thinking…'), out: el('div.ai'), box: null })) }; rounds.set(e.id, r);
   add(el('div.cmp', {}, ...r.cols.map(c => c.box = el('div', {}, el('b', {}, shortName(c.m)), c.out, c.note))));
 }
 function answered(e) {
@@ -155,7 +155,7 @@ function startMaking(w, said) {
     $('#form header').after(el('div.notme', {}, el('span', {}, `${nameOf(m)} can do this. Check the form, then press the button.`), el('button.btn', { type: 'button', onclick: () => { closeForm(); chat(said); } }, 'Ask the chat instead')));
     if (page) $('#form').page?.whole();
   };
-  if (specials[w.kind]) open(); else { making = { kind: w.kind, open, said }; toast('Finding an AI for this', 'wait'); post('specials', { text: w.kind }); }
+  if (specials[w.kind]) open(); else { making = { kind: w.kind, open, said }; job('ais', { say: 'Finding an AI for this…', sign: true }); post('specials', { text: w.kind }); }
 }
 // send and chat say whether the words went anywhere, so that they stay in the box if not.
 function send(t) { const w = !cmp && !busy && key.set && $('#quote').hidden && wants(t); if (!w) return chat(t); startMaking(w, t.trim()); return true; }
@@ -166,7 +166,7 @@ ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { 
 $('#comp').onsubmit = e => { e.preventDefault(); if (ta.value.trim()) { if (send(ta.value)) ta.value = ''; ta.oninput(); } else if (busy) post('stop'); };
 function drawSend() { const stop = busy && !ta.value.trim(); $('#sendb').replaceChildren(icon(stop ? 'stop' : 'up')); $('#sendb').ariaLabel = stop ? 'Stop' : 'Send'; $('#sendb').title = stop ? 'Stop (⌘.)' : 'Send'; }
 $('#appr').onchange = e => save({ approval: e.target.value });
-function clearChat() { making = null; dropMade(); log.replaceChildren($('#empty')); $('#empty').hidden = false; texts.clear(); rounds.clear(); stepEls.clear(); cards.clear(); hidden.clear(); choice = null; task = 0; drawSent(); drawEmpty(); if (S) drawModel(); }
+function clearChat() { if (making) job('ais'); making = null; dropMade(); log.replaceChildren($('#empty')); $('#empty').hidden = false; texts.clear(); rounds.clear(); stepEls.clear(); cards.clear(); hidden.clear(); choice = null; task = 0; drawSent(); drawEmpty(); if (S) drawModel(); }
 $('#newchat').onclick = () => { post('reset'); clearChat(); ta.focus(); };
 $('#sent').onclick = () => show('ledger');
 // Under the chat: this task, this month and what is left in the OpenRouter account.

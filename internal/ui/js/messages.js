@@ -1,6 +1,6 @@
 // ---- messages from Go
 window.kc = {
-  tabs(d) { const sw = d.active !== active; if (bubFor === 'peek' && !d.tabs.some(t => t.id === peekAt)) unpeek(); setTimeout(() => $('#form').page?.draw()); tabs = d.tabs; panes = d.panes || []; bigOn = !!d.big; edges = d.edges || []; winsOpen = d.windows || 1; active = d.active; mark = d.mark; if (sw) { closeMenu(); closeSug(); $('#site').hidden = $('#find').hidden = $('#caution').hidden = true; } draw(); if (cur().url && cur().url !== movedTo) { movedTo = cur().url; moves++; if (bubFor === 'sel' || bubFor === 'hint') hush(); } for (const k of [...turned.keys()]) { const t = tabs.find(t => t.id === k); if (!t || turned.get(k).done && !t.lang) turned.delete(k); } if (sw || !cur().lang && $('#turn').querySelector('.ttl')?.textContent.startsWith('Translated')) drawTurn(); if (sw && cur().term && !busy && !panel) setTimeout(() => T.get(active)?.x.focus(), 60); },
+  tabs(d) { const sw = d.active !== active; if (bubFor === 'peek' && !d.tabs.some(t => t.id === peekAt)) unpeek(); setTimeout(() => $('#form').page?.draw()); tabs = d.tabs; seenJobs(); if (sw) lookedAt(d.active); panes = d.panes || []; bigOn = !!d.big; edges = d.edges || []; winsOpen = d.windows || 1; active = d.active; mark = d.mark; if (sw) { closeMenu(); closeSug(); $('#site').hidden = $('#find').hidden = $('#caution').hidden = true; } draw(); if (cur().url && cur().url !== movedTo) { movedTo = cur().url; moves++; if (bubFor === 'sel' || bubFor === 'hint') hush(); } for (const k of [...turned.keys()]) { const t = tabs.find(t => t.id === k); if (!t || turned.get(k).done && !t.lang) turned.delete(k); } if (sw || !cur().lang && $('#turn').querySelector('.ttl')?.textContent.startsWith('Translated')) drawTurn(); if (sw && cur().term && !busy && !panel) setTimeout(() => T.get(active)?.x.focus(), 60); },
   quote: drawQuote,
   used,
   icons(d) { if (!d) pics = {}; else Object.assign(pics, d); drawTabs(); drawMarks(); drawStart(); },
@@ -11,7 +11,7 @@ window.kc = {
   },
   peeked(d) { const s = bubFor === 'peek' && peekAt === d.tab && $('#bub .shot'); if (s) { s.style.backgroundImage = `url(data:image/jpeg;base64,${d.image})`; s.replaceChildren(); } },
   undo(d) { toast(d.text, 'good undo', d.cmd === 'reopenMany' && !d.id ? '' : 'Undo', () => post(d.cmd, { id: d.id || 0 })); },
-  translate(d) { turned.set(d.tab, d); if (d.tab === active) drawTurn(); },
+  translate(d) { turned.set(d.tab, d); turnJob(d.tab); if (d.tab === active) drawTurn(); },
   kept(v) { kept = v; if (panel === 'settings') drawSettings(); },
   report(t) { report = reportBox.value = t; if (panel === 'settings') drawSettings(); },
   trials(d) { trial = { ...d, got: {} }; if (panel === 'settings') drawSettings(); },
@@ -50,6 +50,7 @@ window.kc = {
   },
   money(d) { money = { ...d, at: ledger.reduce((a, e) => a + e.cost, 0) }; drawSent(); },
   install(d) {
+    job('inst', d.percent != null && !d.error ? { tool: 'upd', n: d.percent } : null);
     const t = $('#inst'), [go, later] = t.querySelectorAll('button'), pct = d.percent != null; t.hidden = false;
     t.querySelector('span').textContent = d.error ? 'Could not update: ' + d.error : d.ready ? `Version ${d.version} is ready. Restarting takes a few seconds${S?.reopenTabs ? '' : ' and closes your tabs'}.` : `Downloading version ${d.version}… ${d.percent}%`;
     go.hidden = pct; go.textContent = d.error ? 'Open download page' : 'Restart now'; later.textContent = d.error ? 'Close' : pct ? 'Hide' : 'Later';
@@ -57,6 +58,7 @@ window.kc = {
     later.hidden = false; later.onclick = () => { t.hidden = true; layout(); }; layout();
   },
   update(d) {
+    job('upd');
     if (!d.error) newVer = d.newer; // a failed check does not put the light out
     if (!d.quiet || d.newer) upd = d.error ? 'Could not check: ' + d.error : d.newer ? `Version ${d.latest} is available.` : 'You have the newest version.';
     const b = $('#upd'); b.classList.toggle('new', newVer); if (!d.error) b.title = b.ariaLabel = newVer ? `Version ${d.latest} is available. Click to update` : 'Check for updates';
@@ -64,9 +66,9 @@ window.kc = {
     if (panel === 'settings') drawSettings(); else if (!d.quiet) toast(upd, d.error ? 'bad' : 'good update', d.error && 'Try again', () => $('#upd').click());
   },
   due(d) { due = d; $('#due').hidden = !d; if (d) $('#due .ttl').textContent = `You asked to see “${d.title}” again`; closeMenu(); layout(); },
-  key(d) { const was = key.set; key = d; drawSent(); if (d.set && !was) toast('Key saved. You’re ready to go.', 'good key'); drawEmpty(); if (panel === 'settings') drawSettings(); else if (d.error && $('#empty').hidden) toast(d.error, 'bad'); },
+  key(d) { job('key'); const was = key.set; key = d; drawSent(); if (d.set && !was) toast('Key saved. You’re ready to go.', 'good key'); drawEmpty(); if (panel === 'settings') drawSettings(); else if (d.error && $('#empty').hidden) toast(d.error, 'bad'); },
   models(d) { models = d.error ? null : d.models; modelErr = d.error; drawModels(); drawModel(); if (panel === 'settings') drawSettings(); },
-  specials(d) { if (d.error) specErr[d.kind] = d.error; else { specials[d.kind] = d.models; bests[d.kind] = d.best; } if (making?.kind === d.kind) { const m = making; making = null; untoast(); if (d.error) { toast(d.error, 'bad'); chat(m.said); } else m.open(); } if (waiting?.kind === d.kind) { const a = waiting; waiting = null; if (d.error) toast(d.error, 'bad'); else switchAI(a); } if (pickKind === d.kind) drawModels(); if (d.kind === 'transcription' && panel === 'settings') drawSettings(); },
+  specials(d) { if (making?.kind === d.kind || waiting?.kind === d.kind) job('ais'); if (d.error) specErr[d.kind] = d.error; else { specials[d.kind] = d.models; bests[d.kind] = d.best; } if (making?.kind === d.kind) { const m = making; making = null; if (d.error) { toast(d.error, 'bad'); chat(m.said); } else m.open(); } if (waiting?.kind === d.kind) { const a = waiting; waiting = null; if (d.error) toast(d.error, 'bad'); else switchAI(a); } if (pickKind === d.kind) drawModels(); if (d.kind === 'transcription' && panel === 'settings') drawSettings(); },
   making(d) { const x = made.get(d.id); if (x) x.step = d.step; },
   made: showMade,
   ledger(l) { ledger = l || []; drawSent(); if (panel === 'ledger') drawLedger(); },
@@ -81,10 +83,11 @@ window.kc = {
     $('#site').hidden = false; layout();
   },
   download(d) {
-    const was = loads.get(d.id)?.state; loads.set(d.id, d); clockLoad(d); if (was === 'going' && ended(d) && !inLoads()) fresh++; const n = [...loads.values()].filter(x => x.state === 'going').length, b = $('#loadb'); b.querySelector('i')?.remove(); if (n) b.append(el('i', {}, n));
+    const was = loads.get(d.id)?.state; loads.set(d.id, d); clockLoad(d); if (was === 'going' && ended(d) && !inLoads()) fresh++; const n = [...loads.values()].filter(x => x.state === 'going').length, b = $('#loadb'); b.querySelector('i:not(.ring)')?.remove(); if (n) b.append(el('i', {}, n));
     if (was !== d.state) { if (d.state === 'going') toast('Downloading ' + d.name, 'wait load'); else if (d.state === 'failed') toast(`Download failed: ${d.error}`, 'bad load', 'See downloads', () => show('loads')); else if (d.state !== 'stopped') toast((d.state === 'saved' ? 'Saved ' : 'Downloaded ') + d.name, 'good load'); }
     if (inLoads()) drawLoads(); markLoads();
   },
+  work(d) { job(d.key, d.end ? null : d, d.end); },
   notice(d) { toast(d.text, d.look, d.label, () => { for (const x of d.do) post(x.cmd, x); }); },
   shield(d) { const was = shield.own; shield = d; if (!ownBox.value.trim() || ownBox.value === was) ownBox.value = d.own; if (panel === 'settings') drawSettings(); },
   media: drawMedia,
@@ -95,7 +98,7 @@ window.kc = {
   recording(d) { clearInterval(recTick); const t = $('#recb'); t.hidden = !d; if (d) { recAt = Date.now(); t.querySelector('button').disabled = false; const say = () => t.querySelector('span').textContent = `Recording ${d.sound ? 'sound' : 'picture and sound'} of ${d.site}: ${clock((Date.now() - recAt) / 1000)}`; say(); recTick = setInterval(say, 1000); } layout(); },
   closePanels,
   loadsCleared() { dropLoads(); },
-  erased() { handoff = making = waiting = recTo = briefed = null; afterMade = ''; for (const i of [ta, fi, $('#picker input'), $('#hform input'), bkPw, bkPw2, bkIn]) i.value = ''; report = null; ta.oninput(); dropLoads(true); $('#loadb i')?.remove(); past = []; drawQuote(null); clearChat(); closeForm(); closePanels(); toast('Erased', 'good trash'); },
+  erased() { jobs.clear(); ticks.clear(); summing = false; drawJobs(); untoast(); handoff = making = waiting = recTo = briefed = null; afterMade = ''; for (const i of [ta, fi, $('#picker input'), $('#hform input'), bkPw, bkPw2, bkIn]) i.value = ''; report = null; ta.oninput(); dropLoads(true); $('#loadb i:not(.ring)')?.remove(); past = []; drawQuote(null); clearChat(); closeForm(); closePanels(); toast('Erased', 'good trash'); },
   menu(c) {
     const bar = BARS.find(b => b.key === c); if (bar) return save({ [c]: S[c] === 'off' ? bar.home : 'off' });
     if (c === 'palette') palette(); else if (c === 'translate') askTranslate(); else if (c === 'attach') runTool('clip'); else if (c === 'archive') runTool('arch'); else if (c === 'freeCopy') runTool('copy'); else if (c === 'summarize') { if (cur().url) summarize(); else toast('Open a web page first', 'need globe'); } else if (c === 'dup' || c === 'pin') post(c, { tab: active }); else if (c === 'others') post('closeOthers', { tab: active }); else if (c === 'location') focusUrl(); else if (c === 'update') $('#upd').click(); else if (c === 'bookmark') $('#star').click(); else if (c === 'remote') runTool('remote'); else if (c === 'settings' || c === 'ledger') show(c); else if (c === 'downloads') show('loads'); else if (c === 'media') openMedia(); else if (c === 'float') runTool('float'); else if (c === 'sidebar') toggleSide(); else if (c === 'erase') erase();
@@ -115,7 +118,7 @@ window.kc = {
     }
     else if (e.type === 'sources') { for (const q of e.steps) unsure.add(q); const t = texts.get(e.id); if (t) setTimeout(() => t.e.replaceChildren(...md(real(t.s))), 50); }
     else if (e.type === 'note') add(el('div.route', {}, e.text));
-    else if (e.type === 'state') { busy = !!e.busy; log.classList.toggle('busy', busy); if (!busy) $('#wait').hidden = true; aiTab = e.tab || 0; drawSend(); draw(); if (S) drawModel(); if (!busy) setTimeout(after, 60); }
+    else if (e.type === 'state') { busy = !!e.busy; log.classList.toggle('busy', busy); if (!busy) $('#wait').hidden = true; aiTab = e.tab || 0; job('ai', busy && (aiTab || summing) ? { tool: summing && 'sum', tab: aiTab } : null, log.querySelector('.err:last-child') ? 'bad' : 'ok'); if (!busy) summing = false; drawSend(); draw(); if (S) drawModel(); if (!busy) setTimeout(after, 60); }
     else if (e.type === 'model') { choice = e.choice; drawModel(); if (e.choice.slot) add(el('div.route', {}, `Using ${modelName(e.choice.model).replace(/^.*: /, '')}${e.choice.why ? ': ' + e.choice.why : ''}`)); }
     else if (e.type === 'text') {
       let t = texts.get(e.id); if (!t) { t = { s: '', e: add(el('div.ai')) }; texts.set(e.id, t); }

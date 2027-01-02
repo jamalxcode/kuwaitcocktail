@@ -121,7 +121,7 @@ function switchAI(a) {
   if (!a.kind) { closeForm(); save({ model: a.id }); S.model = a.id; usedAI(a); drawModel(); ta.focus(); return; }
   const m = specials[a.kind]?.find(m => m.id === a.id);
   if (m) { openForm(m); usedAI(a); } else if (specials[a.kind]) toast('OpenRouter no longer offers ' + a.name, 'need', 'Choose another', () => openPicker(''));
-  else { waiting = a; toast('Loading ' + a.name, 'wait'); post('specials', { text: a.kind }); }
+  else { waiting = a; job('ais', { say: `Loading ${a.name}…`, sign: true }); post('specials', { text: a.kind }); }
 }
 const chatAI = id => ({ id, name: id === 'auto' ? 'Automatic' : shortName(id), kind: '', pin: false });
 // The row has room for short names only; the full one shows when it is pointed at.

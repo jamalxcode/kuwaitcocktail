@@ -52,7 +52,7 @@ func (a *App) attachFile(name, data string) error {
 		a.setQuote(q)
 		return nil
 	case slices.Contains([]string{".pdf", ".docx", ".doc", ".rtf", ".odt"}, ext):
-		a.toUI("notice", tip("wait", "Reading "+name+" on this Mac…"))
+		defer a.working(int(a.inUse.Load()), "file "+name, "clip", 0, "Reading "+name+" on this Mac…")(true)
 		life := a.life.now()
 		ctx, cancel := context.WithTimeout(life, 3*time.Minute)
 		defer cancel()
@@ -269,6 +269,7 @@ func (a *App) translate(win, id int, to string, ok agent.Consent) {
 		tell(map[string]any{"error": why})
 		return
 	}
+	tell(map[string]any{"say": "reading"})
 	var p struct {
 		URL  string
 		List []agent.Piece
@@ -298,7 +299,8 @@ func (a *App) translate(win, id int, to string, ok agent.Consent) {
 			a.mu.Unlock()
 		}
 		done += len(l)
-		tell(map[string]any{"percent": done * 100 / len(p.List)})
+	}, func(ready, of int) {
+		tell(map[string]any{"percent": min(99, done*100/len(p.List)), "ready": ready, "of": of})
 	})
 	var need agent.NeedsOK
 	switch {

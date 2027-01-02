@@ -24,7 +24,7 @@ function loadTitle() {
   const n = l.length && l.every(d => d.size > 0) ? Math.min(99, Math.floor(got / size * 100)) : -1;
   return { n, t: l.length ? (n >= 0 ? n + '% · ' : '') + (l.length > 1 ? l.length + ' downloads' : l[0].name) : fresh ? '✓ Downloads done' : 'Downloads' };
 }
-function markLoads() { const { n, t } = loadTitle(); for (const e of document.querySelectorAll('.tab.dl')) { e.querySelector('.ttl').textContent = t; e.style.setProperty('--part', Math.max(0, n) + '%'); e.ariaLabel = t; } }
+function markLoads() { const { n, t } = loadTitle(); job('loads', [...loads.values()].some(d => d.state === 'going') ? { tool: 'load', n } : null); for (const e of document.querySelectorAll('.tab.dl')) { e.querySelector('.ttl').textContent = t; e.style.setProperty('--part', Math.max(0, n) + '%'); e.ariaLabel = t; } }
 const loadRows = new Map(); // kept while they are on screen, so that a button stays under the pointer
 function loadRow(d) {
   let r = loadRows.get(d.id); const k = d.state + d.name;

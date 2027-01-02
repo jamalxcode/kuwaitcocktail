@@ -18,7 +18,7 @@ const shortName = id => modelName(id).replace(/^.*?: /, '');
 const pickBtn = (slot, id) => el('button.pick', { onclick: () => openPicker(slot) }, el('span', {}, modelName(id)), icon('down'));
 function keyForm() {
   const i = el('input', { type: 'password', placeholder: 'sk-or-…', 'aria-label': 'OpenRouter API key', autocomplete: 'off' });
-  const go = () => { if (i.value.trim()) { post('key', { text: i.value }); i.value = ''; toast('Checking the key with OpenRouter', 'wait key'); } };
+  const go = () => { if (i.value.trim()) { post('key', { text: i.value }); i.value = ''; job('key', { say: 'Checking the key with OpenRouter…', sign: true }); } };
   i.onkeydown = e => { if (e.key === 'Enter') go(); }; // returning false here would cancel the key
   return [i, el('button.btn.pri', { onclick: go }, 'Save key')];
 }
@@ -160,14 +160,14 @@ function drawSettings() {
 // Kept outside the page so that redrawing it does not lose what is being typed.
 const field1 = (label, type = 'password') => el('input', { type, placeholder: label, ariaLabel: label, autocomplete: 'off', spellcheck: false });
 const bkPw = field1('Password'), bkPw2 = field1('Same password again'), bkIn = field1('Password of the backup'), localAt = field1('127.0.0.1:11434', 'text'); let localMsg = '';
-const bkFile = el('input', { type: 'file', hidden: true, onchange: async () => { const f = bkFile.files[0]; bkFile.value = ''; if (!f) return; if (f.size > 64 << 20) return toast('This is not a backup', 'bad'); toast('Opening the backup', 'wait'); post('restore', { text: bkIn.value, value: await f.text() }); bkIn.value = ''; } });
+const bkFile = el('input', { type: 'file', hidden: true, onchange: async () => { const f = bkFile.files[0]; bkFile.value = ''; if (!f) return; if (f.size > 64 << 20) return toast('This is not a backup', 'bad'); post('restore', { text: bkIn.value, value: await f.text() }); bkIn.value = ''; } });
 let shield = { lists: [], allowed: [], ads: [], banners: [], plain: [], own: '', busy: false };
 const sw2 = (name, k, on) => el('input.sw', { type: 'checkbox', checked: on, ariaLabel: k, onchange: e => save({ [name]: { [k]: e.target.checked } }) });
 const ownBox = el('textarea', { rows: 4, cols: 26, spellcheck: false, ariaLabel: 'Your own block list', placeholder: 'example.com' });
 const ownFile = el('input', { type: 'file', hidden: true, onchange: async () => { const f = ownFile.files[0]; ownFile.value = ''; if (!f) return; if (f.size > 20 << 20) return toast('This file is too large', 'bad'); ownBox.value = (ownBox.value.trim() + '\n' + await f.text()).trim() + '\n'; post('ownList', { text: ownBox.value }); } });
 let found = null, imported = '';
 const imFile = el('input', { type: 'file', accept: '.html,.htm,.plist,.json', hidden: true, onchange: () => { const f = imFile.files[0]; imFile.value = ''; if (!f) return; if (f.size > 64 << 20) return toast('This is not a bookmarks file', 'bad'); const r = new FileReader(); r.onload = () => post('import', { value: r.result }); r.readAsDataURL(f); } });
-const askUpdate = () => { toast('Asking GitHub', 'wait update'); post('update'); };
+const askUpdate = () => { job('upd', { tool: 'upd', say: 'Asking GitHub for the newest version…', sign: true }); post('update'); };
 const getUpdate = () => post('updateGet');
 $('#upd').onclick = () => newVer ? getUpdate() : askUpdate();
 let version = '', upd = '', newVer = false, eraseArmed = 0, wipeArmed = 0;

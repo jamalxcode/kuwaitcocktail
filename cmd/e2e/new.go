@@ -160,8 +160,11 @@ func newChecks(r *rig) {
 	eval(`kc.download({ id: 901, name: 'Report.pdf', from: 'a.example', state: 'going', got: 3e6, size: 9e6, error: '' }); kc.download({ id: 902, name: 'صورة.png', from: 'b.example', state: 'done', got: 2e5, size: 2e5, error: '' }); kc.menu('downloads')`)
 	wait(200)
 	pic("downloads")
-	got = peek("[...document.querySelectorAll('#loads .ld')].map(e => e.innerText.replace(/\\s+/g, ' ')).join('|') + $('#loadb i')?.textContent")
+	got = peek("[...document.querySelectorAll('#loads .ld')].map(e => e.innerText.replace(/\\s+/g, ' ')).join('|') + $('#loadb i:not(.ring)')?.textContent")
 	check(got == "صورة.png b.example · ✓ Done · 200 KB Show in Finder|Report.pdf a.example · 33% · 3.0 MB of 9.0 MB Cancel1", "downloads are listed with progress", got)
+	eval(`for (const got of [4e6, 5e6]) kc.download({ id: 901, name: 'Report.pdf', from: 'a.example', state: 'going', got, size: 9e6, error: '' })`)
+	got = peek("[$('#loadb').querySelectorAll('i:not(.ring)').length, $('#loadb').querySelectorAll('.ring').length, $('#loadb span').textContent].join()")
+	check(got == "1,1,Downloads", "their button has one number, one ring and its name", got)
 	eval("loads.clear(); loadRows.clear(); $('#loadb i').remove(); post('close', { tab: active })")
 	wait(300)
 

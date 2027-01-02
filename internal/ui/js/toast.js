@@ -2,17 +2,19 @@
 // look is what it means (good, need, bad, wait or nothing) and then, if the usual picture
 // does not fit, another one. label and f make a button that puts things right.
 const SAYS = { good: 'ok', need: 'bell', bad: 'no', wait: 'sand' };
-let toastT = 0, toastAt = '', toastFor = 0;
+let toastT = 0, toastAt = '', toastFor = 0, signFor = ''; // signFor: the job whose message is shown
 function toast(text, look = '', label = '', f = null) {
-  const e = $('#toast'), [kind, pic] = look.split(' '), shows = pic || SAYS[kind];
+  signFor = ''; const e = $('#toast'), [kind, pic] = look.split(' '), shows = pic || SAYS[kind];
   e.replaceChildren(...[shows && icon(shows), el('span', { dir: 'auto' }, text), label && el('button.btn', { onclick: () => { untoast(); f(); } }, label)].filter(Boolean));
   e.className = [kind, cur().url && !panel && 'over'].filter(Boolean).join(' '); e.hidden = false; void e.offsetWidth; e.classList.add('in'); toastAt = ''; placeToast();
   toastFor = Math.max(label ? 8000 : 4000, text.length * 70); stayToast();
 }
 // It goes by itself, but not while it is pointed at.
-function stayToast(ms = toastFor) { clearTimeout(toastT); toastT = setTimeout(untoast, ms); }
+function stayToast(ms = toastFor) { clearTimeout(toastT); if (!signFor) toastT = setTimeout(untoast, ms); }
+// One about a job stays until that is done.
+function keepToast(key, text, tool) { toast(text, 'wait'); signFor = key; clearTimeout(toastT); }
 function untoast() {
-  const e = $('#toast'); clearTimeout(toastT); if (e.hidden) return; e.classList.remove('in'); toastAt = ''; post('note', { value: {} }); toastT = setTimeout(() => e.hidden = true, 180);
+  signFor = ''; const e = $('#toast'); clearTimeout(toastT); if (e.hidden) return; e.classList.remove('in'); toastAt = ''; post('note', { value: {} }); toastT = setTimeout(() => e.hidden = true, 180);
 }
 // In the middle of the address bar, below what stands at the top of the page area.
 function placeToast() {

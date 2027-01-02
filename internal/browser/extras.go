@@ -50,7 +50,9 @@ func (a *App) archived(win int) {
 		}
 	}
 	u.RawQuery = q.Encode()
-	a.toUI("notice", tip("wait arch", "Asking the Internet Archive for a copy…"))
+	life, ok := a.life.now(), false
+	end := a.working(win, "arch", "arch", id, "Asking the Internet Archive for a copy…")
+	defer func() { end(ok) }()
 	ask := archiveAPI + url.QueryEscape(u.String())
 	led := a.Ledger.Begin(privacy.Entry{Host: "archive.org", Purpose: "Look for an archived copy", Sites: []string{privacy.Site(page)}, Body: "GET " + ask})
 	var r struct {
@@ -63,6 +65,9 @@ func (a *App) archived(win int) {
 	}
 	err = getJSON(ask, &r)
 	a.Ledger.Finish(led, map[bool]string{true: "ok", false: fmt.Sprint(err)}[err == nil], 0, 0)
+	if life.Err() != nil { // erased meanwhile
+		return
+	}
 	s, err2 := url.Parse(r.Snaps.Closest.URL)
 	switch {
 	case err != nil:
@@ -70,7 +75,7 @@ func (a *App) archived(win int) {
 	case !r.Snaps.Closest.Available || err2 != nil || s.Hostname() != "web.archive.org":
 		a.toUI("notice", tip("need arch", "The Internet Archive has no copy of this page"))
 	default:
-		s.Scheme = "https"
+		ok, s.Scheme = true, "https"
 		a.mu.Lock()
 		a.open(s.String(), true, id)
 		a.mu.Unlock()
@@ -308,8 +313,10 @@ func (a *App) savePicture(win, id int) {
 	}
 	p := w.pictures[i]
 	a.mu.Unlock()
-	a.toUI("notice", tip("wait find", "Looking for the full-size picture…"))
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	end := a.working(win, "picture", "film", 0, "Looking for the full-size picture…")
+	defer end(true)
+	life := a.life.now()
+	ctx, cancel := context.WithTimeout(life, time.Minute)
 	defer cancel()
 	led := a.Ledger.Begin(privacy.Entry{Host: p.Host, Purpose: "Save a picture from a page", Body: "GET " + clipText(strings.Join(p.try, "\nGET ")) + "\n(as the page itself does, with the cookies of this site)"})
 	var best []byte
@@ -332,6 +339,9 @@ func (a *App) savePicture(win, id int) {
 	}
 	if best == nil {
 		a.Ledger.Finish(led, "no picture", 0, 0)
+		if life.Err() != nil {
+			return
+		}
 		a.toUI("notice", tip("bad", "The site did not give out this picture"))
 		return
 	}
@@ -340,6 +350,7 @@ func (a *App) savePicture(win, id int) {
 	if ext == "" {
 		ext = ".jpg"
 	}
+	end(true) // the rest is up to the user
 	a.Host.Save(fileName(p.Title, ext), best)
 }
 

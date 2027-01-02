@@ -22,7 +22,7 @@ function drawTabs() {
   $('#tabs').replaceChildren(...tabs.flatMap((t, i) => {
     const h = t.group && !seen.has(t.group) ? head(t.group) : null; seen.add(t.group); if (t.group && folded.has(t.group) && t.id !== active) return h ? [h] : [];
     const e = el('div.tab' + (t.id === active ? '.on' : panes.length > 1 && panes.some(p => p.tab === t.id) ? '.seen' : '') + (t.loading ? '.load' : '') + (busy && t.id === aiTab ? '.ai' : '') + (t.group ? '.ing' : '') + (t.doze ? '.doze' : '') + (t.pin ? '.pin' : '') + (t.shows ? '.dl' : ''), { 'data-id': t.id, 'aria-label': t.title || host(t.url) || 'New tab', style: `--c: ${hue(t.url)}; --g: ${t.group ? tint(t.group) : ''}`, role: 'tab', 'aria-selected': t.id === active, draggable: false },
-      t.term ? icon(t.remote ? 'remote' : 'term') : t.shows ? icon('load') : fav(t.url), busy && t.id === aiTab ? icon('spark') : t.once ? icon('ghost') : null, el('span.ttl', { dir: 'auto' }, t.title || host(t.url) || 'New tab', twin(t) ? el('small', {}, ' ' + host(t.url)) : null),
+      t.term ? icon(t.remote ? 'remote' : 'term') : t.shows ? icon('load') : fav(t.url), busy && t.id === aiTab ? icon('spark') : t.once ? icon('ghost') : null, tabJob(t.id), el('span.ttl', { dir: 'auto' }, t.title || host(t.url) || 'New tab', twin(t) ? el('small', {}, ' ' + host(t.url)) : null),
       el('button.x', { 'aria-label': 'Close tab', onclick: ev => { ev.stopPropagation(); post('close', { tab: t.id }); } }, icon('x')));
     e.onauxclick = ev => ev.button === 1 && post('close', { tab: t.id }); e.oncontextmenu = ev => { ev.preventDefault(); tabMenu(t, ev); };
     e.onpointerdown = ev => {

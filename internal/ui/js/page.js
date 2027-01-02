@@ -5,17 +5,22 @@ function askTranslate() {
   if (!cur().url || cur().term) return toast('Open a web page first', 'need globe'); if (!key.set && !slots.length) return toast('Add your OpenRouter key first', 'need key', 'Add key', () => setting('API key'));
   turned.set(active, { choose: true }); drawTurn();
 }
+// What the translation is doing now.
+const turnSay = d => d.say === 'reading' ? 'reading the page' : !d.ready ? 'waiting for the AI' + (d.of > 1 ? `, ${d.of} parts` : '') : `${d.ready} of ${d.of} parts ready`;
+function turnJob(id) {
+  const d = turned.get(id); d && (d.say || d.of) ? job('turn' + id, { tool: 'lang', tab: id, n: d.percent, say: turnSay(d) }) : job('turn' + id, null, d?.error ? 'bad' : d?.done && !d.stopped ? 'ok' : '');
+}
 function drawTurn() {
   const t = $('#turn'), d = turned.get(active) || (cur().lang ? { done: true, to: cur().lang } : null); t.hidden = !d; if (!d) return layout();
-  const go = (to, v = {}) => () => { turned.set(active, { percent: 0, to }); drawTurn(); post('translate', { text: to, value: v }); }, b = (s, f, pri) => el('button.btn' + (pri ? '.pri' : ''), { onclick: f }, s), shut = () => { turned.delete(active); $('#turn').hidden = true; layout(); };
+  const go = (to, v = {}) => () => { turned.set(active, { percent: 0, to, say: 'reading' }); turnJob(active); drawTurn(); post('translate', { text: to, value: v }); }, b = (s, f, pri) => el('button.btn' + (pri ? '.pri' : ''), { onclick: f }, s), shut = () => { turned.delete(active); $('#turn').hidden = true; layout(); };
   const back = () => { turned.delete(active); cur().lang = ''; post('original'); drawTurn(); };
   let say = '', kids = [];
   if (d.choose) { const s = el('select', { ariaLabel: 'Another language', onchange: () => go(s.value)() }, el('option', { value: '' }, 'Other'), ...TONGUES.slice(2).map(x => el('option', { value: x }, x))); say = 'Translate this page into'; kids = [b('العربية', go('Arabic'), 1), b('English', go('English'), 1), s, b('Cancel', shut)]; }
   else if (d.ask) { say = d.ask + ' ' + d.detail; kids = [b('Translate', go(d.to, { allow: true }), 1), b('Cancel', shut)]; }
   else if (d.error) { say = d.error; kids = [d.over ? b('Go over the limit', go(d.to, { allow: true, over: true })) : null, b('Close', shut)]; }
   else if (d.done) { say = `${d.stopped ? 'Stopped. Partly translated' : 'Translated'} into ${d.to}${d.cost ? ' for ' + usd(d.cost) : ''}.`; kids = [d.more || d.stopped ? b('Translate the rest', go(d.to, { allow: true }), 1) : b('New text', go(d.to, { allow: true })), b('Show original', back), b('Hide', shut)]; }
-  else { say = d.percent ? `Translating into ${d.to}… ${d.percent}%` : `Translating into ${d.to}…`; kids = [b('Stop', () => post('translateStop'))]; }
-  t.replaceChildren(icon('lang'), el('span.ttl', { style: 'flex:1;white-space:normal' }, say), ...kids.filter(Boolean)); layout();
+  else { say = `Translating into ${d.to}: ${turnSay(d)}`; kids = [b('Stop', () => post('translateStop'))]; }
+  t.replaceChildren(d.say || d.of ? ring(d.percent) : icon('lang'), el('span.ttl', { style: 'flex:1;white-space:normal' }, say), ...kids.filter(Boolean)); layout();
 }
 
 const focusUrl = () => { raw('focus'); setTimeout(() => { $('#url').focus(); $('#url').select(); }, 60); };
