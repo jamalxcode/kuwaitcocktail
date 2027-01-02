@@ -79,6 +79,14 @@ func (a *App) remember(t *tab, closed bool) {
 	a.saveRecent()
 }
 
+// ageRecent drops the pages of more than a week ago. Call with mu held.
+func (a *App) ageRecent(now time.Time) {
+	old := func(p recentPage) bool { return now.Sub(p.At) > recentAge }
+	if slices.ContainsFunc(a.lately, old) {
+		a.forgetRecent(old)
+	}
+}
+
 // forgetRecent drops the pages of a site, one page, or all of them. Call with mu held.
 func (a *App) forgetRecent(match func(recentPage) bool) {
 	a.lately = slices.DeleteFunc(a.lately, match)
@@ -88,10 +96,7 @@ func (a *App) forgetRecent(match func(recentPage) bool) {
 // goOn lists pages that are not open now, and how many were open when the browser quit.
 // Call with mu held.
 func (a *App) goOn(n int) (l []recentPage, left int) {
-	open := map[string]bool{}
-	for _, t := range a.tabs {
-		open[t.URL] = true
-	}
+	open := a.openNow()
 	l = []recentPage{}
 	for _, p := range a.lately {
 		if open[p.URL] {
@@ -105,4 +110,13 @@ func (a *App) goOn(n int) (l []recentPage, left int) {
 		}
 	}
 	return
+}
+
+// openNow tells which pages are in a tab. Call with mu held.
+func (a *App) openNow() map[string]bool {
+	open := map[string]bool{}
+	for _, t := range a.tabs {
+		open[t.URL] = true
+	}
+	return open
 }

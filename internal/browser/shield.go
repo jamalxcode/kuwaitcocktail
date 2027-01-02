@@ -113,6 +113,7 @@ func (a *App) gate(e platform.Event) {
 	}
 	nobody := missing(q.URL)
 	a.speak(e.Tab, q.URL)
+	a.visiting(e.Tab, q.URL)
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	t := a.get(e.Tab)

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.18.1 – 2027-01-02
+
+- **Erase everything** now also stops a recording and anything being saved as it plays. What was recorded so far is saved where you chose; unfinished saves are deleted.
+- Headlines on their way while you erase are not shown afterwards.
+- Saving a video to another disk can no longer overwrite a file of yours that ends in `.part`.
+- A site you open at the moment its old cookies are cleaned up keeps its sign-in.
+- Going on with last time's tabs opens only those that are not open yet.
+- A tab from last time that was never looked at can be reopened after closing it.
+- With twelve tabs kept in place, a thirteenth is shown alone instead of taking a place.
+- Pages to go on with are forgotten after a week also if you never quit.
+- *Clear list* clears the downloads in every window. A drag that is broken off moves nothing.
+
 ## 0.18.0 – 2027-01-02
 
 - **Every page in a grid, columns or rows has its own small bar** with its name, back, reload, open in a new window, make big and close.

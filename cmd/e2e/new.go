@@ -202,7 +202,7 @@ func newChecks(r *rig) {
 	gone := peek("log.textContent.includes('It warns you')")
 	eval("document.querySelector('.pc button').click()")
 	wait(400)
-	check(gone == "false" && peek("log.textContent.includes('It warns you')") == "true", "and opened again")
+	check(gone == "false" && peek("log.textContent.includes('It warns you')") == "true", "and opened again", gone)
 
 	// The assistant makes a picture, and it goes on to another AI.
 	eval("save({ zdr: false })")

@@ -358,16 +358,21 @@ func move(from, to string) error {
 	if os.Rename(from, to) == nil {
 		return os.Chmod(to, 0o644)
 	}
+	return carryOver(from, to)
+}
+
+func carryOver(from, to string) error {
 	in, err := os.Open(from)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
-	part := to + ".part"
-	out, err := os.Create(part)
+	out, err := os.CreateTemp(filepath.Dir(to), ".kc-*.part") // a name nobody has
 	if err != nil {
 		return err
 	}
+	part := out.Name()
+	out.Chmod(0o644) // some disks know no such thing
 	_, err = io.Copy(out, in)
 	if e := out.Close(); err == nil {
 		err = e
@@ -612,6 +617,8 @@ type recording struct {
 	tmp      string
 	from     found
 	stopping bool
+	quiet    bool          // everything was erased: not listed
+	ready    chan struct{} // closed once it runs, or did not start
 }
 
 // record films a tab until it is told to stop. Nothing leaves this Mac.
@@ -641,17 +648,18 @@ func (a *App) record(win int, crop, sound bool) {
 		return
 	}
 	a.mu.Lock()
-	if a.rec != nil {
+	if a.rec != nil || a.get(id) == nil { // or its tab was closed meanwhile
 		a.mu.Unlock()
 		os.RemoveAll(dir)
 		return
 	}
 	a.newJob(to, func() {})
-	r := &recording{tab: id, id: a.nextDL, dir: dir, to: to, tmp: filepath.Join(dir, "rec"+ext), from: c}
+	r := &recording{tab: id, id: a.nextDL, dir: dir, to: to, tmp: filepath.Join(dir, "rec"+ext), from: c, ready: make(chan struct{})}
 	a.rec = r
 	a.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
+	defer close(r.ready)
 	if err := a.Host.Film(ctx, id, crop, sound, r.tmp); err != nil {
 		a.mu.Lock()
 		a.rec = nil
@@ -673,6 +681,13 @@ func (a *App) stopRecording(why string) {
 	}
 	r.stopping = true
 	a.mu.Unlock()
+	<-r.ready
+	a.mu.Lock()
+	on := a.rec == r
+	a.mu.Unlock()
+	if !on { // it never began
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	heard, err := a.Host.StopFilm(ctx)
@@ -684,12 +699,43 @@ func (a *App) stopRecording(why string) {
 	a.rec = nil
 	a.mu.Unlock()
 	a.toUI("recording", nil)
+	if r.quiet {
+		if err == nil {
+			a.Host.Mark(r.to)
+			a.toUI("notice", "The recording was stopped. What it had is saved where you chose")
+		} else {
+			a.toUI("notice", "The recording was stopped and could not be saved: "+err.Error())
+		}
+		return
+	}
 	a.saved(r.id, r.from, r.to, err, false)
 	if err == nil && !heard {
 		a.toUI("notice", "The recording is saved, but it has no sound: nothing was heard from this browser")
 	}
 	if why != "" {
 		a.toUI("notice", "The recording ended: "+why)
+	}
+}
+
+// dropMedia ends what is recorded or saved from a page when everything is erased. A recording
+// is a file the user asked for, so what it has is kept; the rest goes. Call with mu held.
+func (a *App) dropMedia() {
+	if r := a.rec; r != nil {
+		r.quiet = true
+		a.over(r.id)
+		go a.stopRecording("")
+	}
+	if c := a.playing; c != nil {
+		a.playing = nil
+		a.over(c.id)
+		for _, f := range c.files {
+			if f.f != nil {
+				f.f.Close()
+			}
+		}
+		os.RemoveAll(c.dir)
+		a.Host.Capture(c.tab, false)
+		a.toUI("capture", nil)
 	}
 }
 

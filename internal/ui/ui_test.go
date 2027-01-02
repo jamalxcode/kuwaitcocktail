@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -19,5 +21,23 @@ func TestPageIsWhole(t *testing.T) {
 	}
 	if strings.Count(h, "<script") != 1 || strings.Count(h, "</script>") != 1 || strings.Count(h, "</style>") != 1 {
 		t.Error("the page needs exactly one script and one style")
+	}
+}
+
+// Two handlers of one name: the second would silently replace the first.
+func TestHandlersHaveNamesOfTheirOwn(t *testing.T) {
+	b, err := os.ReadFile("js/messages.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, m := range regexp.MustCompile(`(?m)^  (?:async )?(\w+)\([^)]*\) \{`).FindAllStringSubmatch(string(b), -1) {
+		if m[1] != "if" && m[1] != "for" && seen[m[1]] {
+			t.Error("twice:", m[1])
+		}
+		seen[m[1]] = true
+	}
+	if len(seen) < 20 {
+		t.Error("found only", len(seen))
 	}
 }

@@ -182,4 +182,11 @@ func (j *Janitor) Expired(container int, stored, open []string, now time.Time, g
 	return
 }
 
+// Touch notes that a site is in use, or about to be.
+func (j *Janitor) Touch(container int, site string, now time.Time) {
+	if seen := j.seen[container]; seen != nil {
+		seen[site] = now
+	}
+}
+
 func (j *Janitor) Forget(container int) { delete(j.seen, container) }

@@ -6,6 +6,7 @@ const portion = d => d.size > 0 ? Math.min(99, Math.floor(d.got / d.size * 100))
 // How fast each one goes, over the last seconds, and since when nothing came.
 const pace = new Map();
 function clockLoad(d) {
+  if (d.state !== 'going') return pace.delete(d.id);
   const now = Date.now(), p = pace.get(d.id) || { at: now, got: d.got, v: 0, moved: now };
   if (d.got > p.last) p.moved = now; p.last = d.got;
   if (now - p.at >= 1000) { const v = (d.got - p.got) / (now - p.at) * 1000; p.v = p.v ? p.v * .7 + v * .3 : v; p.at = now; p.got = d.got; }
@@ -35,12 +36,13 @@ function loadRow(d) {
   if (r.bar) { if (d.size > 0) { r.bar.max = d.size; r.bar.value = d.got; } else r.bar.removeAttribute('value'); }
   return r.e;
 }
+function dropLoads(all) { for (const d of [...loads.values()]) if (all || d.state !== 'going') for (const m of [loads, loadRows, pace]) m.delete(d.id); fresh = 0; drawLoads(); markLoads(); } // in every window
 const inLoads = () => !panel && cur().shows === 'loads';
 let loadsAre = '';
 function drawLoads() {
   const l = [...loads.values()].reverse(), rows = l.map(loadRow), k = l.map(d => d.id + d.state + d.name).join() + met('torrent');
   if (inLoads()) fresh = 0; if (k === loadsAre && $('#loads').firstChild) return; loadsAre = k;
-  $('#loads').replaceChildren(el('header', {}, el('h1', {}, 'Downloads'), l.some(d => d.state !== 'going') ? el('button.btn', { style: 'margin-right:8px', onclick: () => { for (const d of l) if (d.state !== 'going') { loads.delete(d.id); loadRows.delete(d.id); } post('loadsClear'); drawLoads(); markLoads(); } }, 'Clear list') : null, met('torrent') ? el('button.btn', { style: 'margin-right:8px', onclick: () => torFile.click() }, 'Open a torrent file') : null, torFile, el('button.btn', { title: 'Closes this tab. Downloads go on', onclick: () => post('close', { tab: active }) }, 'Close')),
+  $('#loads').replaceChildren(el('header', {}, el('h1', {}, 'Downloads'), l.some(d => d.state !== 'going') ? el('button.btn', { style: 'margin-right:8px', onclick: () => post('loadsClear') }, 'Clear list') : null, met('torrent') ? el('button.btn', { style: 'margin-right:8px', onclick: () => torFile.click() }, 'Open a torrent file') : null, torFile, el('button.btn', { title: 'Closes this tab. Downloads go on', onclick: () => post('close', { tab: active }) }, 'Close')),
     el('p', {}, 'You can close this tab: downloads go on until you quit. This list is forgotten when you quit. The files stay.' + (met('torrent') ? ' To download a magnet link, click it or paste it in the address bar.' : '')),
     ...(rows.length ? rows : [el('p', {}, 'Nothing downloaded yet.')]));
 }

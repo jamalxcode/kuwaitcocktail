@@ -25,7 +25,9 @@ type news struct {
 	tried  time.Time
 	busy   bool
 	failed []string
-	pics   map[string]string // story → its picture
+	pics   map[string]string  // story → its picture
+	stop   context.CancelFunc // ends what is being fetched
+	round  int                // goes up when everything is erased
 }
 
 func (a *App) openStart() {
@@ -243,6 +245,8 @@ func (a *App) brief(win int, lang string, ok agent.Consent) {
 	}
 }
 
+var fetchNews, fetchPictures = start.Fetch, start.Pictures
+
 // readNews fetches the headlines if they are old, or now if the user asked. Builds
 // without a version number never do this by themselves.
 func (a *App) readNews(now bool) {
@@ -251,7 +255,10 @@ func (a *App) readNews(now bool) {
 		a.mu.Unlock()
 		return
 	}
-	a.news.busy, a.news.tried = true, time.Now()
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+	a.news.busy, a.news.tried, a.news.stop = true, time.Now(), cancel
+	round := a.news.round
 	a.mu.Unlock()
 	a.sendStart()
 	feeds, body := a.feeds(), "The same for everyone who uses these topics. No cookies and nothing about you were sent.\n"
@@ -259,11 +266,9 @@ func (a *App) readNews(now bool) {
 		body += "\nGET " + f.URL
 	}
 	id := a.Ledger.Begin(privacy.Entry{Host: "news publishers", Purpose: "Fetch headlines for the start page", Body: body})
-	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
-	defer cancel()
-	all, failed := start.Fetch(ctx, feeds, func(l []start.Story) { // the first time there is nothing else to show
+	all, failed := fetchNews(ctx, feeds, func(l []start.Story) { // the first time there is nothing else to show
 		a.mu.Lock()
-		none := len(a.news.all) == 0
+		none := len(a.news.all) == 0 && a.news.round == round
 		if none {
 			a.news.all = l
 		}
@@ -278,6 +283,10 @@ func (a *App) readNews(now bool) {
 	}
 	a.Ledger.Finish(id, status, 0, 0)
 	a.mu.Lock()
+	if a.news.round != round { // erased meanwhile
+		a.mu.Unlock()
+		return
+	}
 	a.news.busy, a.news.failed = false, failed
 	if len(all) > 0 || len(feeds) == 0 {
 		a.news.all, a.news.at = all, time.Now()
@@ -285,12 +294,12 @@ func (a *App) readNews(now bool) {
 	a.mu.Unlock()
 	a.saveNews()
 	a.sendStart()
-	a.readPictures(all)
+	a.readPictures(all, round)
 }
 
 // readPictures fetches those of the stories most outlets carry. Which they are depends on
 // the news alone, so nobody who is asked learns what the user reads.
-func (a *App) readPictures(all []start.Story) {
+func (a *App) readPictures(all []start.Story, round int) {
 	if a.Store.Get().StartStill["pics"] {
 		a.mu.Lock()
 		a.news.pics = nil
@@ -301,17 +310,26 @@ func (a *App) readPictures(all []start.Story) {
 	if len(front) == 0 {
 		return
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+	a.mu.Lock()
+	if a.news.round != round {
+		a.mu.Unlock()
+		return
+	}
+	a.news.stop = cancel
+	a.mu.Unlock()
 	body := "Pictures of the stories most outlets carry, whatever you read. No cookies.\n"
 	for _, s := range front {
 		body += "\nGET " + s.Picture()
 	}
 	id := a.Ledger.Begin(privacy.Entry{Host: "news publishers", Purpose: "Fetch pictures of the main stories", Body: body})
-	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
-	defer cancel()
-	pics := start.Pictures(ctx, front)
+	pics := fetchPictures(ctx, front)
 	a.Ledger.Finish(id, "ok", 0, 0)
 	a.mu.Lock()
-	a.news.pics = pics
+	if a.news.round == round {
+		a.news.pics = pics
+	}
 	a.mu.Unlock()
 	a.sendStart()
 }
@@ -415,9 +433,13 @@ func (a *App) startCommand(win int, cmd, text string, on bool, value json.RawMes
 	case "startResume":
 		a.mu.Lock()
 		if w := a.wins[win]; w != nil {
+			open := a.openNow()
 			for i := len(a.lately) - 1; i >= 0; i-- {
 				if p := &a.lately[i]; p.Open {
 					p.Open = false
+					if open[p.URL] {
+						continue
+					}
 					a.nextTab++ // each loads when it is first looked at
 					a.tabs = append(a.tabs, &tab{ID: a.nextTab, URL: p.URL, Title: p.Title, Win: win})
 				}

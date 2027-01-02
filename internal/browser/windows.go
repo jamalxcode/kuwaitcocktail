@@ -17,6 +17,7 @@ type window struct {
 	panes   []int // tabs on screen, by place
 	front   int   // the one in use when they were last arranged
 	big     bool  // the one in use fills the area for now
+	lone    bool  // the active tab is shown alone, as tabs that stay have every place
 	sized   sizes // what the user made of the layout
 	overlay bool  // settings or ledger cover the page
 	popover bool  // a menu is open over the page
@@ -149,13 +150,17 @@ func (a *App) show() {
 
 func (a *App) showHere() {
 	a.arrange()
-	for _, id := range a.panes {
+	seen := a.panes
+	if a.lone {
+		seen = []int{a.active}
+	}
+	for _, id := range seen {
 		if t := a.get(id); t != nil && t.container == 0 && t.URL != "" && t.Err == "" { // reopened from last time
 			a.navigate(t, t.URL)
 			return
 		}
 	}
-	for _, id := range a.panes {
+	for _, id := range seen {
 		if t := a.get(id); t != nil && t.asleep {
 			a.wake(t)
 		}

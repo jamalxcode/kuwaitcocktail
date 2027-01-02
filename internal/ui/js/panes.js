@@ -59,6 +59,6 @@ function haul(ev, id, bar) {
   const over = m => { const a = area, hit = panes.find(p => { const x = (m.clientX - a.left) / (a.width + 8), y = (m.clientY - a.top) / (a.height + 8); return x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h; }); return hit && hit.tab !== id ? hit.tab : null; };
   const mark = t => { to = t; for (const [k, b] of paneBars) b.e.classList.toggle('to', k === t); };
   const move = m => { if (!on && Math.hypot(m.clientX - ev.clientX, m.clientY - ev.clientY) < 7 || bigOn) return; on = true; bar.classList.add('held'); mark(over(m)); };
-  const end = () => { removeEventListener('pointermove', move); done = true; for (const k of ENDS) removeEventListener(k, end); bar.classList.remove('held'); const t = to; mark(null); if (t) post('paneSwap', { tab: id, id: t }); else if (!on && id !== active) post('activate', { tab: id }); };
+  const end = m => { removeEventListener('pointermove', move); done = true; for (const k of ENDS) removeEventListener(k, end); bar.classList.remove('held'); const t = to; mark(null); if (m.type !== 'pointerup') return; if (t) post('paneSwap', { tab: id, id: t }); else if (!on && id !== active) post('activate', { tab: id }); };
   addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end); setTimeout(() => done || addEventListener('pointerdown', end));
 }

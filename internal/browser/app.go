@@ -113,6 +113,7 @@ type App struct {
 	lately   []recentPage // newest first
 	out      outside
 	news     news
+	removing map[boxed]chan struct{} // sites whose cookies are being removed
 	shield
 	saver
 	staying
@@ -398,17 +399,17 @@ func (a *App) closeTab(id int) {
 		w := a.wins[t.Win]
 		at := slices.Index(a.tabsOf(a.winOf(t)), t)
 		a.tabs = append(a.tabs[:i:i], a.tabs[i+1:]...)
+		if t.URL != "" && !t.Once && !t.own() { // also one from last time that was never loaded
+			a.closed = append(a.closed, t.URL)
+			if len(a.closed) > 50 {
+				a.closed = a.closed[1:]
+			}
+			if slices.ContainsFunc(a.lately, func(p recentPage) bool { return p.URL == t.URL }) { // only what was looked at
+				a.remember(t, true)
+			}
+		}
 		if t.container != 0 {
 			a.Host.CloseTab(id)
-			if t.URL != "" && !t.Once {
-				a.closed = append(a.closed, t.URL)
-				if len(a.closed) > 50 {
-					a.closed = a.closed[1:]
-				}
-				if slices.ContainsFunc(a.lately, func(p recentPage) bool { return p.URL == t.URL }) { // only what was looked at
-					a.remember(t, true)
-				}
-			}
 			if !t.Once {
 				a.leaving(t)
 			}
@@ -454,32 +455,84 @@ func (a *App) dropUnused(box int) bool {
 // Sweep removes cookies and storage of sites no tab is on any more.
 func (a *App) Sweep(now time.Time) {
 	a.mu.Lock()
+	a.ageRecent(now)
+	open := a.inBoxes()
+	a.mu.Unlock()
+	grace := time.Duration(a.Store.Get().CookieMinutes) * time.Minute
+	for box := range open {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		stored, err := a.Host.ContainerSites(ctx, box)
+		if err == nil {
+			a.mu.Lock() // asking took a moment: what counts is where the tabs are now
+			gone := slices.DeleteFunc(a.janitor.Expired(box, stored, a.inBoxes()[box], now, grace), func(s string) bool { return a.stays[privacy.Site(s)] != nil })
+			done := a.removes(box, gone)
+			a.mu.Unlock()
+			if len(gone) > 0 {
+				a.Host.RemoveSites(ctx, box, gone)
+			}
+			done()
+		}
+		a.mu.Lock()
+		kept := a.inJar(a.inBoxes()[box])
+		a.mu.Unlock()
+		for _, s := range kept {
+			a.capture(ctx, box, s)
+		}
+		cancel()
+	}
+}
+
+// inBoxes lists the sites that tabs are on, by container. Call with mu held.
+func (a *App) inBoxes() map[int][]string {
 	open := map[int][]string{}
 	for _, t := range a.tabs {
 		if t.container != 0 {
 			open[t.container] = append(open[t.container], privacy.Site(t.URL), privacy.Site(t.web))
 		}
 	}
-	a.mu.Unlock()
-	grace := time.Duration(a.Store.Get().CookieMinutes) * time.Minute
-	for box, sites := range open {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		stored, err := a.Host.ContainerSites(ctx, box)
-		if err == nil {
-			a.mu.Lock()
-			gone := slices.DeleteFunc(a.janitor.Expired(box, stored, sites, now, grace), func(s string) bool { return a.stays[privacy.Site(s)] != nil })
-			a.mu.Unlock()
-			if len(gone) > 0 {
-				a.Host.RemoveSites(ctx, box, gone)
-			}
-		}
+	return open
+}
+
+type boxed struct {
+	box  int
+	site string
+}
+
+// removes notes the sites being cleaned until done is called, so that a page opened
+// right then waits and does not lose what it stores. Call with mu held, done without.
+func (a *App) removes(box int, sites []string) (done func()) {
+	c := make(chan struct{})
+	if a.removing == nil {
+		a.removing = map[boxed]chan struct{}{}
+	}
+	for _, s := range sites {
+		a.removing[boxed{box, privacy.Site(s)}] = c
+	}
+	return func() {
 		a.mu.Lock()
-		kept := a.inJar(sites)
+		maps.DeleteFunc(a.removing, func(_ boxed, v chan struct{}) bool { return v == c })
 		a.mu.Unlock()
-		for _, s := range kept {
-			a.capture(ctx, box, s)
+		close(c)
+	}
+}
+
+// visiting tells that a tab is on its way to a site: its cookies are not removed any more,
+// and if that is under way, it waits. It must not hold mu.
+func (a *App) visiting(id int, url string) {
+	a.mu.Lock()
+	var c chan struct{}
+	if t := a.get(id); t != nil && t.container != 0 {
+		if s := privacy.Site(url); s != "" {
+			a.janitor.Touch(t.container, s, time.Now())
+			c = a.removing[boxed{t.container, s}]
 		}
-		cancel()
+	}
+	a.mu.Unlock()
+	if c != nil {
+		select {
+		case <-c:
+		case <-time.After(3 * time.Second):
+		}
 	}
 }
 
@@ -489,6 +542,7 @@ func (a *App) Erase() {
 	a.Agent.Reset()
 	a.dropChats()
 	a.mu.Lock()
+	a.dropMedia()
 	for _, t := range append(a.tabs[:len(a.tabs):len(a.tabs)], a.behind...) {
 		a.closeTerm(t.ID)
 		if t.container != 0 {
@@ -535,7 +589,10 @@ func (a *App) Erase() {
 	a.traps.Forget()
 	clear(a.new)
 	a.forgetRecent(func(recentPage) bool { return true })
-	a.news.all, a.news.pics, a.news.tried = nil, nil, time.Time{}
+	if a.news.stop != nil {
+		a.news.stop()
+	}
+	a.news = news{round: a.news.round + 1} // what is still on its way is not taken
 	a.saveNews()
 	a.clips = nil
 	a.saveShield()
@@ -1084,6 +1141,7 @@ func (a *App) handle(win int, raw string) {
 				delete(a.loads, id)
 			}
 		}
+		a.toUI("loadsCleared", nil)
 	case "overlay":
 		a.overlay = c.On
 		a.show()
@@ -1208,6 +1266,10 @@ func (a *App) loading(data string) {
 	json.Unmarshal([]byte(data), &d)
 	busy, _ := a.Agent.Busy()
 	a.mu.Lock()
+	if j := a.jobs[d.ID]; j != nil && j.over && d.State == "going" { // came late
+		a.mu.Unlock()
+		return
+	}
 	if a.loads[d.ID] == nil && d.State == "going" && a.Store.Get().LoadsTab {
 		first := !slices.ContainsFunc(slices.Collect(maps.Values(a.loads)), func(l json.RawMessage) bool { return strings.Contains(string(l), `"state":"going"`) })
 		film := a.playing != nil && a.playing.id == d.ID // saved as it plays, so its page stays on screen

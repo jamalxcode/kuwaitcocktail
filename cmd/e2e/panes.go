@@ -95,6 +95,12 @@ func panesChecks(r *rig) {
 	check(until("panes.map(p => tabOf(p.tab).title.slice(-1)).join('') === 'dbca'"), "a page dragged onto another changes places with it", order())
 	check(r.peek("tabs.map(t => t.title.slice(-1)).join('')") == "dbca", "in the tab bar too", r.peek("tabs.map(t => t.title).join()"))
 
+	// A drag that the system breaks off changes nothing.
+	r.host.EvalUI(fmt.Sprintf(`(() => { const at = e => { const b = e.getBoundingClientRect(); return { bubbles: true, clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 } }, e = paneBars.get(%d).name, to = at(paneBars.get(%d).name);
+		e.dispatchEvent(new PointerEvent('pointerdown', at(e))); dispatchEvent(new PointerEvent('pointermove', to)); window.over = !!document.querySelector('.pbar.to'); dispatchEvent(new PointerEvent('pointercancel', to)) })()`, ids["a"], ids["d"]))
+	wait(400)
+	check(r.peek("over") == "true" && order() == "dbca", "a drag that is broken off moves nothing", order(), r.peek("over"))
+
 	was := page(ids["d"], "innerWidth")
 	wait(300)
 	x, y = point("[...document.querySelectorAll('.edge')].find(e => !e.d.down)")
@@ -171,4 +177,14 @@ func panesChecks(r *rig) {
 		}
 	}
 	check(n == 1, "with the page it had", n)
+
+	r.host.EvalUI("for (const s of ['going', 'done']) kc.download({ id: s === 'going' ? 911 : 912, name: s + '.pdf', from: 'a.example', state: 'going', got: 1, size: 9, error: '' }); kc.download({ id: 912, name: 'done.pdf', from: 'a.example', state: 'done', got: 9, size: 9, error: '' })")
+	wait(200)
+	r.host.EvalIn(1, "post('loadsClear')")
+	wait(300)
+	for w := 1; w <= 2; w++ {
+		r.host.EvalIn(w, "save({ search: 'list ' + [...loads.keys()].join() + ' ' + [...pace.keys()].join() })")
+		wait(300)
+		check(r.st.Get().Search == "list 911 911", "the list is cleared in every window", w, r.st.Get().Search)
+	}
 }

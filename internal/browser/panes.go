@@ -146,6 +146,7 @@ func (z *sizes) drag(line, item int, at float64) {
 // arrange decides which tabs are on screen, keeping each where it was when it can.
 // Call with mu held.
 func (a *App) arrange() {
+	a.lone = false
 	if a.Store.Get().TabLayout == "one" {
 		a.panes, a.front = []int{a.active}, a.active
 		return
@@ -168,6 +169,10 @@ func (a *App) arrange() {
 				if !a.stuck(a.panes[i]) {
 					at = i
 				}
+			}
+			if a.stuck(a.panes[at]) { // every one is kept in place: this one is shown alone for now
+				a.lone = true
+				return
 			}
 		}
 		if at < 0 {
@@ -262,7 +267,10 @@ func (a *App) laidOut(w *window) (out []platform.View, edges []edge) {
 }
 
 func (a *App) isBig(w *window) bool {
-	return w.big && len(w.panes) > 1 && slices.Contains(w.panes, w.active)
+	if slices.Contains(w.panes, w.active) {
+		return w.big && len(w.panes) > 1
+	}
+	return w.lone
 }
 
 // paneCommand is what the bar over a page does. Call with mu held.
@@ -270,6 +278,10 @@ func (a *App) paneCommand(t *tab, cmd string, id int, value json.RawMessage) boo
 	w := a.winOf(t)
 	switch cmd {
 	case "paneBig":
+		if w.lone { // back to those kept in place
+			w.active, w.big = w.panes[max(0, slices.Index(w.panes, w.front))], false
+			break
+		}
 		w.big = !w.big
 		w.active, w.overlay = t.ID, false
 	case "paneSwap":
