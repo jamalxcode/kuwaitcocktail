@@ -112,6 +112,7 @@ type Settings struct {
 	BarLabels     bool              `json:"barLabels"`     // names under the tools
 	Tools         map[string]int    `json:"tools"`         // times a tool outside the bar was used; -1 takes one out
 	Simple        bool              `json:"simple"`        // few tools at first; others appear once used
+	StayIn        string            `json:"stayIn"`        // "" stays signed in everywhere the user signs in, ask, or off
 	SiteIcons     string            `json:"siteIcons"`     // off, seen (made from open pages) or ask (the site)
 	Tips          bool              `json:"tips"`          // explain a feature when it first helps
 	Seen          map[string]bool   `json:"seen"`          // tips already shown
@@ -192,6 +193,9 @@ func (s *Settings) fix() {
 	}
 	if s.MonthLimit < 0 {
 		s.MonthLimit = 0
+	}
+	if s.StayIn != "ask" && s.StayIn != "off" {
+		s.StayIn = ""
 	}
 	if s.SiteIcons != "off" && s.SiteIcons != "ask" {
 		s.SiteIcons = d.SiteIcons

@@ -168,6 +168,9 @@ Whether a hidden sentence is an attack cannot be decided reliably. Whether the u
 ### A language cookie only where a site has none
 Setting it each time would undo a choice made on the site. Front pages are swapped once for each site, so going back works.
 
+### Staying signed in is the default now
+It was off until chosen, which was the most private and, in daily use, mostly a nuisance: people signed in again and again and did not find the choice. Now a sign-in is kept unless the user says no to a question that cannot be missed. Banks are the other way round. A password is taken as the sign of signing in, and the page after it, once it no longer asks for one, as its success. **Cost:** more is on disk, encrypted, and a kept Google sign-in is there in every tab.
+
 ### An update is not quitting
 Sign-ins end when the browser quits. An update also restarts it, but the user did not mean to leave. So the sessions of open tabs travel in one encrypted file, which the new version deletes before it opens anything and ignores after ten minutes. Versions from before this exists would leave the file, so going back to one of them signs the user out. **Cost:** a tab that was asleep brings its cookies but not its local storage.
 

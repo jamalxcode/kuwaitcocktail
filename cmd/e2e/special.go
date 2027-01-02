@@ -300,15 +300,26 @@ func pageChecks(host platform.Host, peek func(string) string, out string) {
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
-	host.EvalUI("window.was = S.model; S.model = 'elorian/glimpse'; kc.agent({ type: 'user', text: 'Hello' }); kc.agent({ type: 'state', busy: true }); heard = Date.now() - 4000")
+	for range 40 { // the task before may still be saying that it is done
+		if peek("busy || asking") == "false" {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	time.Sleep(300 * time.Millisecond)
+	host.EvalUI("window.was = S.model; save({ model: 'elorian/glimpse' }); kc.agent({ type: 'user', text: 'Hello' }); kc.agent({ type: 'state', busy: true }); heard = Date.now() - 4000")
 	time.Sleep(700 * time.Millisecond)
 	wait := peek("$('#wait').hidden + $('#wait').innerText")
+	for i := 0; i < 20 && !strings.HasPrefix(wait, "false"); i++ { // drawn once a second
+		time.Sleep(100 * time.Millisecond)
+		wait = peek("$('#wait').hidden + $('#wait').innerText + ' busy ' + busy + ' asking ' + !!asking + ' running ' + !!log.querySelector('.steps .run')")
+	}
 	shot(host, 0, out+"/thinking.jpg")
 	host.EvalUI("kc.agent({ type: 'error', text: 'Gone.', detail: 'deepseek/r1' }); kc.agent({ type: 'state' })")
 	time.Sleep(700 * time.Millisecond)
 	after := peek("$('#wait').hidden + log.lastElementChild.innerText")
 	check(strings.HasPrefix(wait, "falseGlimpse is thinking") && strings.HasPrefix(after, "trueR1: Gone."), "the panel says who is thinking, and who failed", wait, after)
-	host.EvalUI("S.model = was; clearChat(); drawModel()")
+	host.EvalUI("save({ model: was }); clearChat(); drawModel()")
 	field := "$('#form > label textarea').value"
 
 	open("speech")

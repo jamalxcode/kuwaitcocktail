@@ -383,6 +383,7 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
   }
   if ([m.body isEqual:@"skipped"]) return emit("skipped", _ident, @"");
   if ([m.body isEqual:@"signin"]) return emit("signin", _ident, @"");
+  if ([m.body isEqual:@"password"]) return emit("signin", _ident, [@"password:" stringByAppendingString:m.frameInfo.securityOrigin.host ?: @""]);
   if ([m.body isKindOfClass:NSString.class] && [m.body hasPrefix:@"float"]) return emit("float", _ident, m.body);
   if ([m.body isEqual:@"pass"] || [m.body isEqual:@"scam"]) return emit([m.body UTF8String], _ident, m.frameInfo.securityOrigin.host ?: @"");
   if ([m.body isKindOfClass:NSString.class] && [m.body hasPrefix:@"sel:"] && m.frameInfo.mainFrame) return emit("picked", _ident, [m.body substringFromIndex:4]);

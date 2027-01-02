@@ -25,6 +25,7 @@ type suitcase struct {
 	Cookies []platform.Cookie
 	Rooms   map[string]room   // origin → its storage
 	DBs     map[string]string // origin → its small databases
+	Entered bool              // the user signed in there
 	box     int               // the new jar, once a tab has opened it
 }
 
@@ -60,7 +61,7 @@ func (a *App) pack(ctx context.Context) {
 			l.Jars[jar] = a.moved[t.from]
 		} else if jar != 0 {
 			if l.Jars[jar] == nil {
-				l.Jars[jar] = &suitcase{Rooms: map[string]room{}, DBs: map[string]string{}}
+				l.Jars[jar] = &suitcase{Rooms: map[string]room{}, DBs: map[string]string{}, Entered: a.entered[jar]}
 			}
 			if !t.asleep && t.Err == "" {
 				ids[jar] = append(ids[jar], t.ID)

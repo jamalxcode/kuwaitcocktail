@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/jamalxcode/kuwaitcocktail/internal/bookmarks"
-	"github.com/jamalxcode/kuwaitcocktail/internal/platform"
 	"github.com/jamalxcode/kuwaitcocktail/internal/privacy"
 	"github.com/jamalxcode/kuwaitcocktail/internal/settings"
 )
@@ -220,6 +219,9 @@ func (a *App) bookCommand(t *tab, cmd, text string, value json.RawMessage) {
 	if text == "" && privacy.Site(t.URL) == "" && cmd != "arrangeMarks" && cmd != "folder" {
 		return
 	}
+	if a.stayCommand(t, cmd, text) {
+		return
+	}
 	switch cmd {
 	case "forever":
 		a.keep(t, bookmarks.Forever)
@@ -238,30 +240,6 @@ func (a *App) bookCommand(t *tab, cmd, text string, value json.RawMessage) {
 		t.undo = nil
 	case "forget":
 		a.forget(privacy.Site(t.URL))
-	case "stay":
-		site := privacy.Site(t.URL)
-		t.Once = false
-		if k, _, _ := a.Book.Status(t.URL); k != bookmarks.Forever {
-			a.keep(t, bookmarks.Forever)
-		}
-		a.stays[site] = []platform.Cookie{}
-		box := t.container
-		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			defer cancel()
-			a.capture(ctx, box, site)
-			a.captureRoom(ctx, t.ID)
-			a.sendBook()
-		}()
-	case "unstay": // the sign-in goes the usual way, a few minutes after leaving
-		if text == "" {
-			text = privacy.Site(t.URL)
-		}
-		delete(a.stays, text)
-		clear(a.public) // jars may still hold that sign-in
-		a.saveStays()
-		a.saveRooms()
-		go a.sendBook()
 	case "never", "always":
 		site := text
 		if site == "" {
@@ -370,6 +348,8 @@ func (a *App) forget(site string) {
 	}
 	a.dropIcons(site)
 	a.forgetRecent(func(p recentPage) bool { return privacy.Site(p.URL) == site })
+	delete(a.not, site)
+	a.saveNot()
 	if a.stays[site] != nil {
 		delete(a.stays, site)
 		clear(a.public)

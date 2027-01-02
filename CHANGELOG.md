@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.17.2 – 2027-01-02
+
+- **You stay signed in where you sign in.** Sites still know you the next time you open the browser. Until now this was off until you turned it on for a site. Banks and payment services are kept only if you say yes. *Settings → Stay signed in* changes this.
+- **Google is kept together with YouTube.** Signing in to YouTube happens at Google, and only YouTube's own part was kept. The same goes for Microsoft's sites, and for any site that sends you elsewhere for the password.
+- **A clear question after signing in,** with Yes and No. A no is remembered.
+- **A key in the address bar** says whether your sign-in is kept, could not be saved, or is forgotten when you quit.
+- **Sign in again:** if a site has signed you out, one button goes to its sign-in page and opens the box for Apple Passwords or 1Password.
+
 ## 0.17.1 – 2027-01-02
 
 - **Updates no longer sign you out.** Open tabs and their sign-ins are handed to the new version, encrypted, and that copy is deleted as soon as it starts. This works from this version on: the update to 0.17.1 itself is still done by the old version.

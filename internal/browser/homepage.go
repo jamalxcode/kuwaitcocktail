@@ -54,6 +54,7 @@ func (a *App) web() {
 		return
 	}
 	t.typed, t.linked = true, false
+	delete(a.signing, t.ID)
 	a.navigate(t, u)
 	delete(a.public, t.container) // the user is using this tab now
 	a.show()

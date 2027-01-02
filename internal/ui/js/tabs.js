@@ -52,7 +52,7 @@ function drawBar() {
   $('#home').hidden = !!panel || !!t.url || !!t.term; for (const n of ['remote', 'loads', 'tour']) $('#' + n).hidden = panel !== n; $('#fail').hidden = !!panel || !t.err;
   if (!$('#home').hidden && !homeSeen && S) post('start'); homeSeen = !$('#home').hidden && !!S;
   $('#settings').hidden = panel !== 'settings'; $('#ledger').hidden = panel !== 'ledger';
-  drawTools(); drawOffer(); if (!$('#empty').hidden) drawEmpty();
+  drawTools(); drawOffer(); drawKey(); askStay(); if (!$('#empty').hidden) drawEmpty();
   if (t.err) drawFail(t);
 }
 const draw = () => { drawTabs(); drawBar(); layout(); };
@@ -71,12 +71,36 @@ $('#tabs').addEventListener('mouseleave', unpeek); $('#tabs').addEventListener('
 // ---- what this page calls for, in the address bar
 const passed = new Set(), tongueOf = c => { try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(c); } catch { return c; } };
 function drawOffer() {
-  const t = cur(), b = $('#offer'), key = k => k + ' ' + (k === 'stay' ? host(t.url) : t.url), free = k => !passed.has(key(k));
-  const o = panel || !t.url || t.term || t.err ? null : t.login && free('key') ? ['key', 'Fill in password', 'Opens a box that Apple Passwords or 1Password can fill. Nothing is kept'] : t.entered && !/^(accounts?|login|signin|auth|sso|id)\./.test(host(t.url)) && free('stay') ? ['stay', 'Stay signed in', `Keeps you signed in to ${host(t.url)} after you quit, encrypted on this Mac. Otherwise you are signed out`] : t.locked && free('copy') ? ['copy', 'Allow copying', 'This site stopped you from selecting, copying or right-clicking. Click to allow it until you quit'] : t.wall && free('arch') && !/(^|\.)archive\.org$/.test(host(t.url)) ? ['arch', 'Archived copy', 'This page seems to be for subscribers. Click to ask the Internet Archive for a public copy (⌃⌘Y)'] : t.tongue && !t.lang && !turned.has(t.id) && free('lang') ? ['lang', 'Translate', `This page is in ${tongueOf(t.tongue)}. Click to translate it (⌃⌘L)`] : null;
+  const t = cur(), b = $('#offer'), key = k => k + ' ' + (k === 'again' ? host(t.url) : t.url), free = k => !passed.has(key(k));
+  const o = panel || !t.url || t.term || t.err ? null : t.login && free('key') ? ['key', 'Fill in password', 'Opens a box that Apple Passwords or 1Password can fill. Nothing is kept'] : t.out && free('again') ? ['again', 'Sign in again', `${host(t.url)} has signed you out. Click to go to its sign-in page; the box for Apple Passwords or 1Password opens by itself`] : t.locked && free('copy') ? ['copy', 'Allow copying', 'This site stopped you from selecting, copying or right-clicking. Click to allow it until you quit'] : t.wall && free('arch') && !/(^|\.)archive\.org$/.test(host(t.url)) ? ['arch', 'Archived copy', 'This page seems to be for subscribers. Click to ask the Internet Archive for a public copy (⌃⌘Y)'] : t.tongue && !t.lang && !turned.has(t.id) && free('lang') ? ['lang', 'Translate', `This page is in ${tongueOf(t.tongue)}. Click to translate it (⌃⌘L)`] : null;
   b.hidden = !o; if (!o) { b.dataset.o = ''; return; } if (b.dataset.o === key(o[0])) return; b.dataset.o = key(o[0]);
-  b.replaceChildren(icon(o[0] === 'stay' ? 'key' : o[0]), el('span', {}, o[1])); b.title = o[2] + '. Right-click for more'; b.ariaLabel = o[1];
-  b.onclick = () => { if (o[0] === 'key') return post('fillPass'); passed.add(key(o[0])); b.hidden = true; if (o[0] !== 'stay') return runTool(o[0]); const id = t.id; post('stay'); toast(`You stay signed in to ${host(t.url)}`, 'Undo', () => post('unstay', { tab: id })); };
-  b.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); pop(spot(b), [item('x', o[0] === 'stay' ? 'Not on this site' : 'Not on this page', () => { passed.add(key(o[0])); drawOffer(); }), o[0] === 'lang' && item('no', `Never for ${tongueOf(t.tongue)}`, () => { const was = t.tongue; passed.add(key('lang')); save({ noTranslate: { [was]: true } }); drawOffer(); toast(`Pages in ${tongueOf(was)} are left alone`, 'Undo', () => { passed.delete(key('lang')); save({ noTranslate: { [was]: false } }); drawOffer(); }); })], 240); };
+  b.replaceChildren(icon(o[0] === 'again' ? 'key' : o[0]), el('span', {}, o[1])); b.title = o[2] + '. Right-click for more'; b.ariaLabel = o[1];
+  b.onclick = () => { if (o[0] === 'key') return post('fillPass'); passed.add(key(o[0])); b.hidden = true; if (o[0] === 'again') { passed.delete(key('again')); b.dataset.o = ''; return post('again'); } runTool(o[0]); };
+  b.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); pop(spot(b), [item('x', o[0] === 'again' ? 'Not on this site' : 'Not on this page', () => { passed.add(key(o[0])); drawOffer(); }), o[0] === 'lang' && item('no', `Never for ${tongueOf(t.tongue)}`, () => { const was = t.tongue; passed.add(key('lang')); save({ noTranslate: { [was]: true } }); drawOffer(); toast(`Pages in ${tongueOf(was)} are left alone`, 'Undo', () => { passed.delete(key('lang')); save({ noTranslate: { [was]: false } }); drawOffer(); }); })], 240); };
+}
+// ---- the key: what happens to the sign-in on this site when the browser quits
+const keyState = t => panel || !t.url || t.term || t.err || t.out ? null : t.unsaved ? ['bad', 'Not saved', 'Your sign-in could not be saved on this Mac, so it lasts until you quit'] : t.kept ? ['kept', 'Kept', 'You stay signed in here after quitting'] : t.entered ? ['lost', 'Forgotten when you quit', 'Your sign-in here is forgotten when you quit'] : null;
+function drawKey() {
+  const t = cur(), b = $('#kept'), k = keyState(t); b.hidden = !k; if (!k) return; b.className = k[0]; b.title = k[2] + '. Click to change'; b.ariaLabel = k[2]; b.lastChild.textContent = k[1];
+}
+$('#kept').onclick = () => {
+  if (wasPop === 'kept') return closeMenu(); const t = cur(), k = keyState(t), h = mark?.site || host(t.url); if (!k) return;
+  pop(spot($('#kept')), [el('div.note', {}, k[2] + (t.kept && !t.unsaved ? `. Cookies and storage of ${h} are kept encrypted on this Mac.` : '.')),
+    t.kept ? item('no', `Forget ${h} when I quit`, () => { post('unstay', { text: h }); toast(`${h} is forgotten when you quit`, 'Undo', () => post('stay')); }) : item('ok', `Stay signed in to ${h}`, () => { post('stay'); toast(`You stay signed in to ${h}`, 'Undo', () => post('unstay', { text: h })); }),
+    item('key', 'Fill in password', () => post('fillPass'), '⇧⌘\\'), item('gear', 'All sites you stay signed in to', () => { show('settings'); setting('Stay signed in'); })], 300, 'kept');
+};
+// The question after a sign-in. Closing it leaves things as they are.
+const askedStay = new Set();
+function askStay() {
+  const t = cur(), q = t.ask; if (!q) for (const k of askedStay) if (k.startsWith(t.id + ' ')) askedStay.delete(k);
+  if (!q || panel || askedStay.has(t.id + ' ' + q.site) || !$('#pop').hidden || t.loading) return; askedStay.add(t.id + ' ' + q.site);
+  const say = yes => () => { closeMenu(); post(yes ? 'stayYes' : 'stayNo', { tab: t.id }); toast(yes ? `You stay signed in to ${q.site}` : `${q.site} is forgotten when you quit`); };
+  pop(spot($('#kept').hidden ? $('#star') : $('#kept')), [el('div.stayq', {}, icon('key'), el('b', {}, `Stay signed in to ${q.site}?`),
+    el('p', {}, q.kept ? 'Yes, unless you say no. Next time you open the browser, you will still be signed in.' : 'If you say yes, you will still be signed in the next time you open the browser.'),
+    q.also && el('p', {}, `You signed in through ${q.also}, so that is kept too, and its other sites will know you as well.`),
+    el('p.small', {}, 'Kept encrypted on this Mac. Anyone using this Mac under your account is signed in too.'),
+    el('div.two', {}, el('button.btn', { onclick: say(false) }, 'No, forget it'), el('button.btn.pri', { onclick: say(true) }, 'Yes, stay signed in')))], 340, 'stayq');
+  setTimeout(() => document.activeElement?.blur(), 90); // a key meant for the page is no answer
 }
 for (const e of [$('#strip'), $('#bar')]) {
   e.onmousedown = e => { if (!e.target.closest('.tab,button,form')) raw('drag'); };

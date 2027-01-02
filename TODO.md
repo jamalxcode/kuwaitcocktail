@@ -5,7 +5,7 @@ Open work, most useful first within each group. Finished work is in the [changel
 ## Next
 
 - [ ] Measure real models on longer tasks than the four of *Test my AIs*. Automated tests use a scripted stand-in.
-- [ ] See that YouTube and other real sites stay signed in across an update. The automatic test uses a page of its own.
+- [ ] See that YouTube and other real sites stay signed in after quitting and across an update. The automatic test uses a page of its own.
 - [ ] Fill in a real sign-in from Apple Passwords and from 1Password by hand.
 - [ ] Switch between desktops with a video playing and see that it is there at once. The automatic test covers the window instead.
 - [ ] Find a way to have AliExpress and Shein open in the chosen language. Both go by the country and ignore language cookies.

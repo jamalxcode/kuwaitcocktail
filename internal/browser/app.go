@@ -48,7 +48,11 @@ type tab struct {
 	Lang  string `json:"lang"` // translated into
 	Doze  bool   `json:"doze"` // asleep, for the interface
 
-	Entered bool `json:"entered"` // signed in here, which is forgotten on quitting; for the interface
+	// For the key in the address bar.
+	Entered bool     `json:"entered"` // signed in here, which is forgotten on quitting
+	Kept    bool     `json:"kept"`    // stays signed in here
+	Unsaved bool     `json:"unsaved"` // but it could not be written
+	Ask     *stayAsk `json:"ask"`     // whether to stay signed in
 
 	container   int // 0 until the first page is opened
 	from        int // the jar it had before an update
@@ -102,6 +106,7 @@ type App struct {
 	news     news
 	shield
 	saver
+	staying
 	rooms    rooms
 	icons    icons
 	pdf      pdf
@@ -162,6 +167,7 @@ func (a *App) Run() {
 	go func() {
 		for range time.Tick(20 * time.Second) {
 			a.Sweep(time.Now())
+			a.watchSignIns()
 			a.keepRooms()
 			a.Doze(time.Now())
 			a.Book.Clean()
@@ -214,7 +220,8 @@ func (a *App) push() {
 			for i, t := range l {
 				tabs[i] = *t
 				tabs[i].Doze = t.asleep
-				tabs[i].Entered = a.entered[t.container] && !t.Once && a.stays[privacy.Site(t.web)] == nil
+				kept := a.stays[privacy.Site(t.web)] != nil
+				tabs[i].Entered, tabs[i].Kept, tabs[i].Unsaved = a.entered[t.container] && !t.Once && !kept, kept && !t.Once, kept && a.unsaved
 			}
 			all = append(all, state{w.id, map[string]any{"tabs": tabs, "active": w.active, "mark": a.mark(a.get(w.active)), "panes": a.viewsOf(w), "windows": len(a.wins)}})
 		}
@@ -295,6 +302,9 @@ func (a *App) navigate(t *tab, url string) {
 			t.container, fresh = a.nextBox, true
 			if c != nil {
 				c.box = t.container
+				if c.Entered {
+					a.entered[t.container] = true
+				}
 			}
 		}
 		s := a.Store.Get()
@@ -391,6 +401,7 @@ func (a *App) closeTab(id int) {
 			if !t.Once {
 				a.leaving(t)
 			}
+			a.passOn(t)
 			if !a.dropUnused(t.container) && t.Once {
 				a.clean(t.container, t.sites)
 			}
@@ -451,7 +462,10 @@ func (a *App) Sweep(now time.Time) {
 				a.Host.RemoveSites(ctx, box, gone)
 			}
 		}
-		for _, s := range sites {
+		a.mu.Lock()
+		kept := a.inJar(sites)
+		a.mu.Unlock()
+		for _, s := range kept {
 			a.capture(ctx, box, s)
 		}
 		cancel()
@@ -490,6 +504,10 @@ func (a *App) Erase() {
 	clear(a.last)
 	clear(a.moved)
 	clear(a.entered)
+	clear(a.signing)
+	clear(a.again)
+	clear(a.not)
+	a.saveNot()
 	a.Secrets.Set(carryName, "")
 	a.saveStays()
 	a.dropIcons("")
@@ -667,6 +685,9 @@ func (a *App) onEvent(e platform.Event) {
 		a.played(t.ID, e.Data)
 	case platform.EvSignIn:
 		delete(a.public, t.container)
+		if host, ok := strings.CutPrefix(e.Data, "password:"); ok {
+			a.typedPassword(t, host)
+		}
 		if !a.entered[t.container] {
 			a.entered[t.container] = true
 			a.push()
@@ -1051,6 +1072,7 @@ func (a *App) handle(win int, raw string) {
 			return
 		}
 		t.typed, t.linked = c.On, false
+		delete(a.signing, t.ID) // somewhere else now
 		a.navigate(t, Resolve(c.Text, a.Store.Get().Search))
 		delete(a.public, t.container) // the user is using this tab now
 	case "open":

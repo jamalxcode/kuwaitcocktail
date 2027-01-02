@@ -22,6 +22,7 @@ type signs struct {
 	Wall   bool   `json:"wall"`   // asks for a subscription
 	Locked bool   `json:"locked"` // kept the user from copying
 	Login  bool   `json:"login"`  // has a place for a password
+	Out    bool   `json:"out"`    // offers to sign in although the user stays signed in there
 	told   string // the address this is about
 }
 
@@ -57,6 +58,7 @@ func (a *App) look(t *tab) {
 			Lang, Kind string
 			Wall       bool
 			Login      bool
+			Ident, Out bool // asks who the user is; has a way to sign in
 			Alts       map[string]string
 		}
 		go a.findIcon(context.Background(), id, url)
@@ -67,6 +69,12 @@ func (a *App) look(t *tab) {
 			s.Kind = ""
 		}
 		tongue := a.foreign(s.Lang)
+		if a.keeps(url) && !s.Out { // such a button may come late
+			time.Sleep(2 * time.Second)
+			if raw, err := a.Host.Call(ctx, id, 0, "about", map[string]any{}); err == nil {
+				json.Unmarshal([]byte(raw), &s)
+			}
+		}
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		if t := a.get(id); t != nil && t.web == url && t.Err == "" {
@@ -75,6 +83,11 @@ func (a *App) look(t *tab) {
 				return
 			}
 			t.Tongue, t.Page, t.Wall, t.Login = tongue, s.Kind, s.Wall, t.Login || s.Login
+			t.Out = s.Out && a.stays[privacy.Site(url)] != nil
+			a.signedIn(t, s.Login || s.Ident)
+			if s.Login || s.Ident {
+				a.openBox(t)
+			}
 			a.push()
 		}
 	}()

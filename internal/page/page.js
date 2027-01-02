@@ -284,8 +284,10 @@
     let wall = /"isAccessibleForFree"\s*:\s*"?false/i.test(ld);
     if (!wall) for (const e of document.querySelectorAll('[class*="paywall" i], [id*="paywall" i], [class*="regwall" i], [class*="subscribe" i], [class*="piano" i], [role=dialog], dialog')) { const r = e.getBoundingClientRect(); if (r.width > 200 && r.height > 80 && visible(e) && WALL.test((e.innerText || '').slice(0, 1500))) { wall = true; break; } }
     const alts = {}; for (const l of [...document.querySelectorAll('link[rel~=alternate][hreflang]')].slice(0, 200)) if (/^https:/.test(l.href)) alts[l.hreflang.toLowerCase()] ||= l.href;
-    return { lang: tongue(), kind, wall, alts, login: fields.some(e => e.type === 'password') };
+    return { lang: tongue(), kind, wall, alts, login: fields.some(e => e.type === 'password'), ident: fields.length < 4 && fields.some(e => /username|webauthn/.test(e.autocomplete || '') || /^(identifier|loginfmt|username|login|userid|user)$/i.test(e.name)), out: !!wayIn() };
   }
+  // What takes the user to signing in.
+  const wayIn = () => [...document.querySelectorAll('a[href], button, [role=button]')].slice(0, 3000).find(e => /^(sign ?in|log ?in|تسجيل الدخول|دخول)$/i.test((e.innerText || e.getAttribute('aria-label') || '').trim()) && visible(e));
   // Where the user selected text, for the small bubble. Only real selections count, and the
   // words themselves stay here until something in the bubble is pressed.
   let shown = false, pickT = 0;
@@ -348,9 +350,9 @@
 
   addEventListener('click', () => { clickSeen = true; }, true);
   // After a sign-in, a page the AI opened is no longer what anyone could see.
-  const signin = () => webkit.messageHandlers.kc.postMessage('signin');
-  addEventListener('input', e => { const t = e.composedPath()[0]; if (t?.tagName === 'INPUT' && isSecret(t)) signin(); }, true);
-  addEventListener('submit', e => { if ([...(e.target.elements || [])].some(x => x.tagName === 'INPUT' && isSecret(x) && x.value)) signin(); }, true);
+  const signin = pass => webkit.messageHandlers.kc.postMessage(pass ? 'password' : 'signin');
+  addEventListener('input', e => { const t = e.composedPath()[0]; if (t?.tagName === 'INPUT' && isSecret(t)) signin(t.type === 'password'); }, true);
+  addEventListener('submit', e => { const l = [...(e.target.elements || [])].filter(x => x.tagName === 'INPUT' && isSecret(x) && x.value); if (l.length) signin(l.some(x => x.type === 'password')); }, true);
 
   let out = null, quiet = false; // the video in a window of its own; we took it back ourselves
   const say = s => webkit.messageHandlers.kc.postMessage(s);
@@ -764,6 +766,7 @@
       v.webkitSetPresentationMode('picture-in-picture');
     },
     // Puts a sign-in where it belongs. Only the browser's own sheet calls this.
+    enter() { const e = wayIn(); e?.click(); return !!e; },
     login({ user, pass, host }) {
       if (location.host.replace(/:\d+$/, '') !== host) return 'none';
       const all = [], dig = r => { for (const e of r.querySelectorAll('*')) { if (e.tagName === 'INPUT') all.push(e); if (e.shadowRoot) dig(e.shadowRoot); } }; dig(document);

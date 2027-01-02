@@ -40,6 +40,14 @@ func (a *App) fillPassword(win int) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
+	a.mu.Lock()
+	busy := a.filling
+	a.filling = true
+	a.mu.Unlock()
+	if busy {
+		return
+	}
+	defer func() { a.mu.Lock(); a.filling = false; a.mu.Unlock() }()
 	s, err := a.Host.FillPassword(ctx, id)
 	if err != nil {
 		a.toWin(win, "notice", "Nothing was filled in: "+err.Error())

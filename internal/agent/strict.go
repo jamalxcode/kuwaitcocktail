@@ -10,7 +10,7 @@ import (
 
 // On banks, payment services and email the AI asks before every action, whatever
 // the approval setting says: a mistake there is costly and hard to undo.
-var strictSites = map[string]bool{}
+var strictSites, mailSites = map[string]bool{}, map[string]bool{}
 
 func init() {
 	for _, s := range strings.Fields(`
@@ -22,12 +22,26 @@ func init() {
 		proton.me protonmail.com fastmail.com zoho.com gmx.com gmx.net mail.com mail.ru tutanota.com tuta.com hey.com hotmail.com`) {
 		strictSites[s] = true
 	}
+	for _, s := range strings.Fields(`proton.me protonmail.com fastmail.com zoho.com gmx.com gmx.net mail.com mail.ru tutanota.com tuta.com hey.com hotmail.com`) {
+		mailSites[s] = true
+	}
 }
 
 var (
 	strictHost = regexp.MustCompile(`(^|[.-])(web|e|my)?(mail|email|bank|banking|ebanking|netbank)\d*[.-]|bank\.[a-z.]+$|^outlook\.|(^|\.)bank$`)
+	bankHost   = regexp.MustCompile(`(^|[.-])(web|e|my)?(bank|banking|ebanking|netbank)\d*[.-]|bank\.[a-z.]+$|(^|\.)bank$`)
 	strictPath = regexp.MustCompile(`^/(mail|webmail|owa|email)(/|$)`)
 )
+
+// Bank reports whether an address is a bank's or a payment service's.
+func Bank(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return false
+	}
+	s := privacy.Site(raw)
+	return strictSites[s] && !mailSites[s] || bankHost.MatchString(strings.ToLower(u.Hostname()))
+}
 
 func strict(raw string) bool {
 	u, err := url.Parse(raw)

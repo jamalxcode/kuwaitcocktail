@@ -128,9 +128,12 @@ func live(urls []string, out string) {
 						Total            int
 					}
 					err := b.Call(ctx, id, 0, "snapshot", map[string]any{"max": 400000}, &s)
-					var x struct{ Lang, Kind string }
+					var x struct {
+						Lang, Kind        string
+						Login, Ident, Out bool
+					}
 					b.Call(ctx, id, 0, "about", map[string]any{}, &x)
-					fmt.Printf("%2d %-5s %4.1fs %6d %-8s %q %s %v\n", i, x.Lang, took.Seconds(), s.Total, x.Kind, s.Title, s.URL, err)
+					fmt.Printf("%2d %-5s %4.1fs %6d %-8s %q %s %v asks for a password: %v, a name: %v, offers to sign in: %v\n", i, x.Lang, took.Seconds(), s.Total, x.Kind, s.Title, s.URL, err, x.Login, x.Ident, x.Out)
 					os.WriteFile(fmt.Sprintf("%s/live-%d.txt", out, i), []byte(s.Text), 0o644)
 					shot(host, id, fmt.Sprintf("%s/live-%d.jpg", out, i))
 				})
@@ -336,8 +339,10 @@ func main() {
 		fmt.Println(err)
 		os.Exit(1)
 	}
-	left, _ := os.ReadFile(os.Getenv("KC_LEFT")) // by an update
-	app := browser.New(host, st, memory{"openrouter": "sk-test-not-a-real-key", "update": string(left)}, api.URL)
+	left, _ := os.ReadFile(os.Getenv("KC_LEFT")) // by an earlier start
+	secrets := memory{"openrouter": "sk-test-not-a-real-key"}
+	json.Unmarshal(left, &secrets)
+	app := browser.New(host, st, secrets, api.URL)
 	ready, done := make(chan bool, 1), make(chan bool, 4)
 	app.OnUIReady = func() { ready <- true }
 	emit := app.Agent.Emit
@@ -429,8 +434,8 @@ func main() {
 			}
 			r := &rig{app, host, st, ui, peek, say, lastSent, done, front, shop.URL, out}
 			step = len(script) - 1
-			if p == "restart" || p == "restarted" {
-				map[string]func(*rig){"restart": restartChecks, "restarted": restartedChecks}[p](r)
+			if do := map[string]func(*rig){"restart": restartChecks, "restarted": restartedChecks, "restart-quit": reopenedChecks}[p]; do != nil {
+				do(r)
 				return
 			}
 			if os.Getenv("KC_PART") == "cover" {

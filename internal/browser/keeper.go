@@ -54,6 +54,7 @@ func (a *App) openKeeper() {
 	}
 	load(staysName, &a.stays)
 	a.openRooms()
+	a.openStaying()
 	if a.stays == nil {
 		a.stays = map[string][]platform.Cookie{}
 	}
@@ -98,11 +99,24 @@ func (a *App) persist(name string, value func() string) {
 		a.saveMu.Lock()
 		defer a.saveMu.Unlock()
 		v := value()
+		note := func(bad bool) { // for the key in the address bar
+			if name == staysName || name == roomsName {
+				a.mu.Lock()
+				if a.unsaved != bad {
+					a.unsaved = bad
+					a.push()
+				}
+				a.mu.Unlock()
+			}
+		}
 		if a.shut[name] && v != "" {
+			note(true)
 			a.toUI("notice", "Something saved earlier could not be opened, so this is only kept until you quit. Erase everything to start over.")
 			return
 		}
-		if err := a.Secrets.Set(name, v); err != nil {
+		err := a.Secrets.Set(name, v)
+		note(err != nil)
+		if err != nil {
 			a.toUI("notice", "This could not be encrypted on this Mac, so it is only kept until you quit.")
 		} else if v == "" {
 			delete(a.shut, name)
@@ -186,6 +200,9 @@ func (a *App) capture(ctx context.Context, box int, site string) {
 	if err != nil || slices.Equal(now, kept) {
 		return
 	}
+	if len(now) == 0 && !a.onIn(box, site) { // it was never open here
+		return
+	}
 	a.mu.Lock()
 	if a.stays[site] == nil { // turned off in the meantime
 		a.mu.Unlock()
@@ -250,4 +267,11 @@ func (a *App) drop(box int) {
 		a.capture(ctx, box, site)
 		a.Host.DropContainer(box)
 	}()
+}
+
+// onIn reports whether a tab of a jar is on a site.
+func (a *App) onIn(box int, site string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.ContainsFunc(a.tabs, func(t *tab) bool { return t.container == box && privacy.Site(t.web) == site }) || a.last[box] == site
 }
