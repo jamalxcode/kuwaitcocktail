@@ -176,14 +176,14 @@ function drawSent() {
   const s = ledger.reduce((a, e) => a + e.bytes, 0), c = ledger.reduce((a, e) => a + e.cost, 0), since = money ? Math.max(0, c - money.at) : 0, d = n => usd(n) || '$0';
   const month = money ? money.month + since : 0, left = money?.left != null ? money.left - since : Infinity, near = key.set && (S?.taskLimit > 0 && task >= S.taskLimit * .6 || S?.monthLimit > 0 && month >= S.monthLimit * .8 || left < 1), all = near || task >= .1 || $('#sent').matches(':hover, :focus-visible') || sentOpen;
   $('#sent').classList.toggle('near', !!near);
-  $('#sent').textContent = !key.set || !s ? 'Nothing has been sent this session' : !all ? 'What was sent, and what it cost' : ['Task ' + d(task), money ? `Spent ${d(money.month + since)} this month` : `Spent ${d(c)} this session`, money?.left != null && `${money.left - since < 0 ? '$0' : '$' + (money.left - since).toFixed(2)} left`].filter(Boolean).join(' · ');
-  $('#sent').title = `${kb(s)} sent to OpenRouter this session, ${d(c)}. Click for the privacy ledger`;
+  $('#sent').textContent = !s ? 'Nothing has been sent this session' : !all ? 'What was sent, and what it cost' : ['Task ' + d(task), money ? `Spent ${d(money.month + since)} this month` : `Spent ${d(c)} this session`, money?.left != null && `${money.left - since < 0 ? '$0' : '$' + (money.left - since).toFixed(2)} left`].filter(Boolean).join(' · ');
+  $('#sent').title = `${kb(s)} sent this session, ${d(c)}. Click for the privacy ledger`;
 }
 
 $('#grip').onpointerdown = e => {
   $('#grip').setPointerCapture(e.pointerId);
   $('#grip').onpointermove = m => { width = Math.round(Math.min(720, innerWidth - 440, Math.max(320, innerWidth - m.clientX - 2 - parseFloat($('#side').style.right)))); layout(); };
-  $('#grip').onpointerup = () => { $('#grip').onpointermove = null; save({ sidebarWidth: width }); };
+  $('#grip').onpointerup = $('#grip').onpointercancel = () => { $('#grip').onpointermove = null; save({ sidebarWidth: width }); };
 };
 let toastT; function toast(t, label, f) { const e = $('#toast'); e.replaceChildren(...[t, label && el('button', { onclick: () => { e.hidden = true; f(); } }, label)].filter(Boolean)); e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => e.hidden = true, label ? 8000 : 4000); }
 

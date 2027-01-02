@@ -492,6 +492,9 @@ func (b *Book) Merge(raw string) (added int, err error) {
 	b.change(func() bool {
 		have := b.have()
 		for _, it := range o.d.Items {
+			if it.Kind == Auto && b.never(it.Site) { // the user said no to these
+				continue
+			}
 			if k := Key(it.URL); web(it.URL) && !have[k] {
 				have[k] = true
 				b.d.Items = append(b.d.Items, it)

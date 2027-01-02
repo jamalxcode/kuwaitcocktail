@@ -294,14 +294,19 @@ func (a *App) findPictures(ctx context.Context, t tab) []picture {
 }
 
 // savePicture gets the largest version that is really there, and asks where to put it.
-func (a *App) savePicture(id int) {
+func (a *App) savePicture(win, id int) {
 	a.mu.Lock()
-	i := slices.IndexFunc(a.pictures, func(p picture) bool { return p.ID == id })
+	w := a.wins[win]
+	if w == nil {
+		a.mu.Unlock()
+		return
+	}
+	i := slices.IndexFunc(w.pictures, func(p picture) bool { return p.ID == id })
 	if i < 0 {
 		a.mu.Unlock()
 		return
 	}
-	p := a.pictures[i]
+	p := w.pictures[i]
 	a.mu.Unlock()
 	a.toUI("notice", "Looking for the full-size picture…")
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
@@ -344,7 +349,7 @@ func (a *App) extraCommand(win int, cmd string, id int) bool {
 	case "archive":
 		go a.archived(win)
 	case "pictureSave":
-		go a.savePicture(id)
+		go a.savePicture(win, id)
 	case "freeCopy": // on this site, until the browser is closed
 		a.mu.Lock()
 		t := a.get(a.wins[win].active)

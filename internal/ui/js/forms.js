@@ -15,12 +15,14 @@ function openForm(m, keep = spec?.kind === m.kind ? typed() : {}) {
       const l = Array.isArray(was) ? was.filter(x => x.data.startsWith('data:' + f.accept.replace('*', ''))).slice(0, f.max) : [], row = el('div.files');
       const draw = () => row.replaceChildren(...l.map((x, i) => el('span', {}, x.data.startsWith('data:image') ? el('img', { src: x.data, alt: '' }) : null, x.name, el('button', { type: 'button', ariaLabel: 'Remove ' + x.name, onclick: () => { l.splice(i, 1); draw(); } }, icon('x')))),
         l.length < f.max ? el('button.btn', { type: 'button', onclick: () => inp.click() }, l.length ? 'Add' : 'Choose file') : '', l.length < f.max && f.accept === 'audio/*' ? el('button.btn', { type: 'button', onclick: () => { recTo = box; post('mic', { text: recOn ? 'file' : 'start' }); } }, 'Record') : '');
-      const take = files => { for (const x of files) {
-        if (l.length >= f.max) { toast(`At most ${f.max} here`); break; }
+      let after = Promise.resolve(); // one choice after the other, and each in its own order
+      const take = files => { const good = []; for (const x of files) {
+        if (l.length + good.length >= f.max) { toast(`At most ${f.max} here`); break; }
         if (x.size > 25 << 20) { toast(x.name + ' is larger than 25 MB'); continue; }
         if (!x.type.startsWith(f.accept.replace('*', ''))) { toast(x.name + ' is not the right kind of file'); continue; }
-        const r = new FileReader(); r.onload = () => { if (l.length < f.max) { l.push({ name: x.name || 'Pasted picture', data: r.result }); draw(); cost(); } }; r.readAsDataURL(x);
-      } };
+        good.push(new Promise(ok => { const r = new FileReader(); r.onload = () => ok({ name: x.name || 'Pasted picture', data: r.result }); r.onerror = () => { toast(x.name + ' could not be read'); ok(null); }; r.readAsDataURL(x); }));
+      }
+        after = after.then(() => Promise.all(good)).then(got => { for (const x of got) if (x && l.length < f.max) l.push(x); draw(); cost(); }); };
       const inp = el('input', { type: 'file', accept: f.accept, multiple: f.max > 1, hidden: true, onchange: () => { take(inp.files); inp.value = ''; } });
       draw(); get[f.name] = () => l; box = el('div.fl', { role: 'group', ariaLabel: f.label }, name, row, inp, note()); box.put = x => { if (l.length >= f.max) l.pop(); l.push(x); draw(); cost(); }; box.take = take; box.accept = f.accept.replace('*', '');
       if (f.accept === 'image/*') pics ??= { add(x) { if (l.length >= f.max) l.pop(); l.push(x); draw(); } };

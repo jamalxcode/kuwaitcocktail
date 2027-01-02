@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"mime"
 	"net"
 	"net/http"
@@ -39,7 +40,6 @@ type found struct {
 
 // saver holds what is being saved from pages. Guarded by App.mu.
 type saver struct {
-	clips   []found // found last
 	nextDL  int
 	jobs    map[int]*job
 	playing *capture
@@ -144,7 +144,9 @@ func (a *App) findMedia(win int) {
 		l[i].ID = i
 	}
 	a.mu.Lock()
-	a.clips, a.pictures = l, pics
+	if w := a.wins[win]; w != nil {
+		w.clips, w.pictures = l, pics
+	}
 	busy := a.playing != nil
 	a.mu.Unlock()
 	if l == nil {
@@ -177,13 +179,14 @@ func extOf(src string) string {
 }
 
 // saveMedia asks where, then saves one of the clips found, as it is or only its sound.
-func (a *App) saveMedia(id int, sound bool) {
+func (a *App) saveMedia(win, id int, sound bool) {
 	a.mu.Lock()
-	if id < 0 || id >= len(a.clips) {
+	w := a.wins[win]
+	if w == nil || id < 0 || id >= len(w.clips) {
 		a.mu.Unlock()
 		return
 	}
-	c := a.clips[id]
+	c := w.clips[id]
 	a.mu.Unlock()
 	ext := ".mp4"
 	if sound {
@@ -744,6 +747,7 @@ func (a *App) newJob(to string, stop context.CancelFunc) int {
 	if a.jobs == nil {
 		a.jobs, a.nextDL = map[int]*job{}, 1000000
 	}
+	maps.DeleteFunc(a.jobs, func(n int, j *job) bool { return j.over && a.loads[n] == nil }) // cleared from the list
 	a.nextDL++
 	a.jobs[a.nextDL] = &job{stop: stop, path: to}
 	a.count()
@@ -776,7 +780,7 @@ func (a *App) mediaCommand(win int, cmd string, id int, text string, on bool) bo
 	case "float":
 		go a.float(win)
 	case "mediaSave":
-		go a.saveMedia(id, on)
+		go a.saveMedia(win, id, on)
 	case "record":
 		go a.record(win, id == 1, on)
 	case "recordStop":

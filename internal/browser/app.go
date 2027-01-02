@@ -125,7 +125,6 @@ type App struct {
 	swapped  map[string]bool // sites whose front page was changed to the user's language
 	stories  []start.Story   // headlines on the start page
 	briefing bool
-	pictures []picture // found last
 	madeMu   sync.Mutex
 	made     made
 	talk     talk
@@ -582,19 +581,17 @@ func (a *App) Erase() {
 	a.saveRooms()
 	a.pdf = pdf{}
 	clear(a.freed)
-	a.pictures, a.bookWas = nil, ""
+	a.bookWas = ""
 	for _, h := range a.traps.Allowed() {
 		a.traps.Disallow(h)
 	}
 	a.traps.Forget()
 	clear(a.new)
 	a.forgetRecent(func(recentPage) bool { return true })
-	if a.news.stop != nil {
-		a.news.stop()
-	}
-	a.news = news{round: a.news.round + 1} // what is still on its way is not taken
+	a.stopNews()
+	a.news = news{round: a.news.round}
 	a.saveNews()
-	a.clips = nil
+	a.window.clips, a.window.pictures = nil, nil
 	a.saveShield()
 	a.show()
 	a.mu.Unlock()
@@ -1067,29 +1064,7 @@ func (a *App) handle(win int, raw string) {
 		if err := a.Store.Update(func(s *settings.Settings) { json.Unmarshal(c.Value, s) }); err != nil {
 			a.toUI("notice", "Settings could not be saved: "+err.Error())
 		}
-		a.sendSettings()
-		go a.listsChanged(was)
-		if !a.Store.Get().AutoBookmarks {
-			a.Book.ForgetVisits()
-		}
-		if was.LearnUse && !a.Store.Get().LearnUse {
-			a.habits.Forget()
-			a.saveStart()
-		}
-		a.mu.Lock()
-		if now := a.Store.Get(); was.News != now.News || was.StartStill["keep"] != now.StartStill["keep"] {
-			a.saveNews()
-		}
-		if was.KeepRecent != a.Store.Get().KeepRecent {
-			a.saveRecent()
-		}
-		a.keepTabs()
-		if how := a.Store.Get().SiteIcons; how != was.SiteIcons {
-			if clear(a.icons.tried); how == "off" {
-				a.dropIcons("")
-			}
-		}
-		a.mu.Unlock()
+		a.settingsChanged(was)
 		return
 	}
 
@@ -1558,4 +1533,34 @@ func (c control) AnswerDialog(id int, ok bool, text string) {
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
+}
+
+// settingsChanged does what new settings ask for. It must not hold mu.
+func (a *App) settingsChanged(was settings.Settings) {
+	a.sendSettings()
+	go a.listsChanged(was)
+	if !a.Store.Get().AutoBookmarks {
+		a.Book.ForgetVisits()
+	}
+	if was.LearnUse && !a.Store.Get().LearnUse {
+		a.habits.Forget()
+		a.saveStart()
+	}
+	a.mu.Lock()
+	if now := a.Store.Get(); was.News != now.News || was.StartStill["keep"] != now.StartStill["keep"] {
+		a.saveNews()
+	}
+	if now := a.Store.Get(); !now.News && was.News || now.StartStill["pics"] && !was.StartStill["pics"] && !a.news.busy {
+		a.stopNews()
+	}
+	if was.KeepRecent != a.Store.Get().KeepRecent {
+		a.saveRecent()
+	}
+	a.keepTabs()
+	if how := a.Store.Get().SiteIcons; how != was.SiteIcons {
+		if clear(a.icons.tried); how == "off" {
+			a.dropIcons("")
+		}
+	}
+	a.mu.Unlock()
 }

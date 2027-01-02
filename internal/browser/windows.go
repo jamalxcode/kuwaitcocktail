@@ -12,18 +12,20 @@ import (
 // window is one browser window: which of its tabs are on screen, and how. App embeds
 // the one in use, so a.active means the active tab there. Guarded by App.mu.
 type window struct {
-	id      int
-	active  int
-	panes   []int // tabs on screen, by place
-	front   int   // the one in use when they were last arranged
-	big     bool  // the one in use fills the area for now
-	lone    bool  // the active tab is shown alone, as tabs that stay have every place
-	sized   sizes // what the user made of the layout
-	overlay bool  // settings or ledger cover the page
-	popover bool  // a menu is open over the page
-	waiting bool  // restored from last time, not opened yet
-	term    bool  // its interface has the terminal emulator
-	shown   string
+	id       int
+	active   int
+	panes    []int // tabs on screen, by place
+	front    int   // the one in use when they were last arranged
+	big      bool  // the one in use fills the area for now
+	lone     bool  // the active tab is shown alone, as tabs that stay have every place
+	sized    sizes // what the user made of the layout
+	overlay  bool  // settings or ledger cover the page
+	popover  bool  // a menu is open over the page
+	waiting  bool  // restored from last time, not opened yet
+	term     bool  // its interface has the terminal emulator
+	shown    string
+	clips    []found // video and sound its menu lists
+	pictures []picture
 }
 
 // mine lists the tabs of the window in use. Call with mu held.

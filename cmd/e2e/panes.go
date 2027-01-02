@@ -187,4 +187,39 @@ func panesChecks(r *rig) {
 		wait(300)
 		check(r.st.Get().Search == "list 911 911", "the list is cleared in every window", w, r.st.Get().Search)
 	}
+
+	// A tab let go by the system stays where it is.
+	r.host.EvalIn(1, "post('new')")
+	wait(500)
+	r.host.EvalIn(1, `(() => { const l = [...document.querySelectorAll('#tabs .tab')], at = e => { const b = e.getBoundingClientRect(); return { bubbles: true, clientX: b.left + 20, clientY: b.top + 9 } };
+		window.was = tabs.map(t => t.id).join(); l[0].dispatchEvent(new PointerEvent('pointerdown', at(l[0]))); dispatchEvent(new PointerEvent('pointercancel', at(l[0]))); dispatchEvent(new PointerEvent('pointermove', { ...at(l.at(-1)), clientX: 900 })); save({ search: 'same ' + (l.length > 1) + (was === tabs.map(t => t.id).join()) }) })()`)
+	wait(300)
+	check(r.st.Get().Search == "same truetrue", "a tab drag that is broken off moves nothing", r.st.Get().Search)
+
+	// Files keep their order, also when the first is the largest.
+	in1 := func(js string) string {
+		r.host.EvalIn(1, "save({ search: 'x' + ("+js+") })")
+		wait(300)
+		return r.st.Get().Search[1:]
+	}
+	r.host.EvalIn(1, `openForm({ id: 'a/b', name: 'B', kind: 'video', fields: [{ name: 'pics', label: 'Pictures', type: 'files', accept: 'image/*', max: 4 }] });
+		{ const f = (n, size) => new File([new Uint8Array(size)], n + '.png', { type: 'image/png' }), give = (...l) => $('#form').onpaste({ clipboardData: { files: l }, preventDefault() {} }); give(f(1, 2e7), f(2, 5)); give(f(3, 1e7), f(4, 5), f(5, 5)) }`)
+	wait(1500)
+	got := in1("typed().pics.map(x => x.name[0]).join('')")
+	check(got == "1234", "files stay in the order they were given", got)
+
+	got = in1("(() => { const k = key, l = ledger; key = { set: false }; ledger = [{ bytes: 500, cost: .01 }]; drawSent(); const t = $('#sent').textContent; key = k; ledger = l; drawSent(); return t })()")
+	check(got != "" && !strings.Contains(got, "Nothing"), "what was sent is told without a key too", got)
+	r.host.EvalIn(1, "show('settings'); bkPw.value = bkPw2.value = '🔒'.repeat(5); [...document.querySelectorAll('#page button')].find(b => b.textContent === 'Save backup').click()")
+	wait(200)
+	got = in1("$('#toast').textContent + bkPw.value.length")
+	check(strings.Contains(got, "at least 10") && strings.HasSuffix(got, "10"), "five signs are not ten", got)
+
+	// Erasing leaves nothing that was being written or handed on.
+	r.host.EvalIn(1, "ta.value = 'a draft'; fi.value = 'words'; handoff = { kind: 'image', text: 'secret' }; making = { kind: 'image' }")
+	wait(100)
+	r.host.EvalIn(1, "post('erase')")
+	wait(1200)
+	got = in1("[ta.value, fi.value, bkPw.value, handoff, making, !!spec].join()")
+	check(got == ",,,,,false", "erasing takes drafts and waiting files too", got)
 }

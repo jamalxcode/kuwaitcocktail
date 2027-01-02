@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/jamalxcode/kuwaitcocktail/internal/bookmarks"
-	"github.com/jamalxcode/kuwaitcocktail/internal/settings"
 )
 
 // A backup is for moving to another Mac. What this Mac keeps is locked to its Secure
@@ -106,14 +105,23 @@ func (a *App) restore(password string, file []byte) (added int, err error) {
 	if err := json.Unmarshal(plain, &d); err != nil {
 		return 0, err
 	}
+	// Everything that can go wrong comes first, so that a failure changes nothing.
+	if _, err := bookmarks.Load(d.Bookmarks); err != nil {
+		return 0, errors.New("The bookmarks in this backup can’t be read. Nothing was changed")
+	}
+	was := a.Store.Get()
+	s, err := a.Store.Get().Restored(d.Settings)
+	if err != nil {
+		return 0, errors.New("The settings in this backup can’t be read. Nothing was changed")
+	}
+	s.LastCheck, s.Latest, s.Toured = was.LastCheck, was.Latest, true
+	if err := a.Store.Replace(s); err != nil {
+		return 0, fmt.Errorf("Nothing was restored, because the settings could not be saved: %w", err)
+	}
+	a.settingsChanged(was)
 	if added, err = a.Book.Merge(d.Bookmarks); err != nil {
 		return 0, err
 	}
-	now := a.Store.Get()
-	err = a.Store.Update(func(s *settings.Settings) {
-		json.Unmarshal(d.Settings, s)
-		s.LastCheck, s.Latest, s.Toured = now.LastCheck, now.Latest, true
-	})
 	a.habits.Merge(d.Start)
 	a.saveStart()
 	a.mu.Lock()
@@ -150,7 +158,6 @@ func (a *App) backupCommand(cmd, password string, value json.RawMessage) bool {
 				a.toUI("notice", err.Error())
 				return
 			}
-			a.sendSettings()
 			a.sendBook()
 			a.sendStart()
 			a.mu.Lock()

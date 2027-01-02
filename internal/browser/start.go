@@ -245,6 +245,18 @@ func (a *App) brief(win int, lang string, ok agent.Consent) {
 	}
 }
 
+// stopNews ends what is being fetched; what still arrives is not taken. Call with mu held.
+func (a *App) stopNews() {
+	if a.news.stop != nil {
+		a.news.stop()
+	}
+	if a.news.busy {
+		a.news.tried = time.Time{} // turned on again, it starts over
+	}
+	a.news.stop, a.news.busy, a.news.pics = nil, false, nil
+	a.news.round++
+}
+
 var fetchNews, fetchPictures = start.Fetch, start.Pictures
 
 // readNews fetches the headlines if they are old, or now if the user asked. Builds
@@ -283,7 +295,7 @@ func (a *App) readNews(now bool) {
 	}
 	a.Ledger.Finish(id, status, 0, 0)
 	a.mu.Lock()
-	if a.news.round != round { // erased meanwhile
+	if a.news.round != round { // erased or turned off meanwhile
 		a.mu.Unlock()
 		return
 	}

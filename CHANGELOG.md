@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.18.2 – 2027-01-02
+
+- **Erase everything** also clears a message you had not sent, a file waiting to go to another AI, and what was typed in the search boxes.
+- With several windows, *Save video* and *Save picture* always save what that window's menu shows.
+- **Restoring a backup** changes nothing if the backup can't be read or the settings can't be saved. Settings are replaced whole, with nothing left from before, and take effect at once. Sites you excluded from automatic bookmarks stay excluded.
+- Turning the news off stops headlines and pictures that are on their way.
+- Files given to an AI stay in the order you chose them.
+- A tab drag that is broken off no longer goes on moving tabs, and the same for the width of the assistant.
+- The line under the assistant tells what was sent also after the key is removed.
+- Ended downloads that were cleared from the list take no memory any more. A backup password is counted in characters, also with emoji.
+
 ## 0.18.1 – 2027-01-02
 
 - **Erase everything** now also stops a recording and anything being saved as it plays. What was recorded so far is saved where you chose; unfinished saves are deleted.

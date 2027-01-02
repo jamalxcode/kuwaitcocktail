@@ -265,7 +265,48 @@ func (st *Store) Update(f func(*Settings)) error {
 	defer st.mu.Unlock()
 	f(&st.s)
 	st.s.fix()
-	b, err := json.MarshalIndent(st.s, "", "  ")
+	return st.write(st.s)
+}
+
+// Restored is these settings with those of a backup in their place. What the backup does
+// not know stays; a list it knows is taken whole, without entries left from before.
+func (s Settings) Restored(raw []byte) (Settings, error) {
+	var has map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &has); err != nil {
+		return s, err
+	}
+	for name, at := range map[string]*map[string]bool{"lists": &s.Lists, "newsOff": &s.NewsOff, "startOff": &s.StartOff, "startStill": &s.StartStill, "seen": &s.Seen, "noTranslate": &s.NoTranslate} {
+		if has[name] != nil {
+			*at = map[string]bool{}
+		}
+	}
+	if has["tools"] != nil {
+		s.Tools = map[string]int{}
+	}
+	if has["slots"] != nil {
+		s.Slots = map[string]string{}
+	}
+	if has["ais"] != nil {
+		s.AIs = nil
+	}
+	err := json.Unmarshal(raw, &s)
+	return s, err
+}
+
+// Replace takes other settings, or changes nothing if they can't be saved.
+func (st *Store) Replace(s Settings) error {
+	s.fix()
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if err := st.write(s); err != nil {
+		return err
+	}
+	st.s = s
+	return nil
+}
+
+func (st *Store) write(s Settings) error {
+	b, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
 		return err
 	}

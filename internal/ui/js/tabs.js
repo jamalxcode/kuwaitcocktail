@@ -34,7 +34,8 @@ function drawTabs() {
         if (Math.abs(m.clientX - ev.clientX) > 12 && to !== now && now >= 0) { tabs.splice(to, 0, tabs.splice(now, 1)[0]); drawTabs(); post('move', { tab: t.id, value: to }); }
       };
       addEventListener('pointermove', move);
-      addEventListener('pointerup', () => removeEventListener('pointermove', move), { once: true });
+      const end = () => { removeEventListener('pointermove', move); for (const k of ENDS) removeEventListener(k, end); };
+      addEventListener('pointerup', end); addEventListener('pointercancel', end);
     };
     return h ? [h, e] : [e];
   }));
