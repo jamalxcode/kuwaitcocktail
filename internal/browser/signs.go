@@ -21,6 +21,7 @@ type signs struct {
 	Page   string `json:"page"`   // article, shop, form, video or pdf; "" for the rest
 	Wall   bool   `json:"wall"`   // asks for a subscription
 	Locked bool   `json:"locked"` // kept the user from copying
+	Login  bool   `json:"login"`  // has a place for a password
 	told   string // the address this is about
 }
 
@@ -55,6 +56,8 @@ func (a *App) look(t *tab) {
 		var s struct {
 			Lang, Kind string
 			Wall       bool
+			Login      bool
+			Alts       map[string]string
 		}
 		go a.findIcon(context.Background(), id, url)
 		if raw, err := a.Host.Call(ctx, id, 0, "about", map[string]any{}); err != nil || json.Unmarshal([]byte(raw), &s) != nil {
@@ -67,7 +70,11 @@ func (a *App) look(t *tab) {
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		if t := a.get(id); t != nil && t.web == url && t.Err == "" {
-			t.Tongue, t.Page, t.Wall = tongue, s.Kind, s.Wall
+			if u := a.swap(t, s.Lang, s.Alts); u != "" {
+				a.navigate(t, u)
+				return
+			}
+			t.Tongue, t.Page, t.Wall, t.Login = tongue, s.Kind, s.Wall, t.Login || s.Login
 			a.push()
 		}
 	}()

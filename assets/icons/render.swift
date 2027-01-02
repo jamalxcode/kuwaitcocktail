@@ -278,6 +278,18 @@ func make(_ name: String) -> (SCNNode, V) {
         n.addChildNode(node(solid(bez(p), 0.8, 0.26), gloss(0xb9a2ff)))
         for x in [-0.36, 0.36] as [CGFloat] { let e = node(SCNSphere(radius: 0.18), gloss(0x1b1236), V(x, 0.35, 0.4)); e.scale = V(1, 1.35, 0.6); n.addChildNode(e) }
         return (n, V(0.05, -0.35, 0))
+    case "gram": // a paper plane on a blue disc
+        n.addChildNode(node(cyl(1.5, 0.42), gloss(0x2a9fe0), V(0, 0, 0), V(half, 0, 0)))
+        n.addChildNode(node(solid(poly([(-1.0, -0.02), (0.98, 0.82), (0.62, -0.88), (0.06, -0.46), (-0.3, -0.16), (0.62, 0.52), (-0.5, -0.2)]), 0.12, 0.03), gloss(0xffffff), V(-0.02, 0, 0.3)))
+        n.addChildNode(node(solid(poly([(-0.5, -0.2), (0.62, 0.52), (-0.22, -0.3), (-0.3, -0.82)]), 0.1, 0.02), mat(0xbfdcec, rough: 0.35, coat: 1), V(-0.02, 0, 0.27)))
+        return (n, V(0.08, -0.32, 0))
+    case "sand":
+        for y in [1.3, -1.3] as [CGFloat] { n.addChildNode(node(cyl(1.0, 0.3), mat(0xc4702c, metal: 0.1, rough: 0.25, coat: 1), V(0, y, 0))) }
+        for x in [0.85, -0.85] as [CGFloat] { n.addChildNode(node(cyl(0.09, 2.4), mat(0xffbe2e, metal: 0.5, rough: 0.2, coat: 1), V(x, 0, 0))) }
+        let glass = mat(0xdff3f6, rough: 0.05, coat: 1); glass.transparency = 0.45
+        n.addChildNode(node(cone(0.78, 0.1, 1.15), glass, V(0, 0.58, 0))); n.addChildNode(node(cone(0.1, 0.78, 1.15), glass, V(0, -0.58, 0)))
+        n.addChildNode(node(cone(0.42, 0.08, 0.6), gloss(0xff7a1a), V(0, 0.34, 0))); n.addChildNode(node(cone(0.05, 0.66, 0.6), gloss(0xff7a1a), V(0, -0.82, 0)))
+        return (n, V(0.15, -0.3, -0.12))
     case "key":
         let g = { mat(0xffbe2e, metal: 0.55, rough: 0.2, coat: 1) }, k = SCNNode()
         k.addChildNode(node(ring(0.58, 0.2), g(), V(-0.95, 0, 0), V(half, 0, 0))); k.addChildNode(node(caps(0.17, 2), g(), V(0.6, 0, 0), V(0, 0, half)))
@@ -524,8 +536,8 @@ let studio = NSImage(size: NSSize(width: 1024, height: 512), flipped: false) { r
 }
 
 let out = CommandLine.arguments[1], big = 512
-let bar = ["find", "out", "in", "print", "spark", "term", "remote", "undo", "list", "trash", "update", "tabs-low", "tabs-top", "side-left", "side-right", "view-one", "view-grid", "view-cols", "view-rows", "view-main", "load", "film", "float", "window", "lang", "sum", "arch", "more",
-    "news", "day", "layer", "bars", "compass", "kinds", "hist", "moon", "sun", "part", "cloud", "rain", "snow", "storm", "fog", "place", "chip", "leaf", "ball", "atom", "medic", "lock", "free"]
+let bar = ["find", "out", "in", "print", "spark", "term", "remote", "undo", "list", "trash", "update", "tabs-low", "tabs-top", "side-left", "side-right", "view-one", "view-grid", "view-cols", "view-rows", "view-main", "gram", "load", "film", "float", "window", "lang", "sum", "arch", "more",
+    "news", "day", "layer", "bars", "compass", "kinds", "hist", "moon", "sun", "part", "cloud", "rain", "snow", "storm", "fog", "place", "chip", "leaf", "ball", "atom", "medic", "lock", "free", "sand"]
 let small = ["back", "fwd", "down", "up", "x", "plus", "ok", "stop", "re", "shield", "shield-bad", "star", "star-on", "clock", "ghost", "key", "bell", "no", "gear", "new", "chat", "house", "globe", "mic", "folder", "compare", "chats", "clip", "heart", "tiles", "apps", "pin", "copy"]
 let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
 let only = CommandLine.arguments.dropFirst(2) // names, to draw just those

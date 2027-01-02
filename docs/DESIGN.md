@@ -159,6 +159,15 @@ Menus are part of the interface, which lies beneath the page, so the page is cut
 ### Few tools for newcomers, no change for others
 Taking buttons away from someone who knows where they are is worse than a full bar. The short bar is therefore only the start for new users. *More* lists the rest, so nothing has to be remembered.
 
+### Passwords pass the browser by
+Apple lets only approved browsers fill passwords into pages. So the browser opens a system sheet with two fields that password managers know, and hands what is entered from there to the page's isolated script. It never goes through the Go side, the interface or the AI, so there is nothing to keep or to leak. **Cost:** one step more than in Safari.
+
+### Hidden text is dropped, not judged
+Whether a hidden sentence is an attack cannot be decided reliably. Whether the user can see it can. Labels for screen readers are hidden in the same ways, so pieces of up to 80 letters stay, marked as hard to see.
+
+### A language cookie only where a site has none
+Setting it each time would undo a choice made on the site. Front pages are swapped once for each site, so going back works.
+
 ## Testing
 
 - **Unit tests** cover policy, consent, routing, bookmarks, cookie rules and settings, and run with Go's race detector.

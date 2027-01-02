@@ -4,7 +4,10 @@ Open work, most useful first within each group. Finished work is in the [changel
 
 ## Next
 
-- [ ] Measure real models on everyday tasks: quality, speed and cost. Settings has a small test to run with your own key; automated tests use a scripted stand-in.
+- [ ] Measure real models on longer tasks than the four of *Test my AIs*. Automated tests use a scripted stand-in.
+- [ ] Fill in a real sign-in from Apple Passwords and from 1Password by hand.
+- [ ] Switch between desktops with a video playing and see that it is there at once. The automatic test covers the window instead.
+- [ ] Find a way to have AliExpress and Shein open in the chosen language. Both go by the country and ignore language cookies.
 - [ ] Watch whether the offers in the address bar come at the right moment on real sites: other languages, subscriptions, blocked copying.
 - [ ] See on real sites how many sign-ins now last, and how many icons are found without asking.
 - [ ] Try translation, sponsor skipping and refusing cookies on real sites by hand.

@@ -7,6 +7,7 @@ import "errors"
 // New is where the Windows (WebView2) host plugs in.
 func New() (Host, error)        { return nil, errors.New("Kuwait Cocktail does not support this OS yet") }
 func Languages() []string       { return nil }
+func Prefer(string)             {}
 func NewSecrets(string) Secrets { return none{} }
 
 type none struct{}

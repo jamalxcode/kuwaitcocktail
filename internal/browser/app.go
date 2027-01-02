@@ -54,6 +54,7 @@ type tab struct {
 	typed       bool      // the user typed the address on its way
 	linked      bool      // opened by a link
 	asleep      bool      // its page is closed until someone looks
+	front       bool      // the user asked for a site, not for one of its pages
 	filled      bool      // its page is given the storage of kept sites
 	seen        time.Time // last on screen
 	video       string    // whose sponsors were looked up
@@ -103,6 +104,7 @@ type App struct {
 	pdf      pdf
 	turning  *translating
 	freed    map[string]bool // sites where copying was forced
+	swapped  map[string]bool // sites whose front page was changed to the user's language
 	stories  []start.Story   // headlines on the start page
 	briefing bool
 	pictures []picture // found last
@@ -137,7 +139,7 @@ func New(h platform.Host, st *settings.Store, sec platform.Secrets, api string) 
 		}
 		return ""
 	}
-	a.freed = map[string]bool{}
+	a.freed, a.swapped = map[string]bool{}, map[string]bool{}
 	a.openBook()
 	a.openKeeper()
 	a.openIcons()
@@ -146,6 +148,7 @@ func New(h platform.Host, st *settings.Store, sec platform.Secrets, api string) 
 	a.openResults()
 	a.openHome()
 	a.openStart()
+	a.openNews()
 	a.openRecent()
 	a.openChats()
 	return a
@@ -168,6 +171,9 @@ func (a *App) Run() {
 			}
 		}
 	}()
+	if a.failing() {
+		return
+	}
 	a.Host.Run(ui.HTML(), blockRules(), a.onEvent)
 }
 
@@ -282,6 +288,7 @@ func (a *App) navigate(t *tab, url string) {
 		a.furnish(t)
 	}
 	t.URL, t.Err, t.Warn, t.Loading, t.Title, t.pending = url, "", nil, true, "", true
+	t.front = isFront(url)
 	if fresh && !t.Once && len(a.stays) > 0 && !slices.Contains(a.behind, t) {
 		a.signIn(t, url) // then navigates
 	} else {
@@ -475,6 +482,8 @@ func (a *App) Erase() {
 	a.traps.Forget()
 	clear(a.new)
 	a.forgetRecent(func(recentPage) bool { return true })
+	a.news.all, a.news.pics, a.news.tried = nil, nil, time.Time{}
+	a.saveNews()
 	a.clips = nil
 	a.saveShield()
 	a.show()
@@ -613,6 +622,10 @@ func (a *App) onEvent(e platform.Event) {
 		}
 	case platform.EvPass:
 		a.password(t, e.Data)
+		if !t.Login {
+			t.Login = true
+			a.push()
+		}
 	case platform.EvScam:
 		a.fake(t)
 	case platform.EvPopBlock:
@@ -668,6 +681,17 @@ func (a *App) onEvent(e platform.Event) {
 }
 
 func (a *App) menu(cmd string) {
+	if cmd == "older" || cmd == "fillPass" {
+		a.mu.Lock()
+		win := a.window.id
+		a.mu.Unlock()
+		if cmd == "older" {
+			go a.older(win)
+		} else {
+			go a.fillPassword(win)
+		}
+		return
+	}
 	if what, ok := strings.CutPrefix(cmd, "sel:"); ok {
 		a.mu.Lock()
 		id := a.active
@@ -821,7 +845,14 @@ func (a *App) handle(win int, raw string) {
 	case "erase":
 		a.Erase()
 		return
+	case "fillPass":
+		go a.fillPassword(win)
+		return
+	case "older":
+		go a.older(win)
+		return
 	case "ready":
+		a.started()
 		a.sendSettings()
 		a.sendUpdate()
 		a.replay(win)
@@ -919,6 +950,9 @@ func (a *App) handle(win int, raw string) {
 			a.saveStart()
 		}
 		a.mu.Lock()
+		if now := a.Store.Get(); was.News != now.News || was.StartStill["keep"] != now.StartStill["keep"] {
+			a.saveNews()
+		}
 		if was.KeepRecent != a.Store.Get().KeepRecent {
 			a.saveRecent()
 		}
@@ -1014,13 +1048,10 @@ func (a *App) handle(win int, raw string) {
 		a.show()
 	case "arrange":
 		if slices.Contains(arrangements, c.Text) {
-			a.Store.Update(func(s *settings.Settings) { s.TabLayout = c.Text })
-			a.sortPanes()
-			a.overlay = false
-			a.toUI("closePanels", nil)
-			a.show()
-			a.sendSettings()
+			a.arrangeAll(c.Text)
 		}
+	case "tile":
+		a.tile(a.Store.Get().TabLayout)
 	case "home":
 		a.home()
 	case "web":

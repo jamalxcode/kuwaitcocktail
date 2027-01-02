@@ -58,7 +58,7 @@ function findHere(step) {
   if (step && hits[hitAt]) { const r = hits[hitAt].getBoundingClientRect(), p = $('#page').getBoundingClientRect(); if (r.top < p.top + 20 || r.bottom > p.bottom - 20) $('#page').scrollTop += r.top - p.top - p.height / 3; }
   markBodies();
 }
-function markBodies() { document.querySelectorAll('.ent').forEach(d => { d.querySelector('.hit')?.remove(); if (inBodies.has(+d.dataset.id)) d.querySelector('summary small').append(el('span.hit', {}, ' · also found in what was sent, open to see')); }); }
+function markBodies() { document.querySelectorAll('.ent[data-id]').forEach(d => { d.querySelector('.hit')?.remove(); if (inBodies.has(+d.dataset.id)) d.querySelector('summary small').append(el('span.hit', {}, ' · also found in what was sent, open to see')); }); }
 fi.oninput = () => panel ? findHere(1) : doFind(); fi.onkeydown = e => { if (e.key === 'Enter') doFind(e.shiftKey); if (e.key === 'Escape') { find.hidden = true; unfind(); markBodies(); layout(); } };
 find.querySelectorAll('[data-b]').forEach(b => b.onclick = () => doFind(b.dataset.b));
 document.querySelectorAll('.tray [data-x]').forEach(b => b.onclick = () => { b.parentElement.hidden = true; if (b.parentElement === find) { unfind(); markBodies(); } layout(); });

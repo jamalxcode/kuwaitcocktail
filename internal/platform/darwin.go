@@ -198,6 +198,22 @@ func Languages() []string {
 	defer C.free(unsafe.Pointer(s))
 	return strings.Fields(C.GoString(s))
 }
+
+// Prefer has websites asked for in a language, from the next start of a page process. Call
+// it before New; "" goes by the Mac.
+func Prefer(lang string) { with(lang, func(l *C.char) { C.kcPrefer(l) }) }
+
+func (cocoa) Confirm(title, text, yes, no string) (ok bool) {
+	with(title, func(a *C.char) {
+		with(text, func(b *C.char) {
+			with(yes, func(c *C.char) { with(no, func(d *C.char) { ok = bool(C.kcConfirm(a, b, c, d)) }) })
+		})
+	})
+	return
+}
+func (cocoa) FillPassword(ctx context.Context, tab int) (string, error) {
+	return await(ctx, func(t C.int) { C.kcFill(C.int(tab), t) })
+}
 func (cocoa) Events(ctx context.Context, ask bool) (out []Appointment, err error) {
 	s, err := await(ctx, func(t C.int) { C.kcEvents(C.bool(ask), t) })
 	if err != nil {
@@ -238,13 +254,20 @@ func (cocoa) Text(ctx context.Context, name string, data []byte) (string, int, e
 	err = json.Unmarshal([]byte(s), &r)
 	return r.Text, r.Pages, err
 }
+func (cocoa) Tile(v []View) {
+	n := flat(v)
+	C.kcTile(&n[0], C.int(len(v)))
+}
 func (cocoa) Show(win int, v []View, front int) {
+	n := flat(v)
+	C.kcShow(C.int(win), &n[0], C.int(len(v)), C.int(front), Gap)
+}
+func flat(v []View) []C.double {
 	n := make([]C.double, 0, len(v)*5+1)
 	for _, p := range v {
 		n = append(n, C.double(p.Tab), C.double(p.X), C.double(p.Y), C.double(p.W), C.double(p.H))
 	}
-	n = append(n, 0) // never empty
-	C.kcShow(C.int(win), &n[0], C.int(len(v)), C.int(front), Gap)
+	return append(n, 0) // never empty
 }
 func (cocoa) DropContainer(c int) { C.kcDropContainer(C.int(c)) }
 

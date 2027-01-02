@@ -15,7 +15,7 @@ import (
 )
 
 // What the start page knows about the user, encrypted like the bookmarks.
-const startName = "start"
+const startName, newsName = "start", "news"
 
 const newsAge = 30 * time.Minute
 
@@ -48,6 +48,30 @@ func (a *App) openStart() {
 	if len(seen) > 0 && a.habits.Seed(seen) {
 		a.saveStart()
 	}
+}
+
+// openNews brings back the last headlines, so that the page has some at once. They are the
+// same for everyone who reads these topics.
+func (a *App) openNews() {
+	if s := a.Store.Get(); s.News && !s.StartStill["keep"] {
+		raw, _ := a.Secrets.Get(newsName)
+		a.news.all, a.news.at = start.Unpack(raw, time.Now())
+	}
+}
+
+// saveNews puts the headlines away, or removes them if they should not be kept.
+func (a *App) saveNews() {
+	if s := a.Store.Get(); (!s.News || s.StartStill["keep"]) && !a.Secrets.Has(newsName) {
+		return
+	}
+	a.persist(newsName, func() string {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if s := a.Store.Get(); !s.News || s.StartStill["keep"] || len(a.news.all) == 0 {
+			return ""
+		}
+		return start.Pack(a.news.all, a.news.at)
+	})
 }
 
 func (a *App) saveStart() { a.persist(startName, a.habits.Save) }
@@ -147,7 +171,7 @@ func (a *App) sendStart() {
 	if s.Calendar {
 		events = o.events
 	}
-	a.toUI("start", map[string]any{"name": s.Name, "place": place, "layout": layout, "plan": plan, "layouts": start.Layouts, "tasks": a.habits.Tasks(), "hidden": a.habits.Hidden(), "kinds": a.habits.Kinds(!still["kinds"]), "weather": sky,
+	a.toUI("start", map[string]any{"name": s.Name, "place": place, "layout": layout, "plan": plan, "layouts": start.Layouts, "tasks": a.habits.Tasks(), "days": a.habits.Days(), "clocks": a.habits.Clocks(), "hidden": a.habits.Hidden(), "kinds": a.habits.Kinds(!still["kinds"]), "weather": sky,
 		"prices": prices, "symbols": a.habits.Symbols(), "known": start.Known, "priced": o.priced, "events": events, "eventsNo": o.eventsNo, "find": o.find, "pics": pics, "recent": recent, "left": left, "failing": failing,
 		"pins": a.habits.Pins(), "own": a.habits.Own(), "rising": start.Rising(all, 6, time.Now()), "prayer": a.prayer(time.Now()),
 		"top": a.habits.Top(12), "words": a.habits.Interests(12), "stories": stories,
@@ -237,7 +261,17 @@ func (a *App) readNews(now bool) {
 	id := a.Ledger.Begin(privacy.Entry{Host: "news publishers", Purpose: "Fetch headlines for the start page", Body: body})
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
-	all, failed := start.Fetch(ctx, feeds)
+	all, failed := start.Fetch(ctx, feeds, func(l []start.Story) { // the first time there is nothing else to show
+		a.mu.Lock()
+		none := len(a.news.all) == 0
+		if none {
+			a.news.all = l
+		}
+		a.mu.Unlock()
+		if none {
+			a.sendStart()
+		}
+	})
 	status := "ok"
 	if len(all) == 0 && len(feeds) > 0 {
 		status = "no publisher answered"
@@ -249,6 +283,7 @@ func (a *App) readNews(now bool) {
 		a.news.all, a.news.at = all, time.Now()
 	}
 	a.mu.Unlock()
+	a.saveNews()
 	a.sendStart()
 	a.readPictures(all)
 }
@@ -325,6 +360,25 @@ func (a *App) startCommand(win int, cmd, text string, on bool, value json.RawMes
 		var v struct{ Done, Gone bool }
 		json.Unmarshal(value, &v)
 		a.habits.SetTask(text, v.Done, v.Gone)
+	case "startDay":
+		var v struct {
+			Date string
+			Gone bool
+		}
+		json.Unmarshal(value, &v)
+		if v.Gone {
+			a.habits.DropDay(text)
+		} else if !a.habits.AddDay(text, v.Date) {
+			a.toWin(win, "notice", "Write a name and choose a day from today on. There is room for 12.")
+			return true
+		}
+	case "startClock":
+		var v string
+		json.Unmarshal(value, &v)
+		if !a.habits.SetClock(start.Clock{Zone: v, Name: text}, on) {
+			a.toWin(win, "notice", "That place is not known. Try a large city nearby.")
+			return true
+		}
 	case "startMove":
 		var v string
 		json.Unmarshal(value, &v)

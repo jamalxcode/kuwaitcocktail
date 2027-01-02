@@ -148,6 +148,12 @@ func (u *Use) Merge(raw string) {
 			u.AddTask(t.Text)
 		}
 	}
+	for _, x := range d.Days {
+		u.AddDay(x.Name, x.Date)
+	}
+	for _, c := range d.Clocks {
+		u.SetClock(c, true)
+	}
 	for _, s := range d.Symbols {
 		u.SetSymbol(s, true)
 	}

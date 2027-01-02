@@ -45,15 +45,62 @@ func TestPanesKeepTheirPlace(t *testing.T) {
 	}
 	is("one", 2)
 	a.HandleUI(`{"cmd":"arrange","text":"grid"}`)
-	is("four, in the order of the tabs", 1, 2, 3, 4)
-	a.active = 6
-	is("another tab takes the place in use", 1, 6, 3, 4)
+	is("all of them, in the order of the tabs", 1, 2, 3, 4, 5, 6)
+	for i := 7; i <= 14; i++ {
+		a.tabs = append(a.tabs, &tab{Win: 1, ID: i})
+	}
+	is("up to twelve", 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
+	a.tabs, a.panes, a.active = append(a.tabs[:6:6], a.tabs[12:]...), []int{1, 2, 3, 4, 5, 6, 13, 14}, 2
+	is("more", 1, 2, 3, 4, 5, 6, 13, 14)
+	a.tabs = a.tabs[:4]
+	is("fewer", 1, 2, 3, 4)
+}
+
+func TestEveryWindowIsArranged(t *testing.T) {
+	a, h := bookApp(t, box{})
+	a.mu.Lock()
+	a.tabs = nil
+	two := a.addWindow()
+	for i := 1; i <= 6; i++ {
+		a.tabs = append(a.tabs, &tab{Win: map[bool]int{true: 1, false: two.id}[i < 4], ID: i})
+	}
+	a.active, two.active, a.nextTab, two.overlay = 1, 6, 6, true
+	a.mu.Unlock()
+	a.HandleUI(`{"cmd":"arrange","text":"cols"}`)
+	if !slices.Equal(a.panes, []int{1, 2, 3}) || !slices.Equal(two.panes, []int{4, 5, 6}) || two.overlay {
+		t.Fatal(a.panes, two.panes, two.overlay)
+	}
+	a.HandleUI(`{"cmd":"tile"}`)
+	if len(h.tiled) != 2 || h.tiled[0].W != .5 || h.tiled[1].X != .5 {
+		t.Fatal(h.tiled)
+	}
+}
+
+func TestPanesKeepTheirPlaceWhenFull(t *testing.T) {
+	a, _ := bookApp(t, box{})
+	a.tabs = nil
+	for i := 1; i <= 14; i++ {
+		a.tabs = append(a.tabs, &tab{Win: 1, ID: i})
+	}
+	a.active, a.nextTab, a.panes = 2, 14, nil
+	is := func(what string, want ...int) {
+		t.Helper()
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		a.show()
+		if !slices.Equal(a.panes, want) {
+			t.Fatal(what, a.panes, want)
+		}
+	}
+	a.HandleUI(`{"cmd":"arrange","text":"grid"}`)
+	a.active = 13
+	is("another tab takes the place in use", 1, 13, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
 	a.active = 3
-	is("a tab on screen changes nothing", 1, 6, 3, 4)
+	is("a tab on screen changes nothing", 1, 13, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
 	a.mu.Lock()
 	a.closeTab(3)
 	a.mu.Unlock()
-	is("a closed one is replaced in place", 1, 6, 2, 4)
+	is("a closed one is replaced in place", 1, 13, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12)
 }
 
 func TestHome(t *testing.T) {

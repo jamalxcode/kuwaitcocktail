@@ -219,12 +219,30 @@ func fetch(ctx context.Context, f Feed) ([]Story, error) {
 	return Parse(io.LimitReader(p.Body, 4<<20), f)
 }
 
-// Fetch reads feeds at once. failed names those that did not answer.
-func Fetch(ctx context.Context, feeds []Feed) (out []Story, failed []string) {
+// Fetch reads feeds at once. failed names those that did not answer. If some take long,
+// soon is given what has come by then, once.
+func Fetch(ctx context.Context, feeds []Feed, soon func([]Story)) (out []Story, failed []string) {
 	got, errs := make([][]Story, len(feeds)), make([]error, len(feeds))
+	var mu sync.Mutex
 	var wg sync.WaitGroup
 	for i, f := range feeds {
-		wg.Go(func() { got[i], errs[i] = fetch(ctx, f) })
+		wg.Go(func() {
+			l, err := fetch(ctx, f)
+			mu.Lock()
+			defer mu.Unlock()
+			got[i], errs[i] = l, err
+		})
+	}
+	if soon != nil {
+		t := time.AfterFunc(patience, func() {
+			mu.Lock()
+			l := slices.Concat(got...)
+			mu.Unlock()
+			if len(l) > 0 {
+				soon(l)
+			}
+		})
+		defer t.Stop()
 	}
 	wg.Wait()
 	for i := range feeds {
@@ -235,6 +253,8 @@ func Fetch(ctx context.Context, feeds []Feed) (out []Story, failed []string) {
 	}
 	return
 }
+
+var patience = 1500 * time.Millisecond
 
 // Pick orders stories by what the user reads about, how new they are, and variety.
 func (u *Use) Pick(all []Story, n int) []Story { return u.pick(all, n, true) }

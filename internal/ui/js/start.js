@@ -19,6 +19,8 @@ function drawStart() {
   if (on('market')) drawMarket(d);
   if (on('explore')) drawExplore(d);
   if (on('kinds')) drawKinds(d);
+  if (on('count')) drawCount(d);
+  if (on('clock')) drawClocks(d);
   drawPrayer(d.prayer || {});
   { const i = inside('marks'); if (!i.contains(favBox)) i.replaceChildren(favBox); card('marks').dataset.none = favBox.children.length ? '' : '1'; }
   { const i = inside('note'); if (!i.contains(noteBox)) i.replaceChildren(noteBox); if (document.activeElement !== noteBox) noteBox.value = d.note; }
@@ -155,10 +157,41 @@ function drawPrayer(p) {
 const cities = () => [el('div.note', {}, 'Prayer times are worked out on this Mac. Nobody is asked.'), item(S.city ? 'globe' : 'ok', 'By my time zone', () => pickCity('')), ...(begun.prayer?.cities || []).map(x => item(S.city === x ? 'ok' : 'globe', x, () => pickCity(x)))];
 function pickCity(c) { save({ city: c }); afterSave(() => post('start')); }
 
+// ---- days to count down to, and the time elsewhere. Both are worked out here.
+const wide2 = (ph, more = {}) => el('input.add', { placeholder: ph, ariaLabel: ph, dir: 'auto', autocomplete: 'off', ...more });
+const dayName = wide2('What for?'), dayDate = wide2('Day', { type: 'date' }), dayForm = el('form.adds', { onsubmit: e => { e.preventDefault(); addDay(); } }, dayName, dayDate, el('button.btn', { title: 'Count down to this day' }, 'Add')), dayList = el('div');
+function addDay() { if (!dayName.value.trim() || !dayDate.value) return toast('Write a name and choose a day'); post('startDay', { text: dayName.value, value: { date: dayDate.value } }); dayName.value = dayDate.value = ''; }
+const ymd = d => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+const daysTo = s => { const n = new Date(); return Math.round((new Date(s + 'T12:00') - new Date(ymd(n) + 'T12:00')) / 864e5); };
+const nextOn = (m, d) => { const n = new Date(), y = n.getFullYear(), s = y => ymd(new Date(y, m - 1, d)); return s(y) >= ymd(n) ? s(y) : s(y + 1); };
+const USUAL = [['National Day', 2, 25], ['Liberation Day', 2, 26], ['New Year', 1, 1]];
+function drawCount(d) {
+  const i = inside('count'), l = d.days || []; if (!i.contains(dayForm)) i.replaceChildren(dayList, dayForm); dayDate.min = ymd(new Date());
+  const k = JSON.stringify([l, ymd(new Date())]); if (same.count === k && dayList.firstChild) return; same.count = k;
+  dayList.replaceChildren(...l.map(x => { const n = daysTo(x.date); return el('div.task.cnt' + (n < 0 ? '.past2' : ''), {}, el('b', {}, Math.abs(n)), el('span', {}, el('span', { dir: 'auto' }, x.name), el('small', {}, `${n === 0 ? 'Today' : n === 1 ? 'day to go' : n > 1 ? 'days to go' : n === -1 ? 'day ago' : 'days ago'} · ${new Date(x.date + 'T12:00').toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}`)), el('button.x', { title: 'Remove', ariaLabel: 'Remove ' + x.name, onclick: () => post('startDay', { text: x.id, value: { gone: true } }) }, icon('x'))); }),
+    ...(l.length ? [] : [el('p.note', {}, 'Count the days to something:'), el('div.words', {}, ...USUAL.map(([n, m, a]) => el('button', { onclick: () => post('startDay', { text: n, value: { date: nextOn(m, a) } }) }, n)))]));
+}
+// Cities people look for that the time zones do not name.
+const NEAR = { 'San Francisco': 'America/Los_Angeles', 'Washington': 'America/New_York', 'Boston': 'America/New_York', 'Miami': 'America/New_York', 'Houston': 'America/Chicago', 'Mumbai': 'Asia/Kolkata', 'Delhi': 'Asia/Kolkata', 'New Delhi': 'Asia/Kolkata', 'Doha': 'Asia/Qatar', 'Abu Dhabi': 'Asia/Dubai', 'Muscat': 'Asia/Muscat', 'Manama': 'Asia/Bahrain', 'Mecca': 'Asia/Riyadh', 'Medina': 'Asia/Riyadh', 'Jeddah': 'Asia/Riyadh', 'Beijing': 'Asia/Shanghai', 'Geneva': 'Europe/Zurich', 'Munich': 'Europe/Berlin', 'Milan': 'Europe/Rome', 'Barcelona': 'Europe/Madrid', 'Edinburgh': 'Europe/London', 'Manchester': 'Europe/London', 'Alexandria': 'Africa/Cairo', 'Osaka': 'Asia/Tokyo', 'Kuwait City': 'Asia/Kuwait', UTC: 'UTC' };
+let townsOf = null; const towns = () => townsOf ||= { ...Object.fromEntries(Intl.supportedValuesOf('timeZone').filter(z => z.includes('/') && !z.startsWith('Etc/')).map(z => [z.split('/').at(-1).replaceAll('_', ' '), z])), ...NEAR };
+const clockList = el('div'), townIn = wide2('Add a city', { onkeydown: e => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) addTown(); if (e.key === 'Escape') { townIn.value = ''; hintTowns(); } }, oninput: () => hintTowns() }), townHints = el('div.words');
+const foundTowns = () => { const q = townIn.value.trim().toLowerCase(); return q ? Object.keys(towns()).filter(t => t.toLowerCase().includes(q)).sort((a, b) => b.toLowerCase().startsWith(q) - a.toLowerCase().startsWith(q) || a.length - b.length).slice(0, 5) : []; };
+function hintTowns() { townHints.replaceChildren(...foundTowns().map(t => el('button', { onclick: () => addTown(t) }, t))); }
+function addTown(t = foundTowns()[0]) { if (!t) return townIn.value.trim() && toast('That place is not known. Try a large city nearby.'); post('startClock', { text: t, value: towns()[t], on: true }); townIn.value = ''; hintTowns(); }
+// Minutes ahead of this Mac, by writing the same moment in both places.
+const ahead = (z, now) => { const at = o => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: o, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(now).map(p => [p.type, +p.value])); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute); }; return (at(z) - at(undefined)) / 6e4; };
+function drawClocks(d, now = new Date()) {
+  const i = inside('clock'), l = d.clocks || []; if (!i.contains(townIn)) i.replaceChildren(clockList, townIn, townHints);
+  const k = JSON.stringify([l, Math.floor(now / 6e4)]); if (same.clock === k && clockList.firstChild) return; same.clock = k;
+  clockList.replaceChildren(...l.map(c => { const m = ahead(c.zone, now), h = Math.abs(m) / 60, there = new Date(now.getTime() + m * 6e4), off = there.getDate() === now.getDate() ? '' : there > now ? ', tomorrow' : ', yesterday', dark = there.getHours() < 6 || there.getHours() >= 18;
+    return el('div.task.clk', {}, icon(dark ? 'moon' : 'sun'), el('span', {}, el('span', { dir: 'auto' }, c.name), el('small', {}, (m ? `${h % 1 ? Math.floor(h) + ' h ' + Math.round(h % 1 * 60) + ' min' : h + ' h'} ${m > 0 ? 'ahead' : 'behind'}` : 'Same time') + off)), el('time', {}, hourOf(there)), el('button.x', { title: 'Remove', ariaLabel: 'Remove ' + c.name, onclick: () => post('startClock', { text: c.name, value: c.zone }) }, icon('x'))); }),
+    ...(l.length ? [] : [el('p.note', {}, 'See the time in other cities. Nobody is asked: this Mac knows it.')]));
+}
+
 // What each widget's menu offers besides moving.
 const tickOff = (k, n, t) => item(S[k]?.[n] ? 'no' : 'ok', t, () => flip(k, n));
 const OPTIONS = {
-  news: () => [tickOff('startStill', 'news', 'Put what I read about first'), tickOff('startStill', 'pics', 'Pictures of the main stories'), item(S.news ? 'ok' : 'no', 'Fetch news', () => { save({ news: !S.news }); afterSave(() => post('start')); }), item('globe', 'Topics and feeds', () => topics(card('news').querySelector('.dots')))],
+  news: () => [tickOff('startStill', 'news', 'Put what I read about first'), tickOff('startStill', 'pics', 'Pictures of the main stories'), tickOff('startStill', 'keep', 'Keep the headlines for the next start, encrypted'), item(S.news ? 'ok' : 'no', 'Fetch news', () => { save({ news: !S.news }); afterSave(() => post('start')); }), item('globe', 'Topics and feeds', () => topics(card('news').querySelector('.dots')))],
   cont: () => [item(S.keepRecent ? 'ok' : 'no', 'Keep for a week after quitting, encrypted', () => { save({ keepRecent: !S.keepRecent }); afterSave(() => post('start')); }), item('trash', 'Forget these pages', () => post('startPast', { text: '' }))],
   today: () => [item(S.calendar ? 'ok' : 'no', 'Appointments from the calendar', () => S.calendar ? (save({ calendar: false }), afterSave(() => post('start'))) : turnOn('calendar'))],
   market: () => [asks('Add a symbol, such as AAPL', '', v => post('startSymbol', { text: v, on: true })), ...begun.known.filter(k => !begun.symbols.includes(k.url)).slice(0, 5).map(k => item('plus', k.name, () => post('startSymbol', { text: k.url, on: true }))), ...begun.symbols.map(s => item('x', 'Remove ' + (begun.prices?.find(q => q.symbol === s)?.name || begun.known.find(k => k.url === s)?.name || s), () => post('startSymbol', { text: s }))), item(S.market ? 'ok' : 'no', 'Show prices', () => S.market ? (save({ market: false }), afterSave(() => post('start'))) : turnOn('market'))],
@@ -187,11 +220,11 @@ function shelfOptions(id) {
 const favBox = el('div', { id: 'favs' }), noteBox = el('textarea', { dir: 'auto', placeholder: 'Write a quick note…', ariaLabel: 'Note', title: 'Encrypted on this Mac' });
 { const t = noteBox, keep = () => { clearTimeout(noteT); if (begun && begun.note !== t.value) { begun.note = t.value; post('startNote', { text: t.value }); } };
   t.oninput = () => { clearTimeout(noteT); noteT = setTimeout(keep, 600); }; t.onblur = keep; }
-setInterval(() => { if (homeSeen && !document.hidden) drawHello(); }, 10000);
+setInterval(() => { if (homeSeen && !document.hidden) { drawHello(); if (begun && !moving) { if (!at3('clock').off) drawClocks(begun); if (!at3('count').off) drawCount(begun); } } }, 10000);
 setInterval(() => { if (begun && homeSeen && !document.hidden && !dragged && !moving && !popFor) post('start'); }, 60000);
 $('#tune').onclick = () => {
   const t = (k, text) => item(S[k] ? 'ok' : 'no', text, () => S[k] ? (save({ [k]: false }), afterSave(() => post('start'))) : turnOn(k));
-  pop(spot($('#tune')), [S.name && item('x', 'Remove the name', () => { save({ name: '' }); afterSave(() => post('start')); }), asks('A name for the greeting, if you like', S.name || '', n => { save({ name: n }); afterSave(() => post('start')); }), item('globe', 'City: ' + (begun?.place || 'not set'), () => pop(spot($('#tune')), cities(), 260)), el('hr'), el('div.note', {}, 'From outside, only when you want it'), t('weather', 'Weather, from Open-Meteo'), t('market', 'Prices, from Yahoo Finance'), t('calendar', 'Appointments, from this Mac’s calendar'), t('news', 'News, from the publishers'), el('hr'), el('div.note', {}, 'What the page does by itself'), tickOff('startStill', 'colour', 'Colours follow the time of day'), tickOff('startStill', 'greeting', 'Greet me'), item(still('sites') ? 'no' : 'ok', 'Shortcuts follow what I use', () => lockTiles(!still('sites'))), tickOff('startOff', 'most', 'Show the shortcuts'), tickOff('startStill', 'news', 'News I read about comes first'), tickOff('startStill', 'kinds', 'Sort the sites I use into groups'), tickOff('startStill', 'explore', 'Surprises suit what I use'), tickOff('startStill', 'ask', 'Questions go to the AI')], 300, 'tune');
+  pop(spot($('#tune')), [S.name && item('x', 'Remove the name', () => { save({ name: '' }); afterSave(() => post('start')); }), asks('A name for the greeting, if you like', S.name || '', n => { save({ name: n }); afterSave(() => post('start')); }), item('globe', 'City: ' + (begun?.place || 'not set'), () => pop(spot($('#tune')), cities(), 260)), el('hr'), el('div.note', {}, 'From outside, only when you want it'), t('weather', 'Weather, from Open-Meteo'), t('market', 'Prices, from Yahoo Finance'), t('calendar', 'Appointments, from this Mac’s calendar'), t('news', 'News, from the publishers'), el('hr'), el('div.note', {}, 'What the page does by itself'), tickOff('startStill', 'colour', 'Colours follow the time of day'), tickOff('startStill', 'greeting', 'Greet me'), item(still('sites') ? 'no' : 'ok', 'Shortcuts follow what I use', () => lockTiles(!still('sites'))), tickOff('startOff', 'most', 'Show the shortcuts'), tickOff('startStill', 'news', 'News I read about comes first'), tickOff('startStill', 'kinds', 'Sort the sites I use into groups'), tickOff('startStill', 'explore', 'Surprises suit what I use'), tickOff('startStill', 'ask', 'Questions go to the AI'), el('hr'), item('gear', 'All of this in Settings', () => { setMore = false; setting('The start page'); })], 300, 'tune');
 };
 $('#reload').onclick = () => post('nav', { text: cur().loading ? 'stop' : 'reload' });
 // A page that did not load, or one that was stopped and why.

@@ -149,6 +149,12 @@ type Host interface {
 	// the running one away in turn.
 	Kept(keep string) string
 	Revert(keep string) error
+	// Confirm asks a yes or no question and waits. It works before Run too.
+	Confirm(title, text, yes, no string) bool
+	// FillPassword asks for a sign-in in a sheet that password managers can fill, and puts it
+	// into the page. It tells which fields were filled: both, user, pass or none; "" means
+	// the user changed their mind. The sign-in itself is never returned.
+	FillPassword(ctx context.Context, tab int) (string, error)
 
 	// Terminal runs a program in a pseudo-terminal; no arguments means the user's shell.
 	Terminal(argv []string) (Terminal, error)
@@ -209,6 +215,8 @@ type Host interface {
 	// Show puts these tabs on screen and the rest away; where none is, the UI beneath
 	// shows. The keyboard goes to front, or to the UI if that is not among them.
 	Show(win int, views []View, front int)
+	// Tile places windows on the screen of the one in use. Tab is the window here.
+	Tile(windows []View)
 	DropContainer(container int)
 	ContainerSites(ctx context.Context, container int) ([]string, error)
 	Cookies(ctx context.Context, container int) ([]Cookie, error)

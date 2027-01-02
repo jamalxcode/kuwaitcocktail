@@ -5,7 +5,7 @@ const LOGO = { 'youtube.com': 'youtube', 'chatgpt.com': 'chatgpt', 'openai.com':
 const logo = u => { const b = BRANDS[LOGO[host(u)]]; return b ? el('span.fav.pic.logo', { style: `background-image:url(${b})` }) : fav(u); };
 
 // What each widget is called, its icon, and its own menu entries.
-const WIDGETS = { news: ['Daily brief', 'news'], note: ['Quick notes', 'new'], market: ['Market watch', 'bars'], today: ['Today', 'day'], explore: ['Explore', 'compass'], ai: ['AI models', 'layer'], cont: ['Continue browsing', 'hist'], kinds: ['Your websites', 'kinds'], pray: ['Prayer times', 'moon'], marks: ['Bookmarks', 'star-on'] };
+const WIDGETS = { news: ['Daily brief', 'news'], note: ['Quick notes', 'new'], market: ['Market watch', 'bars'], today: ['Today', 'day'], explore: ['Explore', 'compass'], ai: ['AI models', 'layer'], cont: ['Continue browsing', 'hist'], kinds: ['Your websites', 'kinds'], pray: ['Prayer times', 'moon'], marks: ['Bookmarks', 'star-on'], count: ['Countdown', 'sand'], clock: ['World clock', 'clock'] };
 const named = id => id.startsWith('own:') ? [id.slice(4), 'folder'] : WIDGETS[id];
 const GAP = 14, SHARE = [1.25, 1, 1.18]; // the picture's columns are not equal
 let places = [], locked = false, moving = null, cardOf = {}, packT = 0;
@@ -29,6 +29,7 @@ function setPlaces() {
   const own = (begun.own || []).map(c => 'own:' + c.name);
   places = begun.plan.places.filter(p => WIDGETS[p.id] || own.includes(p.id)); locked = !!begun.plan.locked;
   for (const id of own) if (!places.some(p => p.id === id)) places.push({ id, col: 1, wide: 1 });
+  planWas = { on: begun.layout, v: JSON.stringify({ places, locked }) };
   for (const id in cardOf) if (!places.some(p => p.id === id)) { sizes.unobserve(cardOf[id]); cardOf[id].remove(); delete cardOf[id]; }
 }
 const shown = p => !p.off && card(p.id).dataset.none !== '1';
@@ -50,7 +51,21 @@ function pack() {
   }
   box.style.height = Math.max(...y) + 'px';
 }
-function keepPlaces() { begun.plan = { places, locked }; post('startPlan', { text: begun.layout, value: begun.plan }); }
+// Every change can be taken back with ⌘Z, and brought back with ⇧⌘Z.
+let planWas = { on: '', v: '' }; const undone = [], redone = [];
+function takeBack(from, to) {
+  const was = from.pop(); if (!was) return false;
+  to.push({ on: was.on, v: was.on === begun.layout ? JSON.stringify({ places, locked }) : was.v }); glide();
+  if (was.on !== begun.layout) post('startLayout', { text: was.on });
+  post('startPlan', { text: was.on, value: JSON.parse(was.v) }); begun.layout = was.on; begun.plan = JSON.parse(was.v); drawStart(); setTimeout(() => post('start'), 60); return true;
+}
+addEventListener('keydown', e => {
+  if (!e.metaKey || e.ctrlKey || e.altKey || e.key.toLowerCase() !== 'z' || !begun || !$('#home').checkVisibility() || moving || /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return;
+  e.preventDefault(); const back = !e.shiftKey; closeMenu(); toast(takeBack(...(back ? [undone, redone] : [redone, undone])) ? back ? 'Taken back. ⇧⌘Z brings it back' : 'Done again' : back ? 'Nothing to take back' : 'Nothing to do again');
+});
+function keepPlaces() {
+  const v = JSON.stringify({ places, locked }); if (planWas.v && planWas.on === begun.layout && v !== planWas.v) { undone.push(planWas); if (undone.length > 40) undone.shift(); redone.length = 0; } planWas = { on: begun.layout, v };
+  begun.plan = { places, locked }; post('startPlan', { text: begun.layout, value: begun.plan }); }
 function change(id, v) { Object.assign(at3(id), v); settle(); }
 function settle() { inOrder(); glide(); pack(); keepPlaces(); }
 function glide() { const b = $('#cards'); b.classList.add('glide'); clearTimeout(b.t); b.t = setTimeout(() => b.classList.remove('glide'), 320); }
@@ -100,7 +115,7 @@ const upward = (t, f) => { const b = item('down', t, f); b.firstChild.style.rota
 function widgetMenu(id, b) {
   const p = at3(id), three = $('#cards').cols?.n === 3, more = (OPTIONS[id] || (id.startsWith('own:') ? shelfOptions : null))?.(id) || [], again = f => () => { f(); setTimeout(() => b.click(), 340); };
   pop(spot(b), [...more, more.length && el('hr'), ...(locked ? [] : [upward('Move up', again(() => shift(id, 0, -1))), item('down', 'Move down', again(() => shift(id, 0, 1))), ...(three ? [p.col > 0 && item('back', 'Move left', again(() => shift(id, -1, 0))), p.col + p.wide < 3 && item('fwd', 'Move right', again(() => shift(id, 1, 0))), p.wide < 3 && item('side-right', 'Wider', again(() => { p.wide++; p.col = Math.min(p.col, 3 - p.wide); settle(); })), p.wide > 1 && item('side-left', 'Narrower', again(() => { p.wide--; settle(); }))] : []), p.high && item('undo', 'Fit the height to what is in it', () => change(id, { high: 0 }))]),
-    (p.fold ? item.bind(null, 'down') : upward)(p.fold ? 'Show what is in it' : 'Collapse', () => change(id, { fold: !p.fold })), item('no', 'Hide', () => { change(id, { off: true }); toast(named(id)[0] + ' is hidden. What it holds is kept.', 'Show again', () => change(id, { off: false })); }), item(locked ? 'free' : 'lock', locked ? 'Unlock this layout' : 'Lock this layout', () => lockLayout(!locked))], 270, 'w:' + id);
+    (p.fold ? item.bind(null, 'down') : upward)(p.fold ? 'Show what is in it' : 'Collapse', () => change(id, { fold: !p.fold })), item('no', 'Hide', () => { change(id, { off: true }); toast(named(id)[0] + ' is hidden. What it holds is kept.', 'Show again', () => change(id, { off: false })); }), undone.length && item('undo', 'Take back the last change', () => takeBack(undone, redone), '⌘Z'), item(locked ? 'free' : 'lock', locked ? 'Unlock this layout' : 'Lock this layout', () => lockLayout(!locked))], 270, 'w:' + id);
 }
 function lockLayout(v) { locked = v; drawViews(); keepPlaces(); toast(v ? 'Locked. Nothing moves until you unlock it' : 'Unlocked. Drag a widget by its title'); }
 function drawViews() {
@@ -111,5 +126,5 @@ function drawViews() {
 $('#lockb').onclick = () => lockLayout(!locked);
 $('#addw').onclick = () => {
   const gone = places.filter(p => p.off);
-  pop(spot($('#addw')), [...gone.map(p => item('plus', named(p.id)[0], () => { change(p.id, { off: false }); drawStart(); setTimeout(() => card(p.id).scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 340); })), !gone.length && el('div.note', {}, 'Every widget is on the page.'), el('hr'), asks('New shelf of your own: its name', '', n => post('startOwn', { value: { name: n, sites: [] } })), item('undo', 'Put this layout back as it came', () => { glide(); post('startPlan', { text: begun.layout, value: null }); })], 280, 'addw');
+  pop(spot($('#addw')), [...gone.map(p => item('plus', named(p.id)[0], () => { change(p.id, { off: false }); drawStart(); setTimeout(() => card(p.id).scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 340); })), !gone.length && el('div.note', {}, 'Every widget is on the page.'), el('hr'), asks('New shelf of your own: its name', '', n => post('startOwn', { value: { name: n, sites: [] } })), undone.length && item('undo', 'Take back the last change', () => takeBack(undone, redone), '⌘Z'), item('undo', 'Put this layout back as it came', () => { glide(); undone.push({ on: begun.layout, v: JSON.stringify({ places, locked }) }); redone.length = 0; post('startPlan', { text: begun.layout, value: null }); })], 280, 'addw');
 };

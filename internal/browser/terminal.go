@@ -52,7 +52,7 @@ var addrRe = regexp.MustCompile(`^(?:([A-Za-z0-9_][A-Za-z0-9_.\\-]{0,63})@)?([A-
 func sshArgs(addr string) (argv []string, host string, err error) {
 	m := addrRe.FindStringSubmatch(strings.TrimSpace(addr))
 	if m == nil {
-		return nil, "", errors.New("write the address as user@computer, for example jaber@mac-mini.local")
+		return nil, "", errors.New("write the address as user@computer, for example someone@mac-mini.local")
 	}
 	host = strings.Trim(m[2], "[]")
 	argv = []string{"/usr/bin/ssh", "-o", "ServerAliveInterval=30", "-o", "ConnectTimeout=15"}

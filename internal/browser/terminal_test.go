@@ -13,8 +13,8 @@ func TestAddressesCannotCarryOptions(t *testing.T) {
 			t.Errorf("%q accepted: %q", bad, v)
 		}
 	}
-	v, host, err := sshArgs("jaber@mac-mini.local:2222")
-	if err != nil || host != "mac-mini.local" || !strings.HasSuffix(strings.Join(v, " "), "-p 2222 -l jaber -- mac-mini.local") {
+	v, host, err := sshArgs("someone@mac-mini.local:2222")
+	if err != nil || host != "mac-mini.local" || !strings.HasSuffix(strings.Join(v, " "), "-p 2222 -l someone -- mac-mini.local") {
 		t.Error(v, err)
 	}
 }

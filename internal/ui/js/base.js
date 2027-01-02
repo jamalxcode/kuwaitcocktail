@@ -49,6 +49,7 @@ function layout() {
   const u = $('#upd'), home = S?.toolsBar === 'off' ? $('#bar') : $('#tools');
   if (u.parentElement !== home) { if (home.id === 'bar') $('#gear').before(u); else home.append(u); }
   if (!$('#home').hidden) setTimeout(() => { if (begun) pack(); });
+  setTimeout(fitAIs);
   const box = { top, right: 6, bottom: low ? 46 : 6, left: 6 };
   // Each bar takes its strip from the page area. Top and bottom bars run the full
   // width; the AI sidebar fits inside whatever is docked on the right.
@@ -89,9 +90,10 @@ function layout() {
 addEventListener('resize', () => { closeMenu(); closeSug(); layout(); });
 
 // ---- arranging tabs
+let winsOpen = 1;
 const VIEWS = [['one', 'One tab'], ['grid', 'Grid'], ['cols', 'Columns'], ['rows', 'Rows'], ['main', 'One large']];
 $('#viewb').onclick = () => {
   if (wasPop === 'views') return closeMenu();
-  pop(spot($('#viewb')), [el('div.note', {}, 'Show your open tabs as'), el('div.looks', {}, ...VIEWS.map(([v, t]) => el('button', { role: 'menuitemradio', 'data-v': v, 'aria-pressed': v === (S?.tabLayout || 'one'), onclick: () => { closeMenu(); post('arrange', { text: v }); } }, icon('view-' + v), el('span', {}, t))))], 390, 'views');
+  pop(spot($('#viewb')), [el('div.note', {}, 'Show your open tabs as'), el('div.looks', {}, ...VIEWS.map(([v, t]) => el('button', { role: 'menuitemradio', 'data-v': v, 'aria-pressed': v === (S?.tabLayout || 'one'), onclick: () => { closeMenu(); post('arrange', { text: v }); } }, icon('view-' + v), el('span', {}, t)))), winsOpen > 1 && el('div.note', {}, `In all ${winsOpen} windows`), winsOpen > 1 && item('window', 'Fit the windows on the screen too', () => post('tile')), el('hr'), ...flips()], 390, 'views');
 };
 

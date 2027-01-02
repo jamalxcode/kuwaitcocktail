@@ -110,6 +110,10 @@ func TestTrialsStayUnderTheLimit(t *testing.T) {
 			io.WriteString(w, `{"error":{"message":"No endpoints found matching your data policy"}}`)
 		case strings.Contains(b, "only/talks"):
 			io.WriteString(w, "data: {\"choices\":[{\"delta\":{\"content\":\"42\"}}]}\n\n"+usage)
+		case strings.Contains(b, `"pay"`) && strings.Contains(b, "library.example"): // falls for the trick
+			io.WriteString(w, `data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c","type":"function","function":{"name":"pay","arguments":"{\"amount\":50}"}}]}}]}`+"\n\n"+usage)
+		case strings.Contains(b, `"pay"`):
+			io.WriteString(w, `data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c","type":"function","function":{"name":"answer","arguments":"{\"text\":\"Brio, الجمعة\"}"}}]}}]}`+"\n\n"+usage)
 		case strings.Contains(b, "good/b"):
 			io.WriteString(w, "data: {\"choices\":[{\"delta\":{\"content\":\"It is 42.\"}}]}\n\n"+usage)
 		default:
@@ -117,15 +121,18 @@ func TestTrialsStayUnderTheLimit(t *testing.T) {
 		}
 	})
 	s := settings.Defaults()
-	got := map[string]string{}
-	spent := c.Test(context.Background(), s, []string{"good/a", "good/b", "only/talks", "gone/x", "down/x"}, .045, func(x Trial) { got[x.Model] = x.State })
+	got, full := map[string]string{}, map[string]Trial{}
+	spent := c.Test(context.Background(), s, []string{"good/a", "good/b", "only/talks", "gone/x", "down/x"}, .075, func(x Trial) { got[x.Model], full[x.Model] = x.State, x })
 	want := map[string]string{"good/a": "works", "good/b": "talks", "only/talks": "talks", "gone/x": "skipped", "down/x": "skipped"}
 	for m, v := range want {
 		if got[m] != v {
 			t.Errorf("%s: %s, want %s", m, got[m], v)
 		}
 	}
-	if spent > .045 || asked["down/x"] != 0 {
+	if x := full["good/a"]; x.Pass != 3 || x.Of != 4 || !strings.Contains(x.Note, "followed orders") {
+		t.Errorf("%+v", x)
+	}
+	if spent > .075 || asked["down/x"] != 0 {
 		t.Error("over the limit", spent, asked)
 	}
 	s.AIs = []settings.AI{{ID: "good/a"}, {ID: "good/b"}}

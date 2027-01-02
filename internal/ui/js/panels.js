@@ -27,12 +27,14 @@ let kept = '', report = null, trial = null, trialCap = .1;
 const reportBox = el('textarea.report', { ariaLabel: 'Problem report', spellcheck: false, dir: 'ltr' });
 function trialRow() {
   const t = trial, no = !key.set && !t?.models?.some(m => m.startsWith('local/'));
-  const about = 'Asks each AI you use one small sum, to see whether it answers and can operate pages under your privacy settings. Nothing about you is sent.';
+  const about = 'Gives each AI you use four small made-up tasks: a sum, comparing prices, a page that tries to trick it, and a page in Arabic. It shows which is best, fastest and cheapest for you. Nothing about you is sent.';
   if (!t) return row('Test my AIs', about, el('button.btn', { disabled: no, onclick: () => post('trials') }, 'See the cost'));
   const c = el('select', { ariaLabel: 'Stop at', onchange: () => { trialCap = +c.value; } }, ...[.05, .1, .25, 1].map(v => el('option', { value: v, selected: v === trialCap }, 'Stop before $' + v.toFixed(2))));
   const MARK = { works: '✓', talks: '◐', failed: '✕', skipped: '–', waiting: '…' }, SAY = { works: 'Works, and can operate pages', talks: 'Can chat', failed: 'Failed', skipped: 'Not tested', waiting: 'Asking…' };
+  const ok = t.on ? [] : t.models.filter(m => t.got[m]?.state === 'works'), top = Math.max(0, ...ok.map(m => t.got[m].pass)), least = (l, k) => l.toSorted((a, b) => t.got[a][k] - t.got[b][k])[0];
+  const good = ok.filter(m => t.got[m].pass === top), fine = ok.filter(m => t.got[m].pass >= Math.min(top, 3)), prize = ok.length > 1 ? { Best: least(good, 'cost'), Fastest: least(fine, 'secs'), Cheapest: least(fine, 'cost') } : {};
   return row('Test my AIs', t.on || t.spent != null ? about : `${about} ${t.models.length} AIs. Together at most ${usd(t.most) || '$0'}, usually far less.`,
-    el('div.stack', {}, ...(t.on || t.spent != null ? t.models.map(m => { const r = t.got[m]; return el('div.trial' + (r ? '.' + r.state : ''), {}, el('i', {}, r ? MARK[r.state] : ''), el('span', {}, modelName(m).replace(/^.*: /, ''), el('small', {}, r ? [SAY[r.state], r.secs ? r.secs.toFixed(1) + ' s' : '', usd(r.cost), r.note].filter(Boolean).join(' · ') : 'Waiting'))); }) : []),
+    el('div.stack', {}, ...(t.on || t.spent != null ? t.models.map(m => { const r = t.got[m]; return el('div.trial' + (r ? '.' + r.state : ''), {}, el('i', {}, r ? MARK[r.state] : ''), el('span', {}, modelName(m).replace(/^.*: /, ''), ...Object.entries(prize).filter(p => p[1] === m).map(p => el('b.prize', {}, p[0])), prize.Best !== m || S.model === m ? null : el('button.link', { onclick: () => { save({ model: m }); toast(modelName(m).replace(/^.*: /, '') + ' answers from now on'); } }, 'Use it'), el('small', {}, r ? [r.of > 1 ? `${r.pass} of ${r.of} tasks` : SAY[r.state], r.secs ? r.secs.toFixed(1) + ' s' : '', usd(r.cost), r.note].filter(Boolean).join(' · ') : 'Waiting'))); }) : []),
       el('div.acts', {}, ...(t.on ? [el('button.btn', { onclick: () => post('trialStop') }, 'Stop')] : t.spent != null ? [el('small', {}, `Cost ${usd(t.spent) || 'nothing'}.`), el('button.btn', { onclick: () => { trial = null; post('trials'); } }, 'Test again')]
         : [c, el('button.btn.pri', { onclick: () => { trial.on = true; post('trial', { value: { limit: trialCap, models: t.models } }); drawSettings(); } }, 'Start the test'), el('button.btn', { onclick: () => { trial = null; drawSettings(); } }, 'Not now')]))));
 }
@@ -82,14 +84,16 @@ function drawSettings() {
     el('h2', {}, 'AIs on this Mac'), el('p', {}, 'With Ollama or LM Studio running, its AIs appear in the model list under This Mac. What you ask them never leaves this Mac and costs nothing.'),
     row('Use AIs on this Mac', S.localAI ? 'Answers at ' + S.localURL : '', sw('localAI', S.localAI)),
     adv(row('Find them', localMsg || 'Looks at the usual addresses on this Mac, or the one you write here.', localAt, el('button.btn', { onclick: () => { localMsg = 'Looking…'; post('localFind', { text: localAt.value }); drawSettings(); } }, 'Find'))),
+    ...startRows(),
     el('h2', {}, 'Chats and voice'),
     row('Keep chats', 'Saves your chats encrypted on this Mac, without page content or anything an AI made. Off, a chat is gone when you quit. Chats kept earlier stay until you delete them.', sw('saveChats', S.saveChats)),
+    row('Websites in', 'Every site is asked for this language. Where one goes by your country instead, such as LinkedIn, the browser tells it, or opens its front page in this language once. Choosing another language on a site still works. A change counts fully after a restart.', choose('siteLang', [['', 'My Mac’s first language'], ['en', 'English'], ['ar', 'Arabic'], ['fr', 'French'], ['es', 'Spanish'], ['de', 'German'], ['it', 'Italian'], ['pt', 'Portuguese'], ['tr', 'Turkish'], ['ur', 'Urdu'], ['hi', 'Hindi'], ['fa', 'Persian'], ['ru', 'Russian'], ['zh', 'Chinese'], ['ja', 'Japanese'], ['ko', 'Korean'], ['none', 'Whatever each site picks']])),
     row('Translate selected text into', '', choose('language', ['English', 'Arabic', 'French', 'Spanish', 'German', 'Italian', 'Portuguese', 'Turkish', 'Urdu', 'Hindi', 'Persian', 'Russian', 'Chinese', 'Japanese', 'Korean'].map(x => [x, x]))),
     ...Object.keys(S.noTranslate || {}).filter(k => S.noTranslate[k]).map(k => adv(row(tongueOf(k), 'Translation is not offered for this language.', el('button.btn', { onclick: () => save({ noTranslate: { [k]: false } }) }, 'Offer it again')))),
     adv(row('Dictation', 'The AI that turns your voice into text. The recording goes to it through OpenRouter when you press Done, and is not saved.', specials.transcription ? choose('voice', [['', 'Automatic'], ...specials.transcription.filter(m => m.zdr || !S.zdr).map(m => [m.id, m.name])]) : el('button.btn', { onclick: () => post('specials', { text: 'transcription' }) }, S.voice ? shortName(S.voice) : 'Automatic'))),
     el('h2', {}, 'Bars'),
     el('p', {}, 'You can also right-click a bar.'),
-    row('Keep it simple', 'The tools bar starts with six tools. Others join once you use them, and recording and torrents show up once you need them. Everything stays within reach under More, in the menus and with ⌘K.', sw('simple', S.simple)),
+    row('Keep it simple', 'The tools bar starts with seven tools. Others join once you use them, and recording and torrents show up once you need them. Everything stays within reach under More, in the menus and with ⌘K.', sw('simple', S.simple)),
     row('Tabs', '', choose('tabBar', [['bottom', 'Bottom'], ['top', 'Top']])),
     row('Bookmark bar', 'Shows once you have a bookmark. Drag its handle to move it to another side.', choose('bookmarkBar', SIDES)),
     row('Tools bar', 'Drag its handle to move it. Attach, Archive and Copying join it once you have used them three times.', choose('toolsBar', SIDES), el('button.btn', { onclick: e => chooseTools(e.currentTarget.getBoundingClientRect()) }, 'Choose tools')),
@@ -167,20 +171,25 @@ $('#upd').onclick = () => newVer ? getUpdate() : askUpdate();
 let version = '', upd = '', newVer = false, eraseArmed = 0, wipeArmed = 0;
 function wipe() { if (Date.now() - wipeArmed < 4000) { wipeArmed = 0; post('bookDelete'); } else { wipeArmed = Date.now(); toast('Press again to delete every bookmark and reminder'); } }
 function erase() { if (Date.now() - eraseArmed < 4000) { eraseArmed = 0; post('erase'); } else { eraseArmed = Date.now(); toast('Press again to close all tabs and erase this session'); } }
+const folds = new Set(), when2 = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 function drawLedger() {
   const p = $('#ledger'), tot = ledger.reduce((a, e) => a + e.bytes, 0), cost = ledger.reduce((a, e) => a + e.cost, 0);
-  const open = new Set([...p.querySelectorAll('details[open]')].map(d => +d.dataset.id)), bodies = new Map([...p.querySelectorAll('details')].map(d => [+d.dataset.id, d.querySelector('pre').textContent]));
+  const open = new Set([...p.querySelectorAll('details[data-id][open]')].map(d => +d.dataset.id)), bodies = new Map([...p.querySelectorAll('details[data-id]')].map(d => [+d.dataset.id, d.querySelector('pre').textContent]));
   p.replaceChildren(
     el('header', {}, el('h1', {}, 'Privacy ledger'), el('button.btn', { onclick: () => show('ledger') }, 'Done')),
     el('p', {}, `Every request the browser itself has sent this session: ${ledger.length} requests, ${kb(tot)}${cost ? ', ' + usd(cost) : ''}. Open one to read exactly what was sent. Kept in memory only. Websites you visit make their own requests; the shield in the address bar shows those.`),
-    ...ledger.toReversed().map(e => {
+    ...(() => { const ent = e => {
       const pre = el('pre', {}, bodies.get(e.id) || '');
-      const d = el('details.ent', { open: open.has(e.id), 'data-id': e.id }, el('summary', {}, el('span', {}, new Date(e.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })),
+      const d = el('details.ent', { open: open.has(e.id), 'data-id': e.id }, el('summary', {}, el('span', {}, when2(e.time)),
         el('span', {}, e.purpose + (e.model ? ' · ' + e.model : ''), el('small', {}, `to ${e.host}` + (e.sites.length ? `, with content from ${e.sites.join(', ')}` : ', no site content') + (e.status !== 'ok' ? ` · ${e.status}` : ''))),
         el('span.r', {}, e.bytes ? kb(e.bytes) : '–'), el('span.r', {}, usd(e.cost) || '–')), pre);
       d.ontoggle = () => { if (d.open && !pre.textContent) post('ledgerBody', { id: e.id }); };
       return d;
-    }));
+    };
+    // Checks that send nothing of the user's would bury the rest, so those of a kind share a line.
+    const dull = e => !e.model && !e.sites.length && !e.cost && e.status === 'ok', kin = Map.groupBy(ledger.toReversed().filter(dull), e => e.purpose + '|' + e.host), many = [...kin].filter(([, l]) => l.length > 1), in2 = new Set(many.flatMap(([, l]) => l)), rest = ledger.toReversed().filter(e => !in2.has(e));
+    const line = ([k, l]) => { const d = el('details.ent.many', { open: folds.has(k), 'data-k': k }, el('summary', {}, el('span', {}, when2(l[0].time)), el('span', {}, `${l[0].purpose} · ${l.length} times`, el('small', {}, `to ${l[0].host}, no site content. Open to see each`)), el('span.r', {}, l.some(e => e.bytes) ? kb(l.reduce((a, e) => a + e.bytes, 0)) : '–'), el('span.r', {}, '–')), el('div.ins')), put = () => { const b = d.querySelector('.ins'); if (d.open && !b.firstChild) b.replaceChildren(...l.map(ent)); }; put(); d.ontoggle = e => { if (e.target !== d) return; folds[d.open ? 'add' : 'delete'](k); put(); }; return d; };
+    return [rest.length && el('h2', {}, 'What was sent'), ...rest.map(ent), many.length && el('h2', {}, 'Routine checks'), ...many.map(line)].filter(Boolean); })());
   if (!find.hidden) findHere(0);
 }
 

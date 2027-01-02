@@ -124,14 +124,21 @@ function switchAI(a) {
   else { waiting = a; toast('Loading ' + a.name); post('specials', { text: a.kind }); }
 }
 const chatAI = id => ({ id, name: id === 'auto' ? 'Automatic' : shortName(id), kind: '', pin: false });
+// The row has room for short names only; the full one shows when it is pointed at.
+const tiny = s => s.replace(/\s*\([^)]*\)/g, '').replace(/\b(Preview|Experimental|Instruct|Latest)\b/gi, '').replace(/\s+/g, ' ').trim() || s;
+function fitAIs() {
+  const b = $('#ais'), more = b.lastElementChild, l = [...b.querySelectorAll('.aic')], W = b.clientWidth - 18; if (!W || !l.length) return;
+  for (const x of [...l, more]) x.hidden = false; const w = l.map(x => x.offsetWidth + 5), on = l.findIndex(x => x.classList.contains('on')), sum = w.reduce((a, v) => a + v, 0); if (sum <= W) { more.hidden = true; return; }
+  let left = W - more.offsetWidth - (on < 0 ? 0 : w[on]), n = 0; l.forEach((x, i) => { if (i === on) return; if (left >= w[i]) left -= w[i]; else { left = -1; x.hidden = true; n++; } }); more.firstChild.textContent = n + ' more';
+}
 function drawAIs() {
-  const now = spec ? { id: spec.id, kind: spec.kind } : { id: S.model, kind: '' }, l = S.ais?.length ? S.ais : [chatAI(S.model)], b = $('#ais'), x = b.scrollLeft;
+  const now = spec ? { id: spec.id, kind: spec.kind } : { id: S.model, kind: '' }, l = S.ais?.length ? S.ais : [chatAI(S.model)], b = $('#ais');
   b.replaceChildren(...l.map(a => {
     const kind = a.kind ? kindOf(a.kind)?.[1] : '', on = sameAI(a, now);
-    return el('div.aic' + (on ? '.on' : '') + (a.pin ? '.pinned' : ''), {}, el('button', { title: [a.name, kind].filter(Boolean).join(', '), 'aria-pressed': on, onclick: () => switchAI(a) }, a.id === 'auto' ? 'Automatic' : a.name, kind ? el('small', {}, ' ' + kind) : null),
+    return el('div.aic' + (on ? '.on' : '') + (a.pin ? '.pinned' : ''), {}, el('button', { title: [a.name, kind].filter(Boolean).join(', '), 'aria-pressed': on, onclick: () => switchAI(a) }, a.id === 'auto' ? 'Automatic' : tiny(a.name), kind ? el('small', {}, ' ' + kind) : null),
       el('button.pin', { title: a.pin ? 'Unpin' : 'Keep here', ariaLabel: (a.pin ? 'Unpin ' : 'Keep ') + a.name, onclick: () => pinAI(a) }, icon('pin')));
-  }));
-  b.scrollLeft = x;
+  }), el('button.btn.aimore', { title: 'All the AIs you used lately', 'aria-haspopup': 'menu', onclick: e => pop(spot(e.currentTarget), [...l.map(a => item(sameAI(a, now) ? 'ok' : a.pin ? 'pin' : 'chat', [a.id === 'auto' ? 'Automatic' : a.name, a.kind && kindOf(a.kind)?.[1]].filter(Boolean).join(' · '), () => switchAI(a))), el('hr'), item('tiles', 'All AIs', () => openPicker(''))], 300, 'ais') }, el('span'), icon('down')));
+  fitAIs();
 }
 
 // The page on screen can fill the form: as it is, or summed up by a chat model first.

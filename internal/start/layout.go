@@ -28,7 +28,7 @@ type Layout struct {
 var Layouts = []string{"Work", "Leisure", "Minimal", "Custom"}
 
 // Widgets are all there are, besides the shelves of the user's own.
-var Widgets = []string{"news", "note", "market", "today", "explore", "ai", "cont", "kinds", "pray", "marks"}
+var Widgets = []string{"news", "note", "market", "today", "explore", "ai", "cont", "kinds", "pray", "marks", "count", "clock"}
 
 func plan(s string) (l Layout) {
 	on := map[string]bool{}
@@ -60,7 +60,13 @@ func (u *Use) Layout(off map[string]bool) (name string, l Layout) {
 		name = "Custom"
 	}
 	if was, ok := u.d.Layouts[name]; ok {
-		return name, Layout{slices.Clone(was.Places), was.Locked}
+		l = Layout{slices.Clone(was.Places), was.Locked}
+		for _, w := range Widgets { // some came after it was saved
+			if !slices.ContainsFunc(l.Places, func(p Place) bool { return p.ID == w }) {
+				l.Places = append(l.Places, Place{ID: w, Wide: 1, Off: true})
+			}
+		}
+		return
 	}
 	l = Layout{Places: slices.Clone(presets[name].Places)}
 	if name == "Custom" {

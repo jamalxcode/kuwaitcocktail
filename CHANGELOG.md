@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.17.0 – 2027-01-02
+
+- **Websites in your language.** LinkedIn and others that go by your country now open in English, or the language you choose under *Settings → Websites in*.
+- **Tabs side by side in every window,** and up to twelve at once. Grid, columns, rows and one large arrange themselves. With several windows open, the same menu fits them on the screen.
+- **Videos are there at once** when you come back from another desktop or window. Pages that play with sound go on being drawn while they are out of sight, as long as they play.
+- **Moving the tabs and tools** is easier to find: the button at the end of the tab bar now has *Tabs at the top* and *Tools on the right*.
+- **Telegram** has a button in the tools bar.
+- **Fill in password:** a box that Apple Passwords or 1Password can fill. It goes straight into the page; the browser and the AI never see or keep it.
+- **Ask across all open tabs.** One question, one answer, with a link for each claim.
+- **Start page:** headlines show at once, ⌘Z takes back changes to widgets, and there are two new widgets, Countdown and World clock. Settings has a part for the page.
+- **Trick pages.** Text hidden from you no longer reaches the AI, nor do invisible letters, and buttons with a false label are shown as such.
+- **Test my AIs** gives each AI four everyday tasks and names the best, fastest and cheapest, within the amount you choose.
+- **Go back to the earlier version** from the app menu. If a new version does not start twice, the browser offers it by itself.
+- **Shorter names** in the row of AIs, with the rest under *more*.
+- **The ledger** puts what was sent first and groups routine checks.
+- Tried on 25 well-known websites, LinkedIn, Google, YouTube, Amazon and Telegram among them.
+
 ## 0.16.1 – 2027-01-02
 
 - **The start page matches the rest of the browser.** The search bar, notes and lists are pressed in, buttons and shortcuts stand out as keys, and widgets float like the assistant. Orange is the one colour for main buttons, and corners, text sizes and spacing follow one set.

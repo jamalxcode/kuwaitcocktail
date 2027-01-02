@@ -6,7 +6,9 @@
   let next = 1, clickSeen = false;
   const doc = Math.random().toString(36).slice(2);
 
-  const clean = s => (s || '').replace(/\s+/g, ' ').trim();
+  // Letters nobody sees can hide orders to an AI or split a word.
+  const UNSEEN = /[\u00ad\u034f\u061c\u115f\u1160\u180e\u200b\u202a-\u202e\u2060-\u206f\u3164\ufeff\uffa0\u{e0000}-\u{e0fff}]/gu;
+  const clean = s => (s || '').replace(UNSEEN, '').replace(/\s+/g, ' ').trim();
   const cut = (s, n) => (s = clean(s), s.length > n ? s.slice(0, n) + '…' : s);
   const idOf = el => {
     let id = ids.get(el);
@@ -27,6 +29,26 @@
   const visible = el => {
     if (el.tagName === 'INPUT' || el.tagName === 'SELECT') return el.checkVisibility({ visibilityProperty: true }); // often styled transparent
     return el.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+  };
+  // Ways to keep text from a person while it still counts as shown. Labels for screen
+  // readers do this too, so short ones are kept; the outline drops longer ones.
+  const tucked = (el, c) => {
+    if (c.display === 'contents' || c.display === 'inline') return false;
+    const r = el.getBoundingClientRect();
+    if (c.overflow !== 'visible' && (r.width <= 2 || r.height <= 2)) return true;
+    return /absolute|fixed/.test(c.position) && r.width > 0 && (r.right + scrollX < -200 || parseFloat(c.top) < -500 && r.bottom + scrollY < 0) || parseFloat(c.textIndent) < -500;
+  };
+  const rgba = s => { const m = (s.match(/[\d.]+/g) || []).map(Number); return m.length < 3 || !s.startsWith('rgb') ? null : [m[0], m[1], m[2], m[3] ?? 1]; };
+  const faint = el => { // too small, see-through, or the colour of what is behind it
+    const c = getComputedStyle(el); if (parseFloat(c.fontSize) < 4) return true;
+    const ink = rgba(c.webkitTextFillColor || c.color); if (!ink || /text/.test(c.webkitBackgroundClip) || c.textShadow !== 'none') return false;
+    if (ink[3] < .08) return true;
+    for (let e = el, n = 0; e && n < 12; e = e.parentElement, n++) {
+      const b = getComputedStyle(e), bg = rgba(b.backgroundColor); if (b.backgroundImage !== 'none' || !bg || bg[3] > 0 && bg[3] < 1) return false;
+      if (bg[3] === 1) return Math.max(...[0, 1, 2].map(i => Math.abs(bg[i] - ink[i]))) < 6;
+      if (/absolute|fixed/.test(b.position)) return false; // it may lie over something else
+    }
+    return false;
   };
   const SECRET = /^(current-password|new-password|one-time-code|cc-.*)$/;
   const isSecret = el => el.type === 'password' || (el.autocomplete || '').split(/\s+/).some(t => SECRET.test(t)) ||
@@ -64,7 +86,9 @@
     const by = (el.getAttribute('aria-labelledby') || '').split(/\s+/).map(i => i && el.getRootNode().getElementById?.(i)?.textContent).filter(Boolean).join(' ');
     const label = el.labels?.length ? [...el.labels].map(labelText).join(' ') : '';
     const field = /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
-    return cut(by || el.getAttribute('aria-label') || label || (field ? '' : el.innerText) || el.placeholder || el.title ||
+    const said = by || el.getAttribute('aria-label') || '', shown = field || !said ? '' : cut(el.innerText, 80), plain = s => clean(s).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+    if (plain(shown).length > 2 && !plain(said).includes(plain(shown).slice(0, 40)) && !plain(shown).includes(plain(said))) return cut(`${shown} (labelled: ${cut(said, 60)})`, 150); // the label says something else than the user sees
+    return cut(said || label || (field ? '' : el.innerText) || el.placeholder || el.title ||
       el.alt || el.querySelector?.('img[alt]')?.alt || el.querySelector?.('svg title')?.textContent ||
       (el.type === 'submit' ? el.value || 'Submit' : '') || el.name || '', 120);
   }
@@ -103,12 +127,18 @@
   // Text outline of everything visible, with a [ref] on each control.
   function outline(rootEl) {
     const lines = [];
-    let line = '', mark = ''; // mark: heading or bullet waiting for its text
+    let quiet = 0, line = '', mark = ''; // mark: heading or bullet waiting for its text
     const flush = () => { const s = line.replace(/[ \t\u00a0]+/g, ' ').trim(); if (s) { lines.push(mark + s); mark = ''; } line = ''; };
-    const walk = (node, inside) => {
-      if (node.nodeType === 3) { line += node.data.replace(/\s+/g, ' '); return; }
+    // A run of text that the user cannot see is marked, and left out once it is longer than a label.
+    const put = (s, p, hid) => {
+      if (!s.trim()) { line += s; return; }
+      if (!hid && !(p && faint(p))) { quiet = 0; line += s; return; }
+      const was = quiet; quiet += s.trim().length; if (quiet <= 80) line += ` (hard to see: ${s.trim()}) `; else if (was <= 80) line += ' (more text that is hidden from the user was left out) ';
+    };
+    const walk = (node, inside, hid) => {
+      if (node.nodeType === 3) { put(node.data.replace(/\s+/g, ' '), node.parentElement, hid); return; }
       if (node.nodeType !== 1 || SKIP.has(node.tagName)) return;
-      const contents = getComputedStyle(node).display === 'contents';
+      const css = getComputedStyle(node), contents = css.display === 'contents'; hid ||= tucked(node, css);
       if (!contents && !visible(node)) return;
       const t = node.tagName;
       const block = BLOCK.test(getComputedStyle(node).display);
@@ -126,7 +156,7 @@
       else if (t === 'LI') mark = '- ';
       else if (t === 'TD' || t === 'TH') line += ' | ';
       const kids = node.shadowRoot ? node.shadowRoot.childNodes : t === 'SLOT' && node.assignedNodes().length ? node.assignedNodes() : node.childNodes;
-      for (const k of kids) walk(k, false);
+      for (const k of kids) walk(k, false, hid);
       if (block) { flush(); if (/^(H[1-6]|LI)$/.test(t)) mark = ''; } else if (t !== 'TD') line += /^(SPAN|B|I|EM|STRONG|A|CODE|SUP|SUB|FONT|MARK|SMALL|U)$/.test(t) ? '' : ' ';
     };
     if (rootEl) walk(rootEl, false);
@@ -253,7 +283,8 @@
     const kind = type('(Product|ProductGroup)') || /^product/.test(og) || document.querySelector('[itemtype$="schema.org/Product"]') ? 'shop' : type('VideoObject') && big || /^video/.test(og) ? 'video' : type('(\\w*Article|BlogPosting|Report)') || /^article/.test(og) || document.querySelectorAll('article').length === 1 && text.length > 1500 ? 'article' : fields.length >= 4 ? 'form' : text.length > 4000 && document.querySelectorAll('p').length > 8 ? 'article' : '';
     let wall = /"isAccessibleForFree"\s*:\s*"?false/i.test(ld);
     if (!wall) for (const e of document.querySelectorAll('[class*="paywall" i], [id*="paywall" i], [class*="regwall" i], [class*="subscribe" i], [class*="piano" i], [role=dialog], dialog')) { const r = e.getBoundingClientRect(); if (r.width > 200 && r.height > 80 && visible(e) && WALL.test((e.innerText || '').slice(0, 1500))) { wall = true; break; } }
-    return { lang: tongue(), kind, wall };
+    const alts = {}; for (const l of [...document.querySelectorAll('link[rel~=alternate][hreflang]')].slice(0, 200)) if (/^https:/.test(l.href)) alts[l.hreflang.toLowerCase()] ||= l.href;
+    return { lang: tongue(), kind, wall, alts, login: fields.some(e => e.type === 'password') };
   }
   // Where the user selected text, for the small bubble. Only real selections count, and the
   // words themselves stay here until something in the bubble is pressed.
@@ -731,6 +762,18 @@
       }
       quiet = false;
       v.webkitSetPresentationMode('picture-in-picture');
+    },
+    // Puts a sign-in where it belongs. Only the browser's own sheet calls this.
+    login({ user, pass, host }) {
+      if (location.host.replace(/:\d+$/, '') !== host) return 'none';
+      const all = [], dig = r => { for (const e of r.querySelectorAll('*')) { if (e.tagName === 'INPUT') all.push(e); if (e.shadowRoot) dig(e.shadowRoot); } }; dig(document);
+      const open = all.filter(e => visible(e) && !e.disabled && !e.readOnly && !tucked(e, getComputedStyle(e))), told = (e, r) => r.test(e.autocomplete || '');
+      const secret = open.filter(e => e.type === 'password'), p = secret.find(e => told(e, /current-password/)) || secret.find(e => !told(e, /new-password|one-time/));
+      const names = open.filter(e => /^(text|email|tel)$/.test(e.type) && (!p || e.form === p.form) && !/search/i.test(e.name + e.id + (e.getAttribute('role') || '')));
+      const before = names.filter(e => !p || e.compareDocumentPosition(p) & 4), n = names.find(e => told(e, /username|email/)) || (p ? before.at(-1) : names.find(e => e.type === 'email' || /user|mail|login|account|phone/i.test(e.name + e.id)));
+      const put = (e, v) => { e.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, v); for (const k of ['input', 'change']) e.dispatchEvent(new Event(k, { bubbles: true, composed: true })); };
+      const a = !!(n && user), b = !!(p && pass); if (a) put(n, user); if (b) put(p, pass);
+      return a && b ? 'both' : a ? 'user' : b ? 'pass' : 'none';
     },
     // Presses "reject" on the cookie banners of well-known makers, never anything else.
     decline() {

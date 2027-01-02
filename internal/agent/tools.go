@@ -51,6 +51,7 @@ func toolSpecs(auto bool) []map[string]any {
 	tab := param{"tab", "integer", "Tab id; defaults to the tab you are working in", false}
 	t := []map[string]any{
 		spec("list_tabs", "List open tabs with ids, titles and addresses."),
+		spec("read_tabs", "Read all open web tabs at once, for a question about several or all of them."),
 		spec("web_search", "Search the web out of sight and read the results. The user sees only your answer.", param{"query", "string", "Search words", true}),
 		spec("look_up", "Read a page out of sight, signed out. The user's tabs stay as they are.", param{"url", "string", "Full https address", true}),
 		spec("open_tab", "Open an address in a new tab in front of the user and read it. Only when the user wants the page open or the task means operating it.", param{"url", "string", "Full https address", true}),
@@ -144,7 +145,7 @@ func (a *Agent) step(ctx context.Context, name string, args map[string]any) outp
 // the user chose to open.
 func (a *Agent) offLimits(name string) string {
 	switch name {
-	case "list_tabs", "open_tab", "navigate", "web_search", "look_up", "show_plan", "switch_tab", "close_tab", "make_media", "open_terminal", "run_command", "read_terminal", "terminal_keys":
+	case "list_tabs", "read_tabs", "open_tab", "navigate", "web_search", "look_up", "show_plan", "switch_tab", "close_tab", "make_media", "open_terminal", "run_command", "read_terminal", "terminal_keys":
 		return ""
 	}
 	if t, err := a.cur(); err == nil && t.Term == "" {
@@ -158,6 +159,8 @@ func label(name string, a map[string]any) string {
 	switch name {
 	case "list_tabs":
 		return "Look at open tabs"
+	case "read_tabs":
+		return "Read all open tabs"
 	case "open_tab":
 		return "Open " + short("url")
 	case "web_search":
@@ -278,9 +281,12 @@ func (a *Agent) tool(ctx context.Context, name string, args map[string]any) (out
 				fmt.Fprintf(&s, "tab %d: new tab%s\n", t.ID, mark)
 				continue
 			}
-			fmt.Fprintf(&s, "tab %d: %s: %s%s\n", t.ID, clip(t.Title, 100), clip(t.URL, 200), mark)
+			fmt.Fprintf(&s, "tab %d: %s: %s%s\n", t.ID, oneLine(t.Title, 100), oneLine(t.URL, 200), mark)
 		}
 		return output{text: fence("open tabs", s.String()), sites: []string{"your tab list"}}, nil
+
+	case "read_tabs":
+		return a.readTabs(ctx)
 
 	case "show_plan":
 		steps := keepCase(args["steps"])
@@ -877,8 +883,8 @@ func (a *Agent) key(ctx context.Context, tab, frame int, key string, mods []stri
 
 // fence marks page content as data. The closing tag cannot be forged from inside.
 func fence(src, body string) string {
-	body = strings.ReplaceAll(body, "</page", "<\u200b/page")
-	return fmt.Sprintf("<page source=%q>\n%s\n</page>", clip(src, 300), strings.TrimSpace(body))
+	body = pageTag.ReplaceAllString(seen(body), "<\u200b$1")
+	return fmt.Sprintf("<page source=%q>\n%s\n</page>", pageTag.ReplaceAllString(oneLine(src, 300), "$1"), strings.TrimSpace(body))
 }
 
 var leadRef = regexp.MustCompile(`\[(\d+)\] `)
@@ -992,7 +998,7 @@ func (a *Agent) read(ctx context.Context, t Tab, offset int) (output, error) {
 	r := []rune(s.Text)
 	offset = min(max(offset, 0), len(r))
 	end := min(offset+pageChunk, len(r))
-	head := fmt.Sprintf("Tab %d: %s", t.ID, clip(s.Title, 200))
+	head := fmt.Sprintf("Tab %d: %s", t.ID, oneLine(s.Title, 200))
 	if s.Tall {
 		head += fmt.Sprintf(" (scrolled to %d%%)", s.Scroll)
 	}

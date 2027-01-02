@@ -33,8 +33,14 @@ type host struct {
 	rules     map[string]string
 	folder    string
 	capturing bool
+	tiled     []platform.View
+	kept      string
+	asked     []string
+	yes       bool
+	reverted  int
 }
 
+func (h *host) Tile(v []platform.View)         { h.tiled = v }
 func (h *host) EvalUI(string)                  {}
 func (h *host) EvalIn(int, string)             {}
 func (h *host) OpenWindow(w int)               { h.wins = append(h.wins, w) }

@@ -98,22 +98,38 @@ func live(urls []string, out string) {
 		os.Exit(1)
 	}
 	app := browser.New(host, st, memory{}, "http://127.0.0.1:1")
+	app.Reads = platform.Languages()
+	if os.Getenv("KC_PLAIN") != "" { // to see whether blocking is what breaks a site
+		st.Update(func(s *settings.Settings) { s.BlockTrackers, s.BlockAds = false, false })
+	}
 	app.OnUIReady = func() {
 		go func() {
-			ctx := context.Background()
+			var wg sync.WaitGroup
+			room := make(chan bool, 4)
 			for i, u := range urls {
-				b := app.Agent.Browser
-				id := b.Open(u, false)
-				b.Settle(ctx, id)
-				var s struct {
-					Title, URL, Text string
-					Total            int
-				}
-				err := b.Call(ctx, id, 0, "snapshot", map[string]any{"max": 400000}, &s)
-				fmt.Printf("%s\n  %q, %d characters, frames %v, error %v\n", s.URL, s.Title, s.Total, b.Frames(ctx, id), err)
-				os.WriteFile(fmt.Sprintf("%s/live-%d.txt", out, i), []byte(s.Text), 0o644)
-				shot(host, id, fmt.Sprintf("%s/live-%d.jpg", out, i))
+				wg.Go(func() {
+					room <- true
+					defer func() { <-room }()
+					ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+					defer cancel()
+					b, began := app.Agent.Browser, time.Now()
+					id := b.Open(u, false)
+					b.Settle(ctx, id)
+					took := time.Since(began)
+					time.Sleep(6 * time.Second) // swaps of language and banners come a little later
+					var s struct {
+						Title, URL, Text string
+						Total            int
+					}
+					err := b.Call(ctx, id, 0, "snapshot", map[string]any{"max": 400000}, &s)
+					var x struct{ Lang, Kind string }
+					b.Call(ctx, id, 0, "about", map[string]any{}, &x)
+					fmt.Printf("%2d %-5s %4.1fs %6d %-8s %q %s %v\n", i, x.Lang, took.Seconds(), s.Total, x.Kind, s.Title, s.URL, err)
+					os.WriteFile(fmt.Sprintf("%s/live-%d.txt", out, i), []byte(s.Text), 0o644)
+					shot(host, id, fmt.Sprintf("%s/live-%d.jpg", out, i))
+				})
 			}
+			wg.Wait()
 			os.RemoveAll(dir)
 			os.Exit(0)
 		}()
@@ -124,6 +140,7 @@ func live(urls []string, out string) {
 func main() {
 	out := "build/e2e"
 	os.MkdirAll(out, 0o755)
+	steady()
 	if len(os.Args) > 1 {
 		live(os.Args[1:], out)
 		return
@@ -158,7 +175,7 @@ func main() {
 			if c, err := r.Cookie("login"); err == nil {
 				io.WriteString(w, "<title>m</title>Welcome "+c.Value+roomTest)
 			} else {
-				http.SetCookie(w, &http.Cookie{Name: "login", Value: "jaber", HttpOnly: true, Path: "/"})
+				http.SetCookie(w, &http.Cookie{Name: "login", Value: "someone", HttpOnly: true, Path: "/"})
 				io.WriteString(w, "<title>m</title>Signed in"+roomTest)
 			}
 		case "/story":
@@ -376,7 +393,7 @@ func main() {
 		check(true, "UI starts")
 		ctx := context.Background()
 		time.Sleep(700 * time.Millisecond)
-		if os.Getenv("KC_PART") == "new" { // runs beside the rest, in a browser of its own
+		if p := os.Getenv("KC_PART"); p == "new" || p == "later" || p == "cover" { // runs beside the rest, in a browser of its own
 			say := func(turns ...turn) { // what the AI does next
 				mu.Lock()
 				step = len(script)
@@ -405,6 +422,15 @@ func main() {
 			}
 			r := &rig{app, host, st, ui, peek, say, lastSent, done, front, shop.URL, out}
 			step = len(script) - 1
+			if os.Getenv("KC_PART") == "cover" {
+				coverChecks(r)
+				return
+			}
+			if os.Getenv("KC_PART") == "later" {
+				host.EvalUI("toggleSide(true)")
+				laterChecks(r)
+				return
+			}
 			startPage(host, app, peek, out)
 			extraChecks(r)
 			host.EvalUI("toggleSide(true)")
@@ -605,7 +631,7 @@ func main() {
 		menu("")
 		shot(host, 0, out+"/menu-stay.jpg")
 		closeAll()
-		check(strings.Contains(member(), "Welcome jaber room kept base kept"), "stays signed in where chosen")
+		check(strings.Contains(member(), "Welcome someone room kept base kept"), "stays signed in where chosen")
 		app.Sweep(time.Now().Add(time.Hour))
 		ui("unstay")
 		closeAll()
@@ -798,9 +824,9 @@ func main() {
 			time.Sleep(700 * time.Millisecond)
 			host.EvalUI(`(() => { const r = [...document.querySelectorAll('.pane')].map(e => e.getBoundingClientRect()); let n = 0;
 				r.forEach((a, i) => r.slice(i + 1).forEach(b => { if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) n++; }));
-				save({ search: 'panes=' + r.length + ',overlaps=' + n + ',on=' + document.querySelectorAll('.pane.on').length + ',pressed=' + $('#viewb use').getAttribute('href').slice(8) }) })()`)
+				save({ search: 'panes=' + (r.length > 3 && r.length === Math.min(12, tabs.length) ? 'all' : r.length) + ',overlaps=' + n + ',on=' + document.querySelectorAll('.pane.on').length + ',pressed=' + $('#viewb use').getAttribute('href').slice(8) }) })()`)
 			time.Sleep(200 * time.Millisecond)
-			want := "panes=4,overlaps=0,on=1,pressed=" + how
+			want := "panes=all,overlaps=0,on=1,pressed=" + how
 			if how == "one" {
 				want = "panes=0,overlaps=0,on=0,pressed=one"
 			}

@@ -29,7 +29,7 @@ func TestLayouts(t *testing.T) {
 	u.Choose("Nonsense")
 	u = Load(u.Save())
 	name, l = u.Layout(nil)
-	if name != "Work" || !l.Locked || len(l.Places) != 2 || l.Places[0] != (Place{ID: "note", Col: 2, Wide: 3, High: 90}) {
+	if name != "Work" || !l.Locked || len(l.Places) != len(Widgets)+1 || l.Places[1].ID != "own:X" || !l.Places[2].Off || l.Places[0] != (Place{ID: "note", Col: 2, Wide: 3, High: 90}) {
 		t.Fatal(name, l)
 	}
 	u.Choose("Custom")

@@ -1,12 +1,14 @@
 // ---- tools and bookmark bars
 const SIDES = [['top', 'Under the address bar'], ['left', 'Left side'], ['right', 'Right side'], ['bottom', 'Bottom'], ['off', 'Hidden']];
 const BARS = [{ id: '#marks', key: 'bookmarkBar', home: 'top' }, { id: '#tools', key: 'toolsBar', home: 'left' }];
+// A website with its own button: its tab if there is one, else a new one.
+const openSite = u => { closePanels(); const t = tabs.find(t => host(t.url) === host(u)); t ? post('activate', { tab: t.id }) : post('open', { text: u }); };
 const summarize = () => { toggleSide(true); send('Summarize this page'); };
 // [icon, what it does, needs a page, action, name, shortcut]. The last ones join the bar by
 // themselves once they have been used a few times.
 const TOOLS = [['find', 'Find on page', 1, () => kc.menu('find'), 'Find', '⌘F'], ['out', 'Zoom out', 1, () => post('nav', { text: 'zoomout' }), 'Smaller', '⌘−'], ['in', 'Zoom in', 1, () => post('nav', { text: 'zoomin' }), 'Larger', '⌘+'], ['film', 'Save video, sound and pictures, or record', 1, () => openMedia(), 'Save', '⌥⌘S'], ['float', 'Float the video over other windows', 1, () => post('float'), 'Float', '⌥⌘P'], ['lang', 'Translate this page', 1, () => askTranslate(), 'Translate', '⌃⌘L'], ['print', 'Print', 1, () => post('nav', { text: 'print' }), 'Print', '⌘P'],
-  ['sum', 'Summarize this page', 1, summarize, 'Summarize', '⌃⌘S'], ['arch', 'Look for an archived copy of this page', 1, () => post('archive'), 'Archive', '⌃⌘Y'], ['copy', 'Allow copying and right-click on this site', 1, () => post('freeCopy'), 'Copying', ''], null, ['clip', 'Attach a file for the assistant', 0, () => pickFile(), 'Attach', '⌘O'], ['term', 'New terminal', 0, () => post('term'), 'Terminal', '⌥⌘T'], ['remote', 'Remote computers', 0, () => show('remote'), 'Remote', '⌥⌘R'], ['window', 'New window', 0, () => post('window'), 'Window', '⌘N'], ['load', 'Downloads', 0, () => show('loads'), 'Downloads', '⌥⌘L'], ['undo', 'Reopen closed tab', 0, () => post('reopen'), 'Reopen', '⇧⌘T'], ['list', 'Privacy ledger: everything that was sent', 0, () => show('ledger'), 'Ledger', '⇧⌘L']];
-const LATER = ['arch', 'copy', 'clip'], CORE = ['find', 'lang', 'sum', 'film', 'load', 'list'], RARE = ['term', 'remote'], OFTEN = 3;
+  ['sum', 'Summarize this page', 1, summarize, 'Summarize', '⌃⌘S'], ['arch', 'Look for an archived copy of this page', 1, () => post('archive'), 'Archive', '⌃⌘Y'], ['copy', 'Allow copying and right-click on this site', 1, () => post('freeCopy'), 'Copying', ''], null, ['clip', 'Attach a file for the assistant', 0, () => pickFile(), 'Attach', '⌘O'], ['term', 'New terminal', 0, () => post('term'), 'Terminal', '⌥⌘T'], ['remote', 'Remote computers', 0, () => show('remote'), 'Remote', '⌥⌘R'], ['window', 'New window', 0, () => post('window'), 'Window', '⌘N'], ['gram', 'Telegram in a tab', 0, () => openSite('https://web.telegram.org/'), 'Telegram', ''], ['load', 'Downloads', 0, () => show('loads'), 'Downloads', '⌥⌘L'], ['undo', 'Reopen closed tab', 0, () => post('reopen'), 'Reopen', '⇧⌘T'], ['list', 'Privacy ledger: everything that was sent', 0, () => show('ledger'), 'Ledger', '⇧⌘L']];
+const LATER = ['arch', 'copy', 'clip'], CORE = ['find', 'lang', 'sum', 'film', 'gram', 'load', 'list'], RARE = ['term', 'remote'], OFTEN = 3;
 // How often a tool has to be used before it is in the bar. With S.simple the bar starts with
 // the CORE ones, and the RARE ones come with their first use.
 const need = id => LATER.includes(id) ? OFTEN : !S?.simple || CORE.includes(id) ? 0 : RARE.includes(id) ? 1 : OFTEN;
@@ -27,14 +29,15 @@ function moreTools() {
   if (wasPop === 'more') return closeMenu(); const at = spot($('#moreb')), off = !cur().url || !!panel;
   pop(at, [...TOOLS.filter(t => t && !inTools(t[0])).map(t => { const b = item(t[0], t[1], () => runTool(t[0]), t[5]); b.disabled = !!t[2] && off; return b; }), el('hr'), item('tiles', 'Choose the tools', () => chooseTools(at))], 320, 'more');
 }
+// The two switches people look for most; also in the menu of the button that arranges tabs.
+const flips = () => { const low = S.tabBar !== 'top', left = S.toolsBar === 'left'; return [item(low ? 'tabs-top' : 'tabs-low', low ? 'Tabs at the top' : 'Tabs at the bottom', () => save({ tabBar: low ? 'top' : 'bottom' })), S.toolsBar !== 'off' && item(left ? 'side-right' : 'side-left', left ? 'Tools on the right' : 'Tools on the left', () => save({ toolsBar: left ? 'right' : 'left' }))]; };
 // Right-click a bar to arrange all of them.
 function barMenu(e, tool) {
-  e.preventDefault(); const at = spotOf(e), low = S.tabBar !== 'top', on = S.toolsBar !== 'off', sides = (key, t) => pop(at, [el('div.note', {}, t), ...SIDES.map(([v, t]) => item(S[key] === v ? 'ok' : v === 'off' ? 'x' : 'side-' + (v === 'right' ? 'right' : 'left'), t, () => save({ [key]: v })))]), t = TOOLS.find(t => t?.[0] === tool);
+  e.preventDefault(); const at = spotOf(e), on = S.toolsBar !== 'off', sides = (key, t) => pop(at, [el('div.note', {}, t), ...SIDES.map(([v, t]) => item(S[key] === v ? 'ok' : v === 'off' ? 'x' : 'side-' + (v === 'right' ? 'right' : 'left'), t, () => save({ [key]: v })))]), t = TOOLS.find(t => t?.[0] === tool);
   pop(at, [t && item('x', `Take “${t[4]}” out of the bar`, () => { setTool(tool, false); toast(`“${t[4]}” was taken out`, 'Undo', () => setTool(tool, true)); }), t && el('hr'),
-    item(low ? 'tabs-top' : 'tabs-low', low ? 'Tabs at the top' : 'Tabs at the bottom', () => save({ tabBar: low ? 'top' : 'bottom' })),
-    on && item(S.toolsBar === 'left' ? 'side-right' : 'side-left', S.toolsBar === 'left' ? 'Tools on the right' : 'Tools on the left', () => save({ toolsBar: S.toolsBar === 'left' ? 'right' : 'left' })),
+    ...flips(),
     item('side-left', 'Place the tools bar', () => sides('toolsBar', 'Tools bar')), item('star-on', inBar().length ? 'Place the bookmark bar' : 'Place the bookmark bar (empty now)', () => sides('bookmarkBar', 'Bookmark bar')), el('hr'),
-    on && item(S.barLabels ? 'no' : 'ok', S.barLabels ? 'Hide the names' : 'Show the names', () => save({ barLabels: !S.barLabels })), on && item('tiles', 'Choose the tools', () => chooseTools(at)), on && !S.simple && item('undo', 'Start again with six tools', () => { const was = { ...S.tools }, none = Object.fromEntries(Object.keys(was).map(k => [k, 0])); save({ simple: true, tools: none }); toast('Others join as you use them', 'Undo', () => save({ simple: false, tools: was })); }),
+    on && item(S.barLabels ? 'no' : 'ok', S.barLabels ? 'Hide the names' : 'Show the names', () => save({ barLabels: !S.barLabels })), on && item('tiles', 'Choose the tools', () => chooseTools(at)), on && !S.simple && item('undo', 'Start again with seven tools', () => { const was = { ...S.tools }, none = Object.fromEntries(Object.keys(was).map(k => [k, 0])); save({ simple: true, tools: none }); toast('Others join as you use them', 'Undo', () => save({ simple: false, tools: was })); }),
     item(on ? 'x' : 'ok', on ? 'Hide the tools bar' : 'Show the tools bar', () => save({ toolsBar: on ? 'off' : 'left' }), '⇧⌘K')], 300, 'bars');
 }
 function chooseTools(at) {

@@ -18,15 +18,15 @@ function drawEmpty() {
 // What can be asked about the page on screen. Those ending in … are finished by the user.
 function ideas() {
   const t = cur(), many = tabs.filter(x => /^https?:/.test(x.url)).length > 1, start = s => [s + '…', () => { ta.value = s + ' '; ta.oninput(); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }], ask = (head, ...l) => Object.assign(l.filter(Boolean).slice(0, 5), { head });
-  const lang = t.tongue && !t.lang && ['Translate this page', () => askTranslate()], both = many && ['Compare what’s in my open tabs'];
+  const lang = t.tongue && !t.lang && ['Translate this page', () => askTranslate()], both = many && ['Compare what’s in my open tabs'], all = many && start('Across all my open tabs,');
   if (t.term) return ask('What about this terminal?', ['Explain what the last command printed'], ['Why did this fail, and how do I fix it?'], start('Write a command that'));
-  if (!t.url || panel) return ask('What should we do?', start('Find the best price for'), start('Explain in simple words'), start('Make a picture of'), many ? both : start('Plan a trip to'));
+  if (!t.url || panel) return ask('What should we do?', start('Find the best price for'), start('Explain in simple words'), start('Make a picture of'), all, many ? both : start('Plan a trip to'));
   if (t.page === 'shop') return ask('Thinking of buying this?', ['Is this a good price?'], ['What do the reviews praise and complain about?'], ['Find something similar that costs less'], lang, both);
   if (t.page === 'article') return ask('About this article', lang, ['Summarize this page'], ['What are the other sides of this story?'], ['Read this page aloud'], both);
   if (t.page === 'form') return ask('Need a hand with this form?', ['Fill in this form with me'], ['What is this form asking for, and why?'], lang);
   if (t.page === 'pdf') return ask('About this document', ['Summarize this document'], ['List the dates, amounts and names in it'], ['What do I have to do or decide here?']);
   if (t.page === 'video') return ask('About this video', ['What is this video about?'], ['Find other videos like this one'], ['Save this video', () => openMedia()], lang);
-  return ask('What should we do?', lang, ['Summarize this page'], start('On this page, find'), both, ['Make a picture of this page']);
+  return ask('What should we do?', lang, ['Summarize this page'], start('On this page, find'), all || both, ['Make a picture of this page']);
 }
 // Small Markdown subset, built as DOM nodes. Model output can be steered by web
 // pages, so it must never pass through an HTML parser. Images are not loaded.

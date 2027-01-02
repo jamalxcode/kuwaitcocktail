@@ -17,7 +17,7 @@ import (
 
 func TestPersonalDetails(t *testing.T) {
 	for in, want := range map[string]string{
-		"mail jaber.a@mail.example.com now":                              "email",
+		"mail someone.a@mail.example.com now":                            "email",
 		"Call +965 5123 4567 or 2222 3344":                               "phone phone",
 		"هاتف ٩٩١٢٣٤٥٦ فقط":                                              "phone",
 		"Tel: 99123456":                                                  "phone",

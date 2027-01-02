@@ -13,7 +13,7 @@ import (
 )
 
 // The user can check whether their AIs work: one small sum for each, which must come
-// back through a tool as browsing does. Nothing about the user is in it. Before it
+// back through a tool as browsing does, then a few everyday tasks for those that can. Nothing about the user is in it. Before it
 // starts they see what it costs at most, and it never goes over the amount they chose.
 
 const (
@@ -28,7 +28,9 @@ type Trial struct {
 	State string  `json:"state"` // waiting, works, talks, failed or skipped
 	Note  string  `json:"note,omitempty"`
 	Cost  float64 `json:"cost"`
-	Secs  float64 `json:"secs"`
+	Secs  float64 `json:"secs"` // for one answer, on average
+	Pass  int     `json:"pass"`
+	Of    int     `json:"of"`
 }
 
 // Trials lists the models the user has in use, and what testing them costs at most.
@@ -36,7 +38,7 @@ func (c *Client) Trials(ctx context.Context, s settings.Settings) (l []string, m
 	add := func(id string) {
 		if id != "" && id != "auto" && !slices.Contains(l, id) && len(l) < maxTrials {
 			l = append(l, id)
-			most += c.trialCost(ctx, id)
+			most += c.trialCost(ctx, id) * float64(allTasks)
 		}
 	}
 	if s.Model != "auto" {
@@ -85,19 +87,20 @@ func (c *Client) Test(ctx context.Context, s settings.Settings, models []string,
 			continue
 		}
 		start := time.Now()
-		ask := func(tools []map[string]any) (Result, error) {
+		say := map[bool]string{true: "Add 17 and 25, then call the tool report with the sum.", false: "What is 17 plus 25? Answer with the number only."}
+		ask := func(tools []map[string]any, text string) (Result, error) {
 			cx, cancel := context.WithTimeout(ctx, 90*time.Second)
 			defer cancel()
 			r, err := c.Chat(cx, Request{Model: id, Tools: tools, MaxTok: trialOut, Provider: provider(s), purpose: "Test your AIs",
-				Messages: []Message{{Role: "user", Content: map[bool]string{true: "Add 17 and 25, then call the tool report with the sum.", false: "What is 17 plus 25? Answer with the number only."}[tools != nil]}}}, nil)
+				Messages: []Message{{Role: "user", Content: text}}}, nil)
 			spent += r.Cost
 			t.Cost += r.Cost
 			return r, err
 		}
-		r, err := ask(tool)
+		r, err := ask(tool, say[true])
 		var ae *APIError
 		if errors.As(err, &ae) && ae.noProvider() && spent+most <= limit { // as the chat does
-			if r, err = ask(nil); err == nil {
+			if r, err = ask(nil, say[false]); err == nil {
 				t.State, t.Note = "talks", "With your privacy settings it can only chat, not see or use pages."
 			}
 		}
@@ -126,7 +129,40 @@ func (c *Client) Test(ctx context.Context, s settings.Settings, models []string,
 				t.State, t.Note = "failed", "It used the tool with the wrong number."
 			}
 		}
+		if t.State == "works" {
+			t.Pass, t.Of = 1, 1
+			tell(t)
+			c.everyday(ctx, &t, func() bool { return spent+most <= limit }, func(text string) (Result, error) { return ask(everydayTools, text) })
+			t.Secs = time.Since(start).Seconds() / float64(t.Of)
+		}
 		tell(t)
 	}
 	return spent
+}
+
+// everyday gives a model the other tasks, as far as the money goes.
+func (c *Client) everyday(ctx context.Context, t *Trial, room func() bool, ask func(string) (Result, error)) {
+	var can, missed []string
+	for i, d := range everydays {
+		if ctx.Err() != nil || !room() {
+			missed = append(missed, fmt.Sprintf("%d tasks left out, because of the amount you chose", len(everydays)-i))
+			break
+		}
+		t.Of++
+		switch r, err := ask(d.ask); {
+		case err != nil:
+			missed = append(missed, "one answer did not arrive")
+		case d.right(r.Calls):
+			t.Pass++
+			can = append(can, d.name)
+		default:
+			missed = append(missed, d.miss)
+		}
+	}
+	if len(can) > 0 {
+		t.Note = "It " + strings.Join(can, ", ") + "."
+	}
+	if len(missed) > 0 {
+		t.Note = strings.TrimSpace(t.Note + " But: " + strings.Join(missed, "; ") + ".")
+	}
 }

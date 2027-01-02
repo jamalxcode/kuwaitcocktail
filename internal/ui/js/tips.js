@@ -4,7 +4,7 @@ const TOUR = [
   ['chat', 'An assistant that does things', 'Ask a question, or tell it what to do: “Compare these three laptops”, “Fill in this form with me”. It asks before it reads a site, and before anything big. It runs on your own OpenRouter key, or on an AI on this Mac.', '#aside'],
   ['spark', 'Pictures, speech, video and more', 'Simply ask in the chat: “Make a picture of this page”. Or choose the kind of AI here. The expected cost is shown before you press the button.', '#other'],
   ['star-on', 'One button for bookmarks', 'Keep a page, save it for later, or visit it once and forget it. Drag bookmarks to reorder them, or onto a folder.', '#star'],
-  ['view-grid', 'Tabs your way', 'Show one tab or four. Right-click a tab to pin it, group it or move it to its own window. Tabs the assistant opens get a group of their own.', '#viewb'],
+  ['view-grid', 'Tabs your way', 'Show one tab or up to twelve at once, in every window. Right-click a tab to pin it, group it or move it to its own window. Tabs the assistant opens get a group of their own.', '#viewb'],
   ['new', 'Ask about what you select', 'Select text on any page to explain it, translate it or ask about it. Right-click it for more.', ''],
 ];
 let tourAt = 0;
@@ -23,7 +23,7 @@ const HINTS = [
   ['!chat', '#aside', 'Ask about this page', 'The assistant can read it, explain it, or do something here for you. It asks before it reads a site.', () => cur().page && $('#empty').isConnected && !$('#empty').hidden],
   ['media', '#filmb', 'Keep this video', 'Save it, take only its sound, or float it over your other windows.', () => cur().page === 'video' && $('#filmb').offsetParent],
   ['!star', '#star', 'Keep a page', 'Keep it, save it for later, or visit it once and forget it. Your bookmark bar appears with the first one.', () => moves >= 3 && !book.items.length && cur().url],
-  ['!views', '#viewb', 'See several tabs at once', 'Show up to four tabs side by side, or one large with three small.', () => tabs.length >= 4],
+  ['!views', '#viewb', 'See several tabs at once', 'Show up to twelve tabs side by side, or one large with the others small.', () => tabs.length >= 4],
   ['group', '#tabs', 'Many tabs open?', 'Right-click one to pin it, group it, or group them all by website.', () => tabs.length >= 7],
   ['make', '#aside', 'Pictures, songs and video too', 'Just ask in the chat: “Make a picture of this page”. You see the cost first.', () => texts.size >= 2],
   ['bars', '#tools', 'Make the bars yours', 'Right-click a bar to move it, hide the names, or choose the tools.', () => moves >= 8 && !$('#tools').hidden],

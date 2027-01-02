@@ -100,20 +100,30 @@ func widgets(host platform.Host, peek func(string) string, out string) {
 	over := "(() => { const l = [...document.querySelectorAll('.sheet')].filter(c => !c.hidden).map(c => c.getBoundingClientRect()); return l.some((a, i) => l.some((b, j) => i < j && a.left < b.right - 2 && b.left < a.right - 2 && a.top < b.bottom - 2 && b.top < a.bottom - 2)) })()"
 	wait(300)
 	check(peek(over) == "false", "no widget covers another")
+	// Widgets glide to their places, which takes longer on a busy Mac.
+	apart := func() bool {
+		for i := 0; i < 20; i++ {
+			if peek(over) == "false" {
+				return true
+			}
+			wait(100)
+		}
+		return false
+	}
 	where := "(id => { const p = at3(id); return [p.col, p.wide, p.high > 0, !!p.fold, !!p.off].join() })"
 	drag(host, "$('#notec h2')", 420, 30)
 	wait(250)
 	shot(host, 0, out+"/home-drag.jpg")
 	host.EvalUI("letGo()")
 	wait(500)
-	check(peek(where+"('note')") == "2,1,false,false,false" && peek(over) == "false", "a widget is dragged to another column", peek(where+"('note')"))
+	check(peek(where+"('note')") == "2,1,false,false,false" && apart(), "a widget is dragged to another column", peek(where+"('note')"))
 	host.EvalUI("begun = null; post('start')")
 	wait(400)
 	check(peek(where+"('note')") == "2,1,false,false,false", "and stays there")
 	drag(host, "$('#aic .grip')", 380, 90)
 	host.EvalUI("letGo()")
 	wait(500)
-	check(peek(where+"('ai')") == "1,2,true,false,false" && peek(over) == "false", "a widget is resized by its corner", peek(where+"('ai')"))
+	check(peek(where+"('ai')") == "1,2,true,false,false" && apart(), "a widget is resized by its corner", peek(where+"('ai')"))
 	host.EvalUI("$('#aic').scrollIntoView({ block: 'end' }); widgetMenu('ai', $('#aic .dots'))")
 	wait(250)
 	got := peek("$('#pop').innerText")
@@ -204,7 +214,7 @@ func widgets(host platform.Host, peek func(string) string, out string) {
 	host.EvalUI("document.documentElement.style.colorScheme = 'light'; $('#page').scrollTop = 0; toggleSide(true)")
 	wait(500)
 	shot(host, 0, out+"/home-beside.jpg")
-	check(peek("$('#cards').cols.n + ' ' + "+over) == "2 false", "two columns fit beside the assistant")
+	check(peek("$('#cards').cols.n") == "2" && apart(), "two columns fit beside the assistant", peek("$('#cards').cols.n + ' ' + "+over))
 	host.EvalUI("document.documentElement.style.colorScheme = ''; toggleSide(false); drawHello(new Date('2027-01-02T19:30'))")
 	wait(300)
 	check(peek("$('#hi').innerText") == "Good evening", "the greeting follows the hour")

@@ -146,7 +146,7 @@ func TestFetch(t *testing.T) {
 		fmt.Fprint(w, rss)
 	}))
 	defer s.Close()
-	l, failed := Fetch(context.Background(), []Feed{{"T", "Good", s.URL + "/feed"}, {"T", "Bad", s.URL + "/bad"}})
+	l, failed := Fetch(context.Background(), []Feed{{"T", "Good", s.URL + "/feed"}, {"T", "Bad", s.URL + "/bad"}}, nil)
 	if len(l) != 2 || !slices.Equal(failed, []string{"Bad"}) || len(heads) != 1 || heads[0].Get("Cookie")+heads[0].Get("Referer") != "" {
 		t.Fatal(l, failed, heads)
 	}
@@ -177,7 +177,7 @@ func TestLive(t *testing.T) {
 	if os.Getenv("KC_LIVE") == "" {
 		t.Skip()
 	}
-	l, failed := Fetch(context.Background(), Feeds)
+	l, failed := Fetch(context.Background(), Feeds, nil)
 	t.Log(len(l), "stories; failed:", failed)
 	for _, s := range Load("").Pick(l, 12) {
 		t.Log(s.Source, "|", s.Title, "|", s.Time.Format(time.RFC822), "|", s.URL)

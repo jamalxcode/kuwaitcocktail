@@ -230,6 +230,10 @@ static void watchLoads(void) {
 @interface WKPreferences (Safari)
 - (void)_setAllowsPictureInPictureMediaPlayback:(BOOL)on;
 @end
+@interface WKWebView (Safari)
+- (void)_setWindowOcclusionDetectionEnabled:(BOOL)on;
+- (BOOL)_isPlayingAudio;
+@end
 static const NSUInteger fingerprintNoise = 1 << 6; // noise in drawings and sound, and no screen size
 
 // The letter under which the user can lift a set of rules for a site; see Answer.
@@ -239,6 +243,13 @@ static NSString *letter(NSString *rules) {
 
 static NSArray *watched(void) {
   return @[ @"URL", @"title", @"loading", @"estimatedProgress", @"canGoBack", @"canGoForward", @"hasOnlySecureContent" ];
+}
+
+// WebKit stops drawing a page that is covered or on another desktop, and a video then needs a
+// second or two to come back. So a page with sound goes on being drawn.
+static NSString *const sounding = @"_isPlayingAudio";
+static BOOL canKeepDrawing(void) {
+  return [WKWebView instancesRespondToSelector:@selector(_isPlayingAudio)] && [WKWebView instancesRespondToSelector:@selector(_setWindowOcclusionDetectionEnabled:)];
 }
 
 // The user script handler retains its target; a weak hop lets tabs deallocate.
@@ -303,6 +314,7 @@ static NSArray *watched(void) {
   _pane.subviews = @[ _wv, rim ];
   [stage addSubview:_pane];
   for (NSString *k in watched()) [_wv addObserver:self forKeyPath:k options:0 context:NULL];
+  if (canKeepDrawing()) [_wv addObserver:self forKeyPath:sounding options:0 context:NULL];
   return self;
 }
 
@@ -328,6 +340,7 @@ static NSArray *watched(void) {
 
 - (void)shutdown {
   for (NSString *k in watched()) [_wv removeObserver:self forKeyPath:k];
+  if (canKeepDrawing()) [_wv removeObserver:self forKeyPath:sounding];
   [self endDialog:NO text:nil];
   [_wv stopLoading];
   _wv.navigationDelegate = nil;
@@ -340,7 +353,12 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
   return a && b && [a.scheme isEqual:b.scheme] && (a.host == b.host || [a.host isEqual:b.host]) && (a.port == b.port || [a.port isEqual:b.port]);
 }
 
-- (void)observeValueForKeyPath:(NSString *)k ofObject:(id)o change:(NSDictionary *)c context:(void *)x { [self state]; }
+- (void)observeValueForKeyPath:(NSString *)k ofObject:(id)o change:(NSDictionary *)c context:(void *)x {
+  if (![k isEqual:sounding]) return [self state];
+  [_wv _setWindowOcclusionDetectionEnabled:![_wv _isPlayingAudio]];
+  // WebKit looks again only when it hears that the window was covered or uncovered.
+  if (_wv.window) [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidChangeOcclusionStateNotification object:_wv.window];
+}
 - (void)state {
   // WebKit already reports the next address while the old page is still showing, which
   // would let a page pose as another site. Only a commit may change the origin;
@@ -687,6 +705,10 @@ static void endLoad(WKDownload *d, NSString *state, NSString *error) {
 @interface UIBridge : NSObject <NSApplicationDelegate>
 @end
 @implementation UIBridge
+- (void)openApp:(NSButton *)b {
+  NSURL *u = [NSWorkspace.sharedWorkspace URLForApplicationWithBundleIdentifier:b.identifier];
+  if (u) [NSWorkspace.sharedWorkspace openApplicationAtURL:u configuration:NSWorkspaceOpenConfiguration.configuration completionHandler:nil];
+}
 - (void)menu:(NSMenuItem *)i { emit("menu", keyWin().ident, i.representedObject); }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)a { return YES; }
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)a {
@@ -727,6 +749,7 @@ static void buildMenu(void) {
   NSMenu *bar = [NSMenu new], *m = sub(bar, @"Kuwait Cocktail");
   [m addItemWithTitle:@"About Kuwait Cocktail" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
   item(m, @"Check for Updates…", @"update", @"", 0);
+  item(m, @"Go Back to the Earlier Version…", @"older", @"", 0);
   [m addItem:NSMenuItem.separatorItem];
   item(m, @"Settings…", @"settings", @",", C);
   item(m, @"Privacy Ledger", @"ledger", @"l", C | Sh);
@@ -765,6 +788,8 @@ static void buildMenu(void) {
   item(sel, @"Translate", @"sel:translate", @"t", C | Ct);
   item(sel, @"Rewrite", @"sel:rewrite", @"r", C | Ct);
   item(sel, @"Ask About This…", @"sel:ask", @"a", C | Ct);
+  [m addItem:NSMenuItem.separatorItem];
+  item(m, @"Fill In a Password…", @"fillPass", @"\\", C | Sh);
   [m addItem:NSMenuItem.separatorItem];
   item(m, @"Find…", @"find", @"f", C);
   item(m, @"Find Next", @"findnext", @"g", C);
@@ -1577,6 +1602,22 @@ void kcShow(int win, const double *v, int n, int f, double gap) {
     if (!now || ![now isDescendantOf:to]) [w.win makeFirstResponder:to]; // a click has already done so
   });
 }
+void kcTile(const double *v, int n) {
+  NSMutableArray *l = [NSMutableArray new];
+  for (int i = 0; i < n * 5; i++) [l addObject:@(v[i])];
+  onMain(^{
+    NSRect s = (keyWin().win.screen ?: NSScreen.mainScreen).visibleFrame;
+    for (int i = 0; i < n; i++) {
+      NSWindow *w = wins[l[i * 5]].win;
+      if (!w || (w.styleMask & NSWindowStyleMaskFullScreen)) continue;
+      double x = [l[i * 5 + 1] doubleValue], y = [l[i * 5 + 2] doubleValue], wd = [l[i * 5 + 3] doubleValue], h = [l[i * 5 + 4] doubleValue];
+      if (w.miniaturized) [w deminiaturize:nil];
+      if (w.zoomed) [w zoom:nil];
+      [w setFrame:NSIntegralRect(NSMakeRect(s.origin.x + x * s.size.width, s.origin.y + (1 - y - h) * s.size.height, wd * s.size.width, h * s.size.height)) display:YES animate:!NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion];
+      [w orderFront:nil];
+    }
+  });
+}
 void kcDropContainer(int c) {
   onMain(^{
     WKWebsiteDataStore *ds = stores[@(c)];
@@ -1804,11 +1845,95 @@ void kcEvents(bool ask, int token) {
     }];
   });
 }
+static NSArray<NSString *> *macLanguages(void) {
+  NSArray *l = CFBridgingRelease(CFPreferencesCopyValue(CFSTR("AppleLanguages"), kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost));
+  return [l isKindOfClass:NSArray.class] && l.count ? l : NSLocale.preferredLanguages;
+}
 // The languages the user reads, most wanted first. The caller frees the result.
 char *kcLanguages(void) {
   @autoreleasepool {
-    return strdup([NSLocale.preferredLanguages componentsJoinedByString:@" "].UTF8String ?: "");
+    return strdup([macLanguages() componentsJoinedByString:@" "].UTF8String ?: "");
   }
+}
+// WebKit asks websites for the languages of the app, which may differ from the Mac's.
+void kcPrefer(const char *lang) {
+  @autoreleasepool {
+    NSString *l = S(lang), *first = [macLanguages().firstObject componentsSeparatedByString:@"-"].firstObject;
+    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+    if (l.length == 2 && ![l isEqual:first]) {
+      [d setObject:@[ l ] forKey:@"AppleLanguages"];
+      [d setBool:YES forKey:@"SiteLanguage"];
+    } else if ([d boolForKey:@"SiteLanguage"]) { // only what was set here
+      [d removeObjectForKey:@"AppleLanguages"];
+      [d removeObjectForKey:@"SiteLanguage"];
+    }
+  }
+}
+bool kcConfirm(const char *title, const char *text, const char *yes, const char *no) {
+  NSString *a = S(title), *b = S(text), *c = S(yes), *d = S(no);
+  __block bool ok = false;
+  dispatch_block_t f = ^{
+    [NSApplication sharedApplication];
+    NSApp.activationPolicy = NSApplicationActivationPolicyRegular;
+    [NSApp activateIgnoringOtherApps:YES];
+    NSAlert *al = [NSAlert new];
+    al.messageText = a;
+    al.informativeText = b;
+    [al addButtonWithTitle:c];
+    [al addButtonWithTitle:d];
+    ok = [al runModal] == NSAlertFirstButtonReturn;
+  };
+  if (NSThread.isMainThread) f();
+  else dispatch_sync(dispatch_get_main_queue(), f);
+  return ok;
+}
+// A sheet with fields that password managers know. What is entered goes to the page's
+// isolated world and nowhere else, and only if the tab is still on the same site.
+void kcFill(int tab, int token) {
+  onMain(^{
+    Tab *t = tabs[@(tab)];
+    NSURL *u = t.wv.URL;
+    if (!u.host.length || !t.win || t.win.attachedSheet) return reply(token, nil, @"the page is not ready");
+    NSView *box = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 300, 98)];
+    NSTextField *name = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 70, 300, 26)];
+    NSSecureTextField *pass = [[NSSecureTextField alloc] initWithFrame:NSMakeRect(0, 36, 300, 26)];
+    name.placeholderString = @"Name or email";
+    pass.placeholderString = @"Password";
+    name.contentType = NSTextContentTypeUsername;
+    pass.contentType = NSTextContentTypePassword;
+    name.nextKeyView = pass;
+    [box addSubview:name];
+    [box addSubview:pass];
+    CGFloat x = 0;
+    for (NSArray *a in @[ @[ @"Open Passwords", @"com.apple.Passwords" ], @[ @"Open 1Password", @"com.1password.1password" ] ]) {
+      if (![NSWorkspace.sharedWorkspace URLForApplicationWithBundleIdentifier:a[1]]) continue;
+      NSButton *b = [NSButton buttonWithTitle:a[0] target:bridge action:@selector(openApp:)];
+      b.identifier = a[1];
+      b.controlSize = NSControlSizeSmall;
+      b.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+      [b sizeToFit];
+      b.frameOrigin = NSMakePoint(x, 2);
+      x += b.frame.size.width + 6;
+      [box addSubview:b];
+    }
+    NSAlert *al = [NSAlert new];
+    al.messageText = [NSString stringWithFormat:@"Sign in to %@", u.host];
+    al.informativeText = @"Let Apple Passwords or 1Password fill this in, or paste it. It goes straight into the page. The browser and the AI do not see or keep it.";
+    al.accessoryView = box;
+    [al addButtonWithTitle:@"Fill In"];
+    [al addButtonWithTitle:@"Cancel"];
+    al.window.initialFirstResponder = name;
+    __weak Tab *me = t;
+    [al beginSheetModalForWindow:t.win
+               completionHandler:^(NSModalResponse r) {
+                 NSString *who = name.stringValue, *word = pass.stringValue;
+                 name.stringValue = pass.stringValue = @"";
+                 if (r != NSAlertFirstButtonReturn || !(who.length + word.length)) return reply(token, @"", nil);
+                 NSURL *now = me.wv.URL;
+                 if (![now.host isEqual:u.host] || ![now.scheme isEqual:u.scheme]) return reply(token, nil, @"the tab went to another site meanwhile");
+                 run(tab, 0, @"return JSON.stringify(globalThis.__kc.login({ user, pass, host }))", @{@"user" : who, @"pass" : word, @"host" : u.host}, world, token);
+               }];
+  });
 }
 // kcTermStyle reads the font and colours of Terminal's default profile.
 // It touches no views, so it may run on any thread. The caller frees the result.

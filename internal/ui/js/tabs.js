@@ -72,10 +72,10 @@ $('#tabs').addEventListener('mouseleave', unpeek); $('#tabs').addEventListener('
 const passed = new Set(), tongueOf = c => { try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(c); } catch { return c; } };
 function drawOffer() {
   const t = cur(), b = $('#offer'), key = k => k + ' ' + t.url, free = k => !passed.has(key(k));
-  const o = panel || !t.url || t.term || t.err ? null : t.locked && free('copy') ? ['copy', 'Allow copying', 'This site stopped you from selecting, copying or right-clicking. Click to allow it until you quit'] : t.wall && free('arch') && !/(^|\.)archive\.org$/.test(host(t.url)) ? ['arch', 'Archived copy', 'This page seems to be for subscribers. Click to ask the Internet Archive for a public copy (⌃⌘Y)'] : t.tongue && !t.lang && !turned.has(t.id) && free('lang') ? ['lang', 'Translate', `This page is in ${tongueOf(t.tongue)}. Click to translate it (⌃⌘L)`] : null;
+  const o = panel || !t.url || t.term || t.err ? null : t.login && free('key') ? ['key', 'Fill in password', 'Opens a box that Apple Passwords or 1Password can fill. Nothing is kept'] : t.locked && free('copy') ? ['copy', 'Allow copying', 'This site stopped you from selecting, copying or right-clicking. Click to allow it until you quit'] : t.wall && free('arch') && !/(^|\.)archive\.org$/.test(host(t.url)) ? ['arch', 'Archived copy', 'This page seems to be for subscribers. Click to ask the Internet Archive for a public copy (⌃⌘Y)'] : t.tongue && !t.lang && !turned.has(t.id) && free('lang') ? ['lang', 'Translate', `This page is in ${tongueOf(t.tongue)}. Click to translate it (⌃⌘L)`] : null;
   b.hidden = !o; if (!o) { b.dataset.o = ''; return; } if (b.dataset.o === key(o[0])) return; b.dataset.o = key(o[0]);
   b.replaceChildren(icon(o[0]), el('span', {}, o[1])); b.title = o[2] + '. Right-click for more'; b.ariaLabel = o[1];
-  b.onclick = () => { passed.add(key(o[0])); b.hidden = true; runTool(o[0]); };
+  b.onclick = () => { if (o[0] === 'key') return post('fillPass'); passed.add(key(o[0])); b.hidden = true; runTool(o[0]); };
   b.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); pop(spot(b), [item('x', 'Not on this page', () => { passed.add(key(o[0])); drawOffer(); }), o[0] === 'lang' && item('no', `Never for ${tongueOf(t.tongue)}`, () => { const was = t.tongue; passed.add(key('lang')); save({ noTranslate: { [was]: true } }); drawOffer(); toast(`Pages in ${tongueOf(was)} are left alone`, 'Undo', () => { passed.delete(key('lang')); save({ noTranslate: { [was]: false } }); drawOffer(); }); })], 240); };
 }
 for (const e of [$('#strip'), $('#bar')]) {
@@ -94,8 +94,29 @@ $('#webb').oncontextmenu = e => {
 };
 function homeRow() {
   const i = el('input', { value: homepage, placeholder: 'example.com', ariaLabel: 'Address of My website', dir: 'ltr', autocomplete: 'off', spellcheck: false, onchange: () => setHome(i.value) });
-  return [row('My website', 'The website that the heart button and ⌃⌘H open. Encrypted on this Mac.', el('div.stack.hp', {}, i, web() ? el('button.btn', { onclick: () => setHome(cur().url) }, 'Use the open page') : null, homepage ? el('button.btn', { onclick: () => setHome('') }, 'Clear') : null)),
-    row('Learn what I use', 'The house button and new tabs open your start page. To put your sites and news first, the browser counts site visits and words from page titles, encrypted on this Mac and never sent. Older use fades. Mail, banks, chats and health sites only count as visits. Turning this off forgets it all.', sw('learnUse', S.learnUse)),
+  return [row('My website', 'The website that the heart button and ⌃⌘H open. Encrypted on this Mac.', el('div.stack.hp', {}, i, web() ? el('button.btn', { onclick: () => setHome(cur().url) }, 'Use the open page') : null, homepage ? el('button.btn', { onclick: () => setHome('') }, 'Clear') : null))];
+}
+// Everything the start page does, in one place. Its own gear button has the same switches.
+const redo = () => afterSave(() => post('start')), swOn = (k, n) => el('input.sw', { type: 'checkbox', checked: !S[k]?.[n], ariaLabel: n, onchange: () => flip(k, n) });
+function startRows() {
+  const ask = k => el('input.sw', { type: 'checkbox', checked: !!S[k], ariaLabel: k, onchange: e => { if (e.target.checked) turnOn(k); else { save({ [k]: false }); redo(); } } }), towns2 = begun?.prayer?.cities || [];
+  const nm = el('input', { value: S.name || '', placeholder: 'No name', ariaLabel: 'Name for the greeting', dir: 'auto', autocomplete: 'off', spellcheck: false, onchange: () => { save({ name: nm.value.trim() }); redo(); } });
+  const city = el('select', { ariaLabel: 'City', onchange: e => pickCity(e.target.value) }, el('option', { value: '' }, 'By my time zone'), ...towns2.map(c => el('option', { value: c }, c))); city.value = S.city || '';
+  return [el('h2', {}, 'Start page'),
+    row('The start page', 'The house button and new tabs open it. Drag widgets by their title; ⌘Z takes a change back.', el('button.btn', { onclick: () => { closePanels(); post('home'); } }, 'Open it')),
+    row('Weather', 'From Open-Meteo, which learns the city below and not where you are.', ask('weather')),
+    row('City', 'For the weather and prayer times.', city),
+    row('Prices', 'From Yahoo Finance, which sees which ones you watch.', ask('market')),
+    row('Today’s appointments', 'From this Mac’s calendar. macOS asks you first, and they stay here.', ask('calendar')),
     row('News on the start page', 'Headlines straight from the publishers and The World Now (news.sala.company), which gathers many more. Reports of the same thing become one. Fetched at most every half hour while you look at the page. They see your internet address, as with any visit, but not what you like: sorting happens on this Mac.', sw('news', S.news)),
+    row('Headlines ready at once', 'Keeps the last ones, encrypted, so that the page does not start empty. They are the same for everyone with your topics.', swOn('startStill', 'keep')),
+    adv(row('Pictures of the main stories', 'Fetched from the publishers, whatever you read.', swOn('startStill', 'pics'))),
+    row('Questions go to the AI', 'What looks like a question in the search bar is answered by the assistant. Turned off, everything is searched for.', swOn('startStill', 'ask')),
+    row('Name in the greeting', 'Only if you like. It stays on this Mac.', nm),
+    adv(row('Greet me', '', swOn('startStill', 'greeting'))), adv(row('Colours follow the time of day', '', swOn('startStill', 'colour'))),
+    adv(row('Show the shortcuts', '', swOn('startOff', 'most'))), adv(row('Shortcuts follow what I use', 'Turned off, they stay as they are now.', el('input.sw', { type: 'checkbox', checked: !still('sites'), ariaLabel: 'Shortcuts follow what I use', onchange: e => lockTiles(!e.target.checked) }))),
+    adv(row('News I read about comes first', '', swOn('startStill', 'news'))), adv(row('Sort the sites I use into groups', '', swOn('startStill', 'kinds'))), adv(row('Surprises suit what I use', '', swOn('startStill', 'explore'))),
+    adv(row('Keep “Continue browsing” for a week', 'Encrypted. Turned off, it is forgotten when you quit.', el('input.sw', { type: 'checkbox', checked: S.keepRecent, ariaLabel: 'Keep Continue browsing', onchange: e => { save({ keepRecent: e.target.checked }); redo(); } }))),
+    row('Learn what I use', 'To put your sites and news first, the browser counts site visits and words from page titles, encrypted on this Mac and never sent. Older use fades. Mail, banks, chats and health sites only count as visits. Turning this off forgets it all.', sw('learnUse', S.learnUse)),
     row('Forget what it learned', 'Your sites, interests and what you hid. Your note and feeds stay.', el('button.btn', { onclick: () => { post('startForget'); toast('Forgotten'); } }, 'Forget'))];
 }

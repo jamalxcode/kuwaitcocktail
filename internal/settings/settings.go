@@ -77,6 +77,7 @@ type Settings struct {
 	LocalAI       bool              `json:"localAI"`     // offer AIs that run on this Mac
 	LocalURL      string            `json:"localURL"`    // where they answer
 	Voice         string            `json:"voice"`       // transcription model for dictation; "" chooses one
+	SiteLang      string            `json:"siteLang"`    // websites come in it; "" is the Mac's first, "none" leaves it to them
 	Language      string            `json:"language"`    // to translate into
 	Toured        bool              `json:"toured"`      // has seen the tour
 	BookmarkBar   string            `json:"bookmarkBar"` // a side in Sides
