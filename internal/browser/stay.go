@@ -32,6 +32,7 @@ type staying struct {
 type signing struct {
 	site string // that got the password
 	when time.Time
+	turn int // its number, see accounts
 }
 
 type again struct {
@@ -97,7 +98,11 @@ func (a *App) saveNot() {
 // typedPassword notes that a password was typed into a page or a frame of it. Call with mu held.
 func (a *App) typedPassword(t *tab, host string) {
 	if site := privacy.Site(host); site != "" && !t.Once && !slices.Contains(a.behind, t) {
-		a.signing[t.ID] = &signing{site, time.Now()}
+		a.acc.count++
+		for _, s := range []string{site, privacy.Site(t.web)} {
+			a.acc.from[boxed{t.container, s}] = a.acc.count
+		}
+		a.signing[t.ID] = &signing{site, time.Now(), a.acc.count}
 	}
 }
 
@@ -109,6 +114,7 @@ func (a *App) signedIn(t *tab, asks bool) {
 		return
 	}
 	delete(a.signing, t.ID)
+	a.acc.from[boxed{t.container, site}] = max(g.turn, a.acc.from[boxed{t.container, site}])
 	if time.Since(g.when) > 10*time.Minute || t.Once || a.not[site] {
 		return
 	}
@@ -253,6 +259,8 @@ func (a *App) stayCommand(t *tab, cmd, text string) bool {
 		} else if !q.Kept {
 			a.stayAt(t, q.all)
 		}
+	case "anew":
+		go a.startOver(t.ID)
 	case "again":
 		a.again[t.ID] = &again{until: time.Now().Add(5 * time.Minute)}
 		id := t.ID

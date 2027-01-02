@@ -455,6 +455,12 @@
       const all = [], scan = r => { for (const e of r.querySelectorAll('*')) { if (e.shadowRoot) scan(e.shadowRoot); if (/^(VIDEO|AUDIO)$/.test(e.tagName)) all.push(e); } }; scan(document);
       return all.some(m => !m.paused && !m.ended) || document.pictureInPictureElement ? 'playing' : '';
     },
+    // Whether nothing can be read, seen or used here, apart from perhaps a logo.
+    blank() {
+      if (document.readyState !== 'complete' || !document.body || document.contentType !== 'text/html' || document.body.innerText.trim()) return false;
+      let room = 4000; const scan = r => { for (const e of r.querySelectorAll('*')) { if (!room--) return true; if (e.shadowRoot && scan(e.shadowRoot)) return true; if (/^(IMG|VIDEO|AUDIO|CANVAS|IFRAME|EMBED|OBJECT|INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && visible(e)) return true; if (e.shadowRoot && [...e.shadowRoot.children].some(c => c.innerText?.trim())) return true; } return false; };
+      return !scan(document.body);
+    },
     // What the site keeps in this browser besides cookies, for sites the user stays signed in to.
     storage({ max = 1e6 }) {
       const o = {}; let n = 0;

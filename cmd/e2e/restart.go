@@ -11,11 +11,18 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"github.com/jamalxcode/kuwaitcocktail/internal/platform"
 )
 
 // Signing in works as at YouTube: the site sends the user to another one for the password,
 // which sends them back. Then a second program starts, once as the new version after an
 // update and once as after quitting, and has to be signed in at both.
+
+// agrees says yes to every question.
+type agrees struct{ platform.Host }
+
+func (agrees) Confirm(_, _, _, _ string) bool { return true }
 
 const loginForm = `<title>Log in</title><form action=/in method=post><input name=username autocomplete=username><input name=pw type=password autocomplete=current-password><button>Go</button></form>`
 
@@ -41,6 +48,8 @@ func restartChecks(r *rig) {
 		case q.URL.Path == "/new": // the site replaces its cookie, as YouTube does
 			http.SetCookie(w, &http.Cookie{Name: "login", Value: "renewed", HttpOnly: true, Path: "/"})
 			io.WriteString(w, "<title>New</title>Renewed")
+		case q.URL.Path == "/stuck": // a logo and no more
+			io.WriteString(w, `<body style="background:#000"><svg width=60 height=60 style="position:fixed;top:45%;left:45%"><circle cx=30 cy=30 r=28 fill="#eee"/></svg><p style="display:none">Something went wrong</p>`)
 		case q.URL.Path == "/door" && err == nil && !out.Load():
 			io.WriteString(w, "<title>Door</title>Known as "+c.Value)
 		case q.URL.Path == "/door":
@@ -139,6 +148,14 @@ func restartChecks(r *rig) {
 		}
 		check(err == nil && strings.Contains(string(b), "0 failed"), part+" starts well", err, string(b))
 	}
+	// On a busy Mac the page may still have been making its database when it was first read.
+	// It is read again every 20 seconds, and when the browser quits, which this one does not.
+	for range 50 {
+		if s, _ := r.app.Secrets.Get("databases"); strings.Contains(s, "token") {
+			break
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
 	start("restart-quit", "signins", "storage", "databases")
 	// A browser that quits right after the cookie was replaced, and right after a sign-in.
 	quit := func(what, want string, m map[string]string) {
@@ -196,6 +213,34 @@ func restartChecks(r *rig) {
 		time.Sleep(150 * time.Millisecond)
 	}
 	check(strings.Contains(v, "me@mail.example"), "which fills in the page", v)
+
+	// A kept site that shows nothing but its logo can be started again.
+	out.Store(false)
+	r.ui("go", "text", site+"/home")
+	text("Welcome")
+	r.ui("go", "text", site+"/stuck")
+	until("cur().url.endsWith('/stuck') && !cur().loading && cur().kept")
+	r.app.FindStuck(ctxFor(5))
+	time.Sleep(200 * time.Millisecond)
+	check(!strings.Contains(r.peek("$('#toast').textContent"), "stuck"), "a page gets some time before it counts as stuck", r.peek("$('#toast').textContent"))
+	r.app.FindStuck(ctxFor(5))
+	check(until("!$('#toast').hidden && $('#toast').textContent.includes('localhost seems to be stuck')"), "one that stays empty is noticed", r.peek("$('#toast').textContent + JSON.stringify(cur())"))
+	shot(r.host, 0, r.out+"/restart-stuck.jpg")
+	was := r.app.Host
+	r.app.Host = agrees{was}
+	r.host.EvalUI("$('#toast button').click()")
+	now := text("stranger")
+	r.app.Host = was
+	empty, _ := r.host.RunScript(ctxFor(5), r.front().ID, "return localStorage.length + '/' + (await indexedDB.databases()).length")
+	check(strings.Contains(now, "stranger") && strings.Trim(empty, `"`) == "0/0", "starting again clears the session and what was stored", now, empty)
+	check(until("cur().kept && !document.querySelector('.tab .ring')"), "and the site is still to be kept", r.peek("JSON.stringify(cur())"))
+	box, _ := r.app.Secrets.Get("signins")
+	check(!strings.Contains(box, `"localhost":[{`), "nothing of the old session is left on disk", box)
+	r.ui("go", "text", site+"/home")
+	text("stranger")
+	r.app.FindStuck(ctxFor(5))
+	r.app.FindStuck(ctxFor(5))
+	check(!strings.Contains(r.peek("$('#toast').hidden ? '' : $('#toast').textContent"), "stuck"), "a page with something on it is left alone")
 }
 
 // leaveAtOnce quits as the user would, without giving the browser time to notice anything.

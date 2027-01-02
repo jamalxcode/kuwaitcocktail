@@ -1,5 +1,5 @@
 # Local builds only. Needs Go 1.26+ and the Xcode command line tools.
-VERSION  := 0.18.5
+VERSION  := 0.18.6
 APP      := build/Kuwait Cocktail.app
 MIN      := 14.5
 IDENTITY ?= -

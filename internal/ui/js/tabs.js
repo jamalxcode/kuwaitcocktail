@@ -89,7 +89,7 @@ $('#kept').onclick = () => {
   if (wasPop === 'kept') return closeMenu(); const t = cur(), k = keyState(t), h = mark?.site || host(t.url); if (!k) return;
   pop(spot($('#kept')), [el('div.note', {}, k[2] + (t.kept && !t.unsaved ? `. Cookies and storage of ${h} are kept encrypted on this Mac.` : '.')),
     t.kept ? item('no', `Forget ${h} when I quit`, () => { post('unstay', { text: h }); toast(`${h} is forgotten when you quit`, 'good key', 'Undo', () => post('stay')); }) : item('ok', `Stay signed in to ${h}`, () => { post('stay'); toast(`You stay signed in to ${h}`, 'good key', 'Undo', () => post('unstay', { text: h })); }),
-    item('key', 'Fill in password', () => post('fillPass'), '⇧⌘\\'), item('gear', 'All sites you stay signed in to', () => { show('settings'); setting('Stay signed in'); })], 300, 'kept');
+    item('key', 'Fill in password', () => post('fillPass'), '⇧⌘\\'), item('undo', `${h} is stuck: start it again`, () => post('anew', { tab: t.id })), item('gear', 'All sites you stay signed in to', () => { show('settings'); setting('Stay signed in'); })], 300, 'kept');
 };
 // The question after a sign-in. Closing it leaves things as they are.
 const askedStay = new Set();

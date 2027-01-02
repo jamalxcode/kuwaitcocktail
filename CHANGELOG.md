@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.6 – 2027-01-02
+
+- **Two accounts at one site are no longer mixed.** With a site open in two tabs, signing in to a second account in one could bring cookies of the first into it, and the other way round. A site then could not tell who you were, and might stay at its logo. Each sign-in now stays whole, and the newest is the one that is kept.
+- **A site that is stuck can be started again.** When a page where you stay signed in shows nothing for a while, a message offers *Start again*. It signs you out there, removes what the site stored and opens its front page. It is also under the key in the address bar.
+
 ## 0.18.5 – 2027-01-02
 
 - **You can see when something is working.** From the first moment, the picture on the button turns inside a ring. The ring fills and shows a percentage once that is known.

@@ -22,6 +22,7 @@ type keeper struct {
 	last     map[int]string               // jar → kept site its last tab was on
 	moved    map[int]*suitcase            // what an update brought along, by the jar it was in
 	entered  map[int]bool                 // jars in which the user typed a password or code
+	acc      accounts
 
 	capMu  sync.Mutex // one capture at a time
 	saveMu sync.Mutex
@@ -41,7 +42,7 @@ type savedTab struct {
 const staysName, tabsName = "signins", "tabs"
 
 func (a *App) openKeeper() {
-	a.entered = map[int]bool{}
+	a.entered, a.acc = map[int]bool{}, newAccounts()
 	a.stays, a.public, a.shut = map[string][]platform.Cookie{}, map[int]bool{}, map[string]bool{}
 	load := func(name string, v any) {
 		raw, err := a.Secrets.Get(name)
@@ -193,6 +194,9 @@ func (a *App) capture(ctx context.Context, box int, site string) {
 			others[t.container] = true
 		}
 	}
+	if a.outdated(box, site) {
+		kept = nil
+	}
 	a.mu.Unlock()
 	if kept == nil {
 		return
@@ -210,10 +214,16 @@ func (a *App) capture(ctx context.Context, box int, site string) {
 		a.mu.Unlock()
 		return
 	}
-	a.stays[site] = now
+	a.stays[site], a.acc.kept[site] = now, a.acc.from[boxed{box, site}]
 	a.mu.Unlock()
 	a.saveStays()
 	for o := range others {
+		a.mu.Lock()
+		ok := a.takes(o, box, site)
+		a.mu.Unlock()
+		if !ok {
+			continue
+		}
 		if old, err := a.Host.Cookies(ctx, o); err == nil {
 			a.Host.SetCookies(ctx, o, cookiesOf(old, site), now)
 		}
@@ -224,8 +234,9 @@ func (a *App) capture(ctx context.Context, box int, site string) {
 // Call with mu held.
 func (a *App) signIn(t *tab, url string) {
 	var set []platform.Cookie
-	for _, c := range a.stays {
+	for s, c := range a.stays {
 		set = append(set, c...)
+		a.acc.from[boxed{t.container, s}] = max(1, a.acc.kept[s])
 	}
 	if c := a.luggageOf(t); c != nil { // the latest, so it goes last
 		set = append(set, c.Cookies...)

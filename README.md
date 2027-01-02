@@ -151,6 +151,7 @@ The rest is automatic. A website you visit twice, at least 30 minutes apart, is 
 - **Ask across all open tabs.** The assistant reads them after one question that names the sites, and links each claim to its page. Bank, email and *Visit once* tabs and terminals are left out.
 - **Offers in the address bar.** *Translate* on a page in a language that is not among the languages of this Mac, *Archived copy* when an article asks for a subscription, *Allow copying* when a site stopped you. The browser notices this on your Mac. Right-click an offer to be rid of it, for a language also for good.
 - **Command palette** (⌘K) finds tabs, bookmarks, settings and actions by name.
+- **A site that is stuck** where you stay signed in: click the key in the address bar and choose *start it again*. After you agree, what it stored is removed and its front page opens for a fresh sign-in.
 - **Work in the background** shows as a ring on its button and on its tab, with a percentage where that is known, and ends with a tick. If the button is not in the tools bar, *More* shows it.
 - **Translate** (⌃⌘L) replaces the text of the page with a translation by the quick AI. Text that appears later needs *New text*. Text in pictures and in frames from other sites stays.
 - **Archived copy** (⌃⌘Y) opens the newest copy in the Internet Archive. Some sites keep their pages out of it.
