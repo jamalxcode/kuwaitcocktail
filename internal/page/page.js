@@ -349,6 +349,18 @@
   watch();
 
   addEventListener('click', () => { clickSeen = true; }, true);
+  // Command-click and the middle button open a link in a new tab, also where a page handles its own links.
+  const beside = e => {
+    if (!e.isTrusted || !(e.type === 'click' ? e.metaKey && !e.ctrlKey && !e.altKey : e.button === 1)) return;
+    const a = e.composedPath().find(n => n.tagName === 'A' && n.href); let u;
+    try { u = a && new URL(a.href, location.href); } catch { }
+    if (!a) { if (e.type === 'click') webkit.messageHandlers.kc.postMessage('beside:' + (e.shiftKey ? '1' : '0')); return; }
+    if (!u || !/^https?:$/.test(u.protocol) || a.hasAttribute('download')) return;
+    if ((a.getAttribute('href') || '').startsWith('#')) return; // a button, or a place on this page
+    e.preventDefault(); e.stopImmediatePropagation();
+    webkit.messageHandlers.kc.postMessage('beside:' + (e.shiftKey ? '1' : '0') + u.href);
+  };
+  for (const k of ['click', 'auxclick']) addEventListener(k, beside, true);
   // After a sign-in, a page the AI opened is no longer what anyone could see.
   const signin = pass => webkit.messageHandlers.kc.postMessage(pass ? 'password' : 'signin');
   addEventListener('input', e => { const t = e.composedPath()[0]; if (t?.tagName === 'INPUT' && isSecret(t)) signin(t.type === 'password'); }, true);
@@ -364,6 +376,7 @@
   };
 
   let declining = false;
+  let selling = false;
   const NO = ['#onetrust-reject-all-handler', '#CybotCookiebotDialogBodyButtonDecline', '#CybotCookiebotDialogBodyLevelButtonLevelOptinDeclineAll', '#didomi-notice-disagree-button', '.didomi-continue-without-agreeing',
     '.cmplz-btn.cmplz-deny', '.cky-btn-reject', '.iubenda-cs-reject-btn', '.klaro .cn-decline', '.osano-cm-denyAll', '#truste-consent-required', '#axeptio_btn_dismiss', '#tarteaucitronAllDenied2', '.fc-cta-do-not-consent',
     '#cookiescript_reject', '#ccc-reject-settings', '#ccc-notify-reject', '.cc-deny', '.cc-dismiss-deny', '#cookie-decline', '#rejectAll', '#reject-all', '#btn-cookie-decline', '[data-testid="reject-all"]', '[data-testid="cookie-policy-manage-dialog-btn-reject"]', '[data-cookiefirst-action="reject"]', '[data-tid="banner-decline"]', '.evidon-banner-declinebutton', '.cookie-consent-reject', '#sp-cc-rejectall-link', '[aria-label="Reject all"]', '#consent_reject', '.moove-gdpr-infobar-reject-btn', '.sp_choice_type_13', '#wt-cli-reject-btn', '.cm__btn[data-role="necessary"]', '[data-borlabs-cookie-actions="refuse"]'].join();
@@ -377,6 +390,23 @@
       for (let e = b.parentElement, i = 0; e && e !== document.body && i < 9; e = e.parentElement, i++) {
         const top = /^(fixed|sticky)$/.test(getComputedStyle(e).position) || /^(dialog|alertdialog)$/.test(e.getAttribute('role') || '') || e.tagName === 'DIALOG';
         if (top && ASKS.test(e.innerText) && e.innerText.length < 6000) return b;
+      }
+    }
+    return null;
+  }
+
+  // "You are using Safari, which doesn't … [Upgrade to Torch]": an advert that goes by the name
+  // every WebKit browser has to give. Only a small part of a page with more to it is taken away.
+  const SELLS = /\b(you(['’]re| are)( currently)? using|your (current )?browser( is|:)) (apple )?safari\b/i;
+  const OTHER = /^(upgrade|switch|change|move)( now)? to \S+|^(get|download|try|install|use) (google )?(torch|chrome|firefox|opera|edge|brave|vivaldi|yandex|utorrent)\b/i;
+  function pitch() {
+    for (const b of document.querySelectorAll('a, button, [role=button], input[type=button], input[type=submit]')) {
+      if (!OTHER.test(clean(b.innerText || b.value)) || !visible(b)) continue;
+      for (let e = b.parentElement, i = 0; e && e !== document.body && i < 6; e = e.parentElement, i++) {
+        const t = clean(e.innerText); if (t.length > 320) break;
+        if (!SELLS.test(t)) continue;
+        while (e.parentElement && e.parentElement !== document.body && clean(e.parentElement.innerText) === t) e = e.parentElement;
+        return clean(document.body.innerText).length > t.length + 40 && !e.querySelector('input:not([type=button]):not([type=submit]):not([type=hidden]), video') ? e : null;
       }
     }
     return null;
@@ -788,6 +818,11 @@
         if (b && document.readyState !== 'loading') { b.click(); if (++pressed === 3) return; }
         if (++tries < 24) setTimeout(look, b ? 1000 : tries < 8 ? 250 : 750);
       };
+      look();
+    },
+    unsell() {
+      if (selling) return; selling = true; let tries = 0;
+      const look = () => { const e = document.body && pitch(); if (e) e.style.setProperty('display', 'none', 'important'); if (++tries < 16) setTimeout(look, tries < 8 ? 250 : 750); };
       look();
     },
     unfloat() { quiet = true; out?.webkitSetPresentationMode('inline'); },

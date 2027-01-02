@@ -51,9 +51,11 @@ function drawTools() {
   $('#moreb').hidden = TOOLS.every(t => !t || inTools(t[0]));
 }
 const inBar = () => book.items.filter(b => b.kind !== 'later'), foldersOf = l => [...new Set(l.map(b => b.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-const goTo = (b, e) => { closeMenu(); closePanels(); post(e.metaKey ? 'open' : 'go', { text: b.url }); };
+// With the command key held, or the middle button, things open in a new tab; with shift too, in front.
+const beside = e => !!e && (e.metaKey || e.button === 1);
+const goTo = (b, e, o) => { const n = beside(e); closeMenu(); if (!n || e.shiftKey) closePanels(); post(n ? 'beside' : 'go', { text: b.url, ...o, ...(n && { on: !!e.shiftKey }) }); };
 function drawMarks() {
-  const l = inBar(), one = b => { const e = el('button.b', { title: b.title + '\n' + b.url, 'aria-label': b.title, 'data-mark': b.url, onclick: e => goTo(b, e), onauxclick: e => e.button === 1 && post('open', { text: b.url }) }, fav(b.url), el('span', { dir: 'auto' }, b.title)); return grab(e, b); };
+  const l = inBar(), one = b => { const e = el('button.b', { title: b.title + '\n' + b.url, 'aria-label': b.title, 'data-mark': b.url, onclick: e => goTo(b, e), onauxclick: e => e.button === 1 && goTo(b, e) }, fav(b.url), el('span', { dir: 'auto' }, b.title)); return grab(e, b); };
   const many = f => el('button.b', { title: 'Folder: ' + f, 'aria-label': f, 'data-folder': f, 'aria-haspopup': 'menu', onclick: e => openFolder(f, e.currentTarget), oncontextmenu: e => { e.preventDefault(); folderMenu(f, e); } }, icon('folder'), el('span', { dir: 'auto' }, f));
   $('#marks').replaceChildren(handle(), ...(l.length ? [...foldersOf(l).map(many), ...l.filter(b => !b.folder).slice(0, 40).map(one)]
     : [el('p.note', {}, 'Your bookmarks appear here. Press ⌘D on a page to add it.')]));

@@ -153,6 +153,8 @@ static void placeTabs(Win *w);
 @property int dialogs;            // this document opened
 @property(copy) NSString *mute;   // a site whose messages the user has had enough of
 @property NSTimeInterval popped;  // when it last opened a window
+@property NSTimeInterval besideAt; // a command-click on something that is not a link
+@property BOOL besideFront;
 @property(copy) NSString *without; // blockers the user lifted for this site
 @property BOOL capture;           // what the page feeds its player is being saved
 @property(strong) NSAlert *alert;
@@ -330,8 +332,10 @@ static BOOL canKeepDrawing(void) {
   }
 }
 
-// decline says no to the cookie banners it knows, in a frame or the page itself.
+// decline says no to the cookie banners it knows, in a frame or the page itself, and takes
+// away adverts for other browsers.
 - (void)decline:(WKFrameInfo *)f {
+  if (_without && ![_without containsString:@"a"]) [_wv evaluateJavaScript:@"__kc.unsell()" inFrame:f inContentWorld:world completionHandler:nil];
   if (!_without || [_without containsString:@"c"]) return;
   [_wv evaluateJavaScript:@"__kc.decline()" inFrame:f inContentWorld:world completionHandler:nil];
 }
@@ -387,6 +391,14 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
   if ([m.body isKindOfClass:NSString.class] && [m.body hasPrefix:@"float"]) return emit("float", _ident, m.body);
   if ([m.body isEqual:@"pass"] || [m.body isEqual:@"scam"]) return emit([m.body UTF8String], _ident, m.frameInfo.securityOrigin.host ?: @"");
   if ([m.body isKindOfClass:NSString.class] && [m.body hasPrefix:@"sel:"] && m.frameInfo.mainFrame) return emit("picked", _ident, [m.body substringFromIndex:4]);
+  if ([m.body isKindOfClass:NSString.class] && [m.body hasPrefix:@"beside:"] && [m.body length] > 7) {
+    BOOL front = [m.body characterAtIndex:7] == '1';
+    NSString *to = [m.body substringFromIndex:8];
+    if (to.length) return emitJ("newtab", _ident, @{@"url" : to, @"front" : @(front)});
+    _besideAt = NSProcessInfo.processInfo.systemUptime;
+    _besideFront = front;
+    return;
+  }
   if ([m.body isEqual:@"nocopy"]) return emit("nocopy", _ident, @"");
   if (m.frameInfo.mainFrame) return;
   if (_frames.count >= 200) [_frames removeAllObjects];
@@ -416,6 +428,12 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
       return done(WKNavigationActionPolicyCancel, p);
     }
     if (![s hasPrefix:@"http"] || (a.targetFrame && !a.targetFrame.mainFrame)) return done(WKNavigationActionPolicyAllow, p);
+    // A word or picture that a page made into a link by itself.
+    if (a.targetFrame && a.navigationType == WKNavigationTypeOther && [a.request.HTTPMethod isEqual:@"GET"] && NSProcessInfo.processInfo.systemUptime - _besideAt < 0.7) {
+      _besideAt = 0;
+      emitJ("newtab", _ident, @{@"url" : u.absoluteString ?: @"", @"front" : @(_besideFront)});
+      return done(WKNavigationActionPolicyCancel, p);
+    }
     // The browser checks where every page goes, redirects included.
     return ask("gate", _ident, @{@"url" : u.absoluteString ?: @"", @"from" : a.sourceFrame.securityOrigin.host ?: @"", @"link" : @(a.navigationType == WKNavigationTypeLinkActivated)},
                ^(NSString *no) {
@@ -2037,12 +2055,12 @@ void kcMouse(int tab, double x, double y, int clicks) {
   });
 }
 // kcPress clicks at a point of the window the way the user would, for tests.
-void kcPress(double x, double y) {
+void kcPress(double x, double y, int mods) {
   onMain(^{
     NSWindow *win = keyWin().win;
     NSPoint p = NSMakePoint(x, win.contentView.bounds.size.height - y);
     for (int i = 0; i < 2; i++)
-      [NSApp postEvent:[NSEvent mouseEventWithType:i ? NSEventTypeLeftMouseUp : NSEventTypeLeftMouseDown location:p modifierFlags:0
+      [NSApp postEvent:[NSEvent mouseEventWithType:i ? NSEventTypeLeftMouseUp : NSEventTypeLeftMouseDown location:p modifierFlags:mods
                                          timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:win.windowNumber context:nil eventNumber:0 clickCount:1 pressure:!i]
                atStart:NO];
   });

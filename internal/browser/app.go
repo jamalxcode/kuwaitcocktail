@@ -1081,6 +1081,10 @@ func (a *App) handle(win int, raw string) {
 		delete(a.signing, t.ID) // somewhere else now
 		a.navigate(t, Resolve(c.Text, a.Store.Get().Search))
 		delete(a.public, t.container) // the user is using this tab now
+	case "beside": // a click with the command key
+		if c.Text != "" {
+			a.openIn(Resolve(c.Text, a.Store.Get().Search), c.On, t.ID, t.Once)
+		}
 	case "open":
 		if l := strings.ToLower(c.Text); strings.HasPrefix(l, "https://") || strings.HasPrefix(l, "http://") {
 			a.open(c.Text, true, a.active)

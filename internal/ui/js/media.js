@@ -40,15 +40,16 @@ function showSug(l, bar, first = -1) { hush(); sug = l; at = first; sugIn = bar;
 const suggest = () => showSug(suggestFor($('#url').value), $('#addr'));
 function drawSug() {
   const m = $('#sug'), b = sugIn.getBoundingClientRect();
-  m.replaceChildren(...sug.map((s, i) => el('button' + (i === at ? '.on' : ''), { role: 'option', tabIndex: -1, 'aria-selected': i === at, onpointerdown: e => { e.preventDefault(); take(s); } }, s.run ? icon(s.icon) : fav(s.url), el('span', { dir: 'auto' }, s.title), el('small', {}, s.run ? (i === at ? '↩' : '') : s.tab ? 'Open tab' : host(s.url)))));
+  m.replaceChildren(...sug.map((s, i) => el('button' + (i === at ? '.on' : ''), { role: 'option', tabIndex: -1, 'aria-selected': i === at, onpointerdown: e => { e.preventDefault(); if (e.button !== 2) take(s, e); } }, s.run ? icon(s.icon) : fav(s.url), el('span', { dir: 'auto' }, s.title), el('small', {}, s.run ? (i === at ? '↩' : '') : s.tab ? 'Open tab' : host(s.url)))));
   m.style.width = b.width + 'px'; lift(m, { x: b.left, y: b.bottom + 5, w: b.width, h: m.offsetHeight, side: '', tail: 0 });
 }
-function take(s) { closeSug(); if (s.run) return s.run(); $('#url').blur(); $('#hform input').value = ''; closePanels(); if (s.tab) post('activate', { tab: s.tab }); else { post('go', { text: s.url }); post('nav', { text: 'focus' }); } }
+function take(s, e) { closeSug(); if (beside(e) && s.url && !s.tab) { $('#url').blur(); $('#hform input').value = ''; return goTo(s, e); } if (s.run) return s.run(); $('#url').blur(); $('#hform input').value = ''; closePanels(); if (s.tab) post('activate', { tab: s.tab }); else { post('go', { text: s.url }); post('nav', { text: 'focus' }); } }
 $('#url').oninput = suggest;
 const sugKey = e => {
   const i = e.target;
   if (e.key === 'Escape') { if ($('#sug').hidden) i.blur(); else closeSug(); }
   else if (sug.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); at = (at + (e.key === 'ArrowDown' ? 1 : sug.length + (at < 0 ? 0 : -1))) % sug.length; drawSug(); }
-  else if (e.key === 'Enter' && !e.isComposing && sug[at]) { e.preventDefault(); take(sug[at]); }
+  else if (e.key === 'Enter' && !e.isComposing && sug[at]) { e.preventDefault(); take(sug[at], e); }
+  else if (e.key === 'Enter' && e.metaKey && !e.isComposing && i.value.trim()) { e.preventDefault(); const t = i.value; closeSug(); i.blur(); goTo({ url: t }, e); }
 };
 $('#url').onkeydown = sugKey;

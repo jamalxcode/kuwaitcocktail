@@ -63,7 +63,7 @@ function shortcuts() {
 }
 function drawTiles() {
   const l = shortcuts(), box = $('#shorts'); box.hidden = !!S.startOff?.most; const k = JSON.stringify([l, Object.keys(pics).length]); if (same.tiles === k) return; same.tiles = k;
-  $('#most').replaceChildren(...l.map(s => el('div.tile' + (s.pin ? '.pin' : ''), { draggable: true, 'data-u': s.url, 'data-n': s.name }, el('button', { title: s.url + (s.pin ? '\nPinned. Drag to move' : ''), onclick: opens(s.url), oncontextmenu: e => { e.preventDefault(); tileMenu(s, e); } }, logo(s.url), el('span', { dir: 'auto' }, s.name)))));
+  $('#most').replaceChildren(...l.map(s => el('div.tile' + (s.pin ? '.pin' : ''), { draggable: true, 'data-u': s.url, 'data-n': s.name }, el('button', { title: s.url + (s.pin ? '\nPinned. Drag to move' : ''), onclick: opens(s.url), onauxclick: e => e.button === 1 && opens(s.url)(e), oncontextmenu: e => { e.preventDefault(); tileMenu(s, e); } }, logo(s.url), el('span', { dir: 'auto' }, s.name)))));
 }
 const unpin = s => post(s.pin ? 'startPin' : 'startHide', { text: s.url }), pinOn = s => post('startPin', { text: s.url, on: true, value: { Name: s.name } });
 const tileMenu = (s, e) => pop(spotOf(e), [item('new', 'Open in a new tab', () => post('open', { text: s.url })), item('pin', s.pin ? 'Unpin' : 'Keep in front', () => s.pin ? unpin(s) : pinOn(s)), !s.pin && item('no', 'Don’t show here', () => unpin(s))], 230);
@@ -85,7 +85,7 @@ function drawNews(d) {
     const pic = lead && d.pics?.[lead.url];
     i.replaceChildren(...[drawBrief(), lead ? el('button.tale.lead', { dir: 'auto', title: lead.title + '\n' + lead.url, onclick: opens(lead.url) }, el('span.photo', { style: `background-image:url(${pic || PHOTOS.skyline})` }, pic ? null : el('i', {}, 'Kuwait City')), el('span.hl', {}, lead.title), src(lead)) : [el('div.photo', { style: `background-image:url(${PHOTOS.skyline})` }, el('i', {}, 'Kuwait City')), el('p.note', {}, d.busy ? 'Asking the publishers…' : 'No headlines yet.')], ...(lead ? more(lead) : []),
       ...rest.slice(0, moreNews ? 23 : 2).flatMap(s => { return [el('button.tale.row' + (s.breaking ? '.hot' : ''), { dir: 'auto', title: s.title + '\n' + s.url, onclick: opens(s.url) }, el('span.tic', { title: s.topic || '' }, icon(TOPIC[s.topic] || 'news')), el('span', {}, el('span.hl', {}, s.title), src(s))), ...more(s)]; }),
-      d.rising?.length && el('div.words.up', {}, el('small', {}, 'Trending'), ...d.rising.map(w => el('button', { title: 'Named by many outlets in the last hours. Press to search', dir: 'auto', onclick: () => post('go', { text: w + ' news', on: true }) }, w))),
+      d.rising?.length && el('div.words.up', {}, el('small', {}, 'Trending'), ...d.rising.map(w => el('button', { title: 'Named by many outlets in the last hours. Press to search', dir: 'auto', onclick: e => goTo({ url: w + ' news' }, e, { on: true }) }, w))),
       moreNews && d.words.length && el('div.words', {}, el('small', {}, 'You read about'), ...d.words.slice(0, 8).map(w => el('button', { title: 'Press to stop using it', dir: 'auto', onclick: () => post('startMute', { text: w }) }, w))),
       moreNews && !d.busy && d.failed?.length && el('p.note', {}, 'No answer from ' + d.failed.join(', ') + '.'),
       rest.length > 2 && el('div.foot', {}, few([moreNews ? 'Fewer' : 'More news', () => { moreNews = !moreNews; drawStart(); }]), el('button.btn', { disabled: d.busy, title: d.at > '2000' ? 'Fetched ' + since(d.at) : '', onclick: () => post('start', { on: true }) }, d.busy ? 'Fetching…' : 'Refresh'))].flat().filter(Boolean));

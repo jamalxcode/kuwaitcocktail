@@ -73,7 +73,7 @@ function md(src) {
   return out;
 }
 const unsure = new Set(); // words given as a source that stand in nothing the AI read
-log.onclick = e => { const a = e.target.closest('a[data-u]'); if (a) a.dataset.q ? post('source', { text: a.dataset.u, value: a.dataset.q }) : post('open', { text: a.dataset.u }); };
+log.onclick = e => { const a = e.target.closest('a[data-u]'); if (a) a.dataset.q ? post('source', { text: a.dataset.u, value: a.dataset.q }) : post(e.metaKey ? 'beside' : 'open', { text: a.dataset.u, on: e.shiftKey }); };
 // ---- what goes with the next message
 const fileIn = el('input', { type: 'file', hidden: true, accept: '.pdf,.docx,.doc,.rtf,.odt,.txt,.md,.csv,.tsv,.json,.html,.xml,image/*,text/*' }); document.body.append(fileIn);
 const pickFile = () => { toggleSide(true); fileIn.value = ''; fileIn.click(); };

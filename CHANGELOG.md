@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.4 – 2027-01-02
+
+- **⌘-click opens a new tab everywhere:** also where a website handles its own links, on words and pictures that only act like links, and for suggestions, trending words and saved pages in the browser itself. The new tab stays behind; with ⇧ it comes to the front. The middle mouse button does the same, and so does ⌘↩ in the address bar.
+- **Bars that say "You are using Safari" and offer another browser are removed.** They are adverts. This browser can download torrents, whatever they say.
+
 ## 0.17.3 – 2027-01-02
 
 - **Sign-ins are saved as you quit.** They were written down every 20 seconds, so one from just before quitting, or a cookie the site had just replaced, could be lost.

@@ -168,6 +168,9 @@ Whether a hidden sentence is an attack cannot be decided reliably. Whether the u
 ### A language cookie only where a site has none
 Setting it each time would undo a choice made on the site. Front pages are swapped once for each site, so going back works.
 
+### The browser calls itself Safari
+Websites are told "Safari", as from any WebKit browser. An own name would be more honest, but very few people would have it, so it would work like a name tag across sites, and some sites turn away names they do not know. Adverts that build on the name are removed instead.
+
 ### Staying signed in is the default now
 It was off until chosen, which was the most private and, in daily use, mostly a nuisance: people signed in again and again and did not find the choice. Now a sign-in is kept unless the user says no to a question that cannot be missed. Banks are the other way round. A password is taken as the sign of signing in, and the page after it, once it no longer asks for one, as its success. **Cost:** more is on disk, encrypted, and a kept Google sign-in is there in every tab.
 

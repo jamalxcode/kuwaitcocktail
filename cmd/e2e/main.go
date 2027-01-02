@@ -409,7 +409,7 @@ func main() {
 		check(true, "UI starts")
 		ctx := context.Background()
 		time.Sleep(700 * time.Millisecond)
-		if p := os.Getenv("KC_PART"); p == "new" || p == "later" || p == "cover" || strings.HasPrefix(p, "restart") { // runs beside the rest, in a browser of its own
+		if p := os.Getenv("KC_PART"); p == "new" || p == "later" || p == "cover" || p == "beside" || strings.HasPrefix(p, "restart") { // runs beside the rest, in a browser of its own
 			say := func(turns ...turn) { // what the AI does next
 				mu.Lock()
 				step = len(script)
@@ -444,6 +444,10 @@ func main() {
 			}
 			if os.Getenv("KC_PART") == "cover" {
 				coverChecks(r)
+				return
+			}
+			if os.Getenv("KC_PART") == "beside" {
+				besideChecks(r)
 				return
 			}
 			if os.Getenv("KC_PART") == "later" {

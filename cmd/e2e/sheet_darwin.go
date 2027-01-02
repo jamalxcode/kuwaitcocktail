@@ -74,6 +74,17 @@ static void cover(bool on) {
     [lid orderFrontRegardless];
   });
 }
+// toFront makes the window the one in use, and tells whether it was.
+static int toFront(void) {
+  __block int was = 0;
+  dispatch_sync(dispatch_get_main_queue(), ^{
+    was = NSApp.active && NSApp.keyWindow != nil;
+    if (was) return;
+    [NSApp activateIgnoringOtherApps:YES];
+    for (NSWindow *w in NSApp.orderedWindows) if (w.canBecomeKeyWindow && w.visible) { [w makeKeyAndOrderFront:nil]; break; }
+  });
+  return was;
+}
 */
 import "C"
 import "os"
@@ -90,3 +101,6 @@ func steady() {
 }
 
 func cover(on bool) { C.cover(C.bool(on)) }
+
+// toFront makes the window the one in use, and tells whether it was.
+func toFront() bool { return C.toFront() != 0 }

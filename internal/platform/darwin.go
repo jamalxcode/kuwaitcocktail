@@ -340,7 +340,14 @@ func (cocoa) Screenshot(ctx context.Context, tab int) ([]byte, error) {
 }
 
 // Press clicks at a point of the window the way the user would, for tests.
-func (cocoa) Press(x, y float64) { C.kcPress(C.double(x), C.double(y)) }
+func (cocoa) Press(x, y float64) { C.kcPress(C.double(x), C.double(y), 0) }
+func (cocoa) PressCmd(x, y float64, shift bool) {
+	mods := 1 << 20
+	if shift {
+		mods |= 1 << 17
+	}
+	C.kcPress(C.double(x), C.double(y), C.int(mods))
+}
 func (cocoa) Hover(tab int, x, y float64) {
 	C.kcHover(C.int(tab), C.double(x), C.double(y))
 }
