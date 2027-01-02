@@ -110,10 +110,6 @@ func (a *App) sendStart() {
 	} else {
 		stories = a.habits.Pick(all, 24)
 	}
-	name := s.Name
-	if name == "" {
-		name = firstName()
-	}
 	place := ""
 	if c, ok := start.PlaceOf(s.City); ok {
 		place = c.Name
@@ -151,7 +147,7 @@ func (a *App) sendStart() {
 	if s.Calendar {
 		events = o.events
 	}
-	a.toUI("start", map[string]any{"name": name, "place": place, "layout": layout, "plan": plan, "layouts": start.Layouts, "tasks": a.habits.Tasks(), "hidden": a.habits.Hidden(), "kinds": a.habits.Kinds(!still["kinds"]), "weather": sky,
+	a.toUI("start", map[string]any{"name": s.Name, "place": place, "layout": layout, "plan": plan, "layouts": start.Layouts, "tasks": a.habits.Tasks(), "hidden": a.habits.Hidden(), "kinds": a.habits.Kinds(!still["kinds"]), "weather": sky,
 		"prices": prices, "symbols": a.habits.Symbols(), "known": start.Known, "priced": o.priced, "events": events, "eventsNo": o.eventsNo, "find": o.find, "pics": pics, "recent": recent, "left": left, "failing": failing,
 		"pins": a.habits.Pins(), "own": a.habits.Own(), "rising": start.Rising(all, 6, time.Now()), "prayer": a.prayer(time.Now()),
 		"top": a.habits.Top(12), "words": a.habits.Interests(12), "stories": stories,

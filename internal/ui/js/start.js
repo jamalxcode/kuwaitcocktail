@@ -38,13 +38,13 @@ const hourOf = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute
 function drawHello(now = new Date()) {
   if (!S) return; const h = now.getHours() + now.getMinutes() / 60, c = skyAt(still('colour') ? 7 : h), box = $('#home').style, d = begun || {}, w = d.weather;
   box.setProperty('--sky1', `light-dark(${c[0]}, ${c[2]})`); box.setProperty('--sky2', `light-dark(${c[1]}, ${c[3]})`);
-  const name = d.name === '-' ? '' : d.name || ''; $('#hi').hidden = still('greeting');
+  const name = d.name || ''; $('#hi').hidden = still('greeting');
   $('#hi').replaceChildren(greeting(h), ...(name ? [', ', el('span', { dir: 'auto' }, name)] : []));
   const next = (d.events || []).find(e => !e.day && new Date(e.end) > now), left = (d.tasks || []).filter(t => !t.done).length;
   $('#soon').hidden = still('greeting') || !next && !left; $('#soon').textContent = [next && (new Date(next.start) <= now ? 'Now: ' + next.title : `${next.title} at ${hourOf(next.start)}`), left && (left === 1 ? '1 thing to do today' : left + ' things to do today')].filter(Boolean).join(' · ');
   const sky = w && SKIES.find(s => w.code <= s[0]);
-  $('#when').replaceChildren(el('time', {}, hourOf(now)), el('div', {}, el('b', {}, now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })), d.place && el('small', {}, line('pin'), d.place)),
-    w ? el('button.sky', { title: `${sky[1]}, ${Math.round(w.low)}° to ${Math.round(w.high)}°\nOpen-Meteo, ${since(w.at)}`, onclick: () => $('#tune').click() }, line(sky[2] === 'sun' && !w.day ? 'moon' : sky[2]), Math.round(w.temp) + '°C')
+  $('#when').replaceChildren(el('time', {}, hourOf(now)), el('div', {}, el('b', {}, now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })), d.place && el('small', {}, icon('place'), d.place)),
+    w ? el('button.sky', { title: `${sky[1]}, ${Math.round(w.low)}° to ${Math.round(w.high)}°\nOpen-Meteo, ${since(w.at)}`, onclick: () => $('#tune').click() }, icon(sky[2] === 'sun' && !w.day ? 'moon' : sky[2]), Math.round(w.temp) + '°C')
       : S.weather ? el('span.sky', {}, d.failing?.weather ? 'No weather' : '…') : el('button.sky.ask', { title: 'Asks Open-Meteo about your city, not where you are', onclick: () => turnOn('weather') }, 'Show weather'));
 }
 function turnOn(k) { save({ [k]: true }); afterSave(() => { post('start'); post(k === 'calendar' ? 'startCalendar' : 'startAgain'); }); }
@@ -73,7 +73,7 @@ $('#mostb').onclick = () => {
 };
 
 // ---- news
-const TOPIC = { World: ['world', '#2f6fd0'], 'Near you': ['pin', '#0b7a68'], Technology: ['chip', '#7c55c4'], AI: ['layer', '#7c55c4'], Business: ['rise', '#d97706'], Startups: ['leaf', '#0b7a68'], Science: ['compass', '#0369a1'], Sport: ['ball', '#15803d'], Sports: ['ball', '#15803d'], Health: ['heart', '#be123c'] };
+const TOPIC = { World: 'globe', 'Near you': 'place', Technology: 'chip', AI: 'layer', Business: 'bars', Startups: 'leaf', Science: 'atom', Sport: 'ball', Sports: 'ball', Health: 'medic' };
 function drawNews(d) {
   tops('news', el('button.btn.pri', { title: 'An AI sums up these headlines. The cost is shown first', onclick: () => askBrief({}) }, 'Brief me'));
   part('news', [d.stories, d.rising, d.words, d.busy, d.failed, d.pics && Object.keys(d.pics), moreNews, openTale, briefed, S.news, Math.floor(Date.now() / 3e5)], i => {
@@ -82,7 +82,7 @@ function drawNews(d) {
     const more = s => !s.more?.length ? [] : [el('button.rep', { title: 'How others report it', 'aria-expanded': openTale === s.url, onclick: () => { openTale = openTale === s.url ? '' : s.url; drawStart(); } }, '+' + (s.reports - 1) + (s.reports === 2 ? ' report' : ' reports')), ...(openTale === s.url ? s.more.map(r => el('button.tale.sub', { dir: 'auto', title: r.url, onclick: opens(r.url) }, r.title, el('small', {}, el('b', {}, r.source)))) : [])];
     const pic = lead && d.pics?.[lead.url];
     i.replaceChildren(...[drawBrief(), lead ? el('button.tale.lead', { dir: 'auto', title: lead.title + '\n' + lead.url, onclick: opens(lead.url) }, el('span.photo', { style: `background-image:url(${pic || PHOTOS.skyline})` }, pic ? null : el('i', {}, 'Kuwait City')), el('span.hl', {}, lead.title), src(lead)) : [el('div.photo', { style: `background-image:url(${PHOTOS.skyline})` }, el('i', {}, 'Kuwait City')), el('p.note', {}, d.busy ? 'Asking the publishers…' : 'No headlines yet.')], ...(lead ? more(lead) : []),
-      ...rest.slice(0, moreNews ? 23 : 2).flatMap(s => { const t = TOPIC[s.topic] || ['news', '#557077']; return [el('button.tale.row' + (s.breaking ? '.hot' : ''), { dir: 'auto', title: s.title + '\n' + s.url, onclick: opens(s.url) }, el('span.tic', { style: '--c:' + t[1], title: s.topic || '' }, line(t[0])), el('span', {}, el('span.hl', {}, s.title), src(s))), ...more(s)]; }),
+      ...rest.slice(0, moreNews ? 23 : 2).flatMap(s => { return [el('button.tale.row' + (s.breaking ? '.hot' : ''), { dir: 'auto', title: s.title + '\n' + s.url, onclick: opens(s.url) }, el('span.tic', { title: s.topic || '' }, icon(TOPIC[s.topic] || 'news')), el('span', {}, el('span.hl', {}, s.title), src(s))), ...more(s)]; }),
       d.rising?.length && el('div.words.up', {}, el('small', {}, 'Trending'), ...d.rising.map(w => el('button', { title: 'Named by many outlets in the last hours. Press to search', dir: 'auto', onclick: () => post('go', { text: w + ' news', on: true }) }, w))),
       moreNews && d.words.length && el('div.words', {}, el('small', {}, 'You read about'), ...d.words.slice(0, 8).map(w => el('button', { title: 'Press to stop using it', dir: 'auto', onclick: () => post('startMute', { text: w }) }, w))),
       moreNews && !d.busy && d.failed?.length && el('p.note', {}, 'No answer from ' + d.failed.join(', ') + '.'),
@@ -103,7 +103,7 @@ function drawCont(d) {
   const l = d.recent.slice(0, morePast ? 12 : 3);
   part('cont', [l, d.left, d.recent.length, Object.keys(pics).length, S.keepRecent, Math.floor(Date.now() / 6e4)], i => i.replaceChildren(...[
     d.left > 0 && el('button.btn.again', { onclick: () => post('startResume') }, d.left === 1 ? 'Open the page from last time' : `Open the ${d.left} pages from last time`),
-    ...l.map(p => el('div.past', {}, el('button', { title: p.url, onclick: opens(p.url) }, logo(p.url), el('span', {}, el('b', { dir: 'auto' }, p.title || host(p.url)), el('small', {}, host(p.url) + ' · ' + (p.closed ? 'Closed ' : 'Viewed ') + since(p.at))), line('next')), el('button.x', { title: 'Remove from this list', ariaLabel: 'Remove ' + (p.title || host(p.url)), onclick: () => post('startPast', { text: p.url }) }, icon('x')))),
+    ...l.map(p => el('div.past', {}, el('button', { title: p.url, onclick: opens(p.url) }, logo(p.url), el('span', {}, el('b', { dir: 'auto' }, p.title || host(p.url)), el('small', {}, host(p.url) + ' · ' + (p.closed ? 'Closed ' : 'Viewed ') + since(p.at))), icon('fwd')), el('button.x', { title: 'Remove from this list', ariaLabel: 'Remove ' + (p.title || host(p.url)), onclick: () => post('startPast', { text: p.url }) }, icon('x')))),
     d.recent.length > 3 && el('div.foot', {}, few([morePast ? 'Fewer' : 'More', () => { morePast = !morePast; drawStart(); }])),
     !l.length && el('p.note', {}, 'Pages you looked at and tabs you closed appear here. ' + (S.keepRecent ? 'They stay for a week, encrypted.' : 'They are forgotten when you quit.'))].filter(Boolean)));
 }
@@ -122,7 +122,7 @@ function drawAiTiles() {
   tops('ai', el('button.btn', { title: 'Choose the AI that the assistant beside the page uses', onclick: () => openPicker('') }, 'Assistant'));
   part('ai', 1, i => i.replaceChildren(el('div.ais', {}, ...AIS.map(([n, u]) => el('button', { title: host(u), onclick: opens(u) }, logo(u), el('span', {}, n))))));
 }
-const DOTS = ['#0b7a68', '#e8664a', '#f0a020', '#2f6fd0', '#7c55c4', '#be123c'];
+const DOTS = ['#1c8f83', '#ff7a1a', '#ffbe1a', '#2f86e0', '#8a63d2', '#e0442e']; // as in the icons
 function spark(l, up) {
   const N = 'http://www.w3.org/2000/svg', s = document.createElementNS(N, 'svg'), a = Math.min(...l), b = Math.max(...l), pts = l.map((v, i) => [i / (l.length - 1) * 88, 24 - (b > a ? (v - a) / (b - a) : .5) * 20]); s.setAttribute('viewBox', '0 0 88 28'); s.setAttribute('class', 'sp ' + (up ? 'up' : 'dn')); s.setAttribute('aria-hidden', 'true');
   const mk = (d, c) => { const p = document.createElementNS(N, 'path'); p.setAttribute('d', d); p.setAttribute('class', c); s.append(p); }, path = 'M' + pts.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L'); mk(path + 'V28H0Z', 'a'); mk(path, 'l'); return s;
@@ -138,8 +138,8 @@ function drawMarket(d) {
 const FINDS = { photos: 'Photographs', fact: 'Did you know?', website: 'A website to see', tool: 'A useful tool' };
 function drawExplore(d) {
   const f = d.find; if (!f) return;
-  part('explore', f.id, i => i.replaceChildren(f.pic ? el('div.photo.big', { style: `background-image:url(${PHOTOS[f.pic]})` }) : el('div.photo.plainp', { 'data-kind': f.kind }, f.kind === 'fact' ? line('compass') : fav(f.url)), el('small.kind', {}, FINDS[f.kind] || ''), el('b.ft', {}, f.title), el('p', {}, f.text),
-    el('div.foot', {}, el('button.btn.warm', { title: 'From a list that comes with the browser. Nothing is fetched until you open it', onclick: () => post('startFind') }, 'Surprise me →'), few([f.kind === 'fact' ? 'Read more' : 'Open', opens(f.url)]))));
+  part('explore', f.id, i => i.replaceChildren(f.pic ? el('div.photo.big', { style: `background-image:url(${PHOTOS[f.pic]})` }) : el('div.photo.plainp', { 'data-kind': f.kind }, f.kind === 'fact' ? icon('compass') : fav(f.url)), el('small.kind', {}, FINDS[f.kind] || ''), el('b.ft', {}, f.title), el('p', {}, f.text),
+    el('div.foot', {}, el('button.btn.pri', { title: 'From a list that comes with the browser. Nothing is fetched until you open it', onclick: () => post('startFind') }, 'Surprise me →'), few([f.kind === 'fact' ? 'Read more' : 'Open', opens(f.url)]))));
 }
 function drawKinds(d) {
   const l = d.kinds.filter(g => !S.startOff?.['kind:' + g.name]), n = moreKinds2 ? l.length : 4;
@@ -191,7 +191,7 @@ setInterval(() => { if (homeSeen && !document.hidden) drawHello(); }, 10000);
 setInterval(() => { if (begun && homeSeen && !document.hidden && !dragged && !moving && !popFor) post('start'); }, 60000);
 $('#tune').onclick = () => {
   const t = (k, text) => item(S[k] ? 'ok' : 'no', text, () => S[k] ? (save({ [k]: false }), afterSave(() => post('start'))) : turnOn(k));
-  pop(spot($('#tune')), [el('div.note', {}, 'Your name, - for none'), asks('What to call you. Write - for no name', S.name || '', n => { save({ name: n }); afterSave(() => post('start')); }), item('globe', 'City: ' + (begun?.place || 'not set'), () => pop(spot($('#tune')), cities(), 260)), el('hr'), el('div.note', {}, 'From outside, only when you want it'), t('weather', 'Weather, from Open-Meteo'), t('market', 'Prices, from Yahoo Finance'), t('calendar', 'Appointments, from this Mac’s calendar'), t('news', 'News, from the publishers'), el('hr'), el('div.note', {}, 'What the page does by itself'), tickOff('startStill', 'colour', 'Colours follow the time of day'), tickOff('startStill', 'greeting', 'Greet me'), item(still('sites') ? 'no' : 'ok', 'Shortcuts follow what I use', () => lockTiles(!still('sites'))), tickOff('startOff', 'most', 'Show the shortcuts'), tickOff('startStill', 'news', 'News I read about comes first'), tickOff('startStill', 'kinds', 'Sort the sites I use into groups'), tickOff('startStill', 'explore', 'Surprises suit what I use'), tickOff('startStill', 'ask', 'Questions go to the AI')], 300, 'tune');
+  pop(spot($('#tune')), [S.name && item('x', 'Remove the name', () => { save({ name: '' }); afterSave(() => post('start')); }), asks('A name for the greeting, if you like', S.name || '', n => { save({ name: n }); afterSave(() => post('start')); }), item('globe', 'City: ' + (begun?.place || 'not set'), () => pop(spot($('#tune')), cities(), 260)), el('hr'), el('div.note', {}, 'From outside, only when you want it'), t('weather', 'Weather, from Open-Meteo'), t('market', 'Prices, from Yahoo Finance'), t('calendar', 'Appointments, from this Mac’s calendar'), t('news', 'News, from the publishers'), el('hr'), el('div.note', {}, 'What the page does by itself'), tickOff('startStill', 'colour', 'Colours follow the time of day'), tickOff('startStill', 'greeting', 'Greet me'), item(still('sites') ? 'no' : 'ok', 'Shortcuts follow what I use', () => lockTiles(!still('sites'))), tickOff('startOff', 'most', 'Show the shortcuts'), tickOff('startStill', 'news', 'News I read about comes first'), tickOff('startStill', 'kinds', 'Sort the sites I use into groups'), tickOff('startStill', 'explore', 'Surprises suit what I use'), tickOff('startStill', 'ask', 'Questions go to the AI')], 300, 'tune');
 };
 $('#reload').onclick = () => post('nav', { text: cur().loading ? 'stop' : 'reload' });
 // A page that did not load, or one that was stopped and why.

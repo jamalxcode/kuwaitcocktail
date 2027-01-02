@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.16.1 – 2027-01-02
+
+- **The start page matches the rest of the browser.** The search bar, notes and lists are pressed in, buttons and shortcuts stand out as keys, and widgets float like the assistant. Orange is the one colour for main buttons, and corners, text sizes and spacing follow one set.
+- **23 new photoreal icons** for widgets, weather and news topics.
+- **A calmer background.** The time of day is a light tint over the browser's own grey-green.
+- **No name unless you write one.** The greeting used the first name from your Mac, on this page only. Now it uses none until you add one under the gear.
+
 ## 0.16.0 – 2027-01-02
 
 A new start page.

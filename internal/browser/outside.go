@@ -2,8 +2,6 @@ package browser
 
 import (
 	"context"
-	"os/user"
-	"strings"
 	"time"
 
 	"github.com/jamalxcode/kuwaitcocktail/internal/platform"
@@ -28,16 +26,6 @@ type outside struct {
 }
 
 const weatherAge, priceAge, eventAge = 30 * time.Minute, 10 * time.Minute, 5 * time.Minute
-
-// firstName is how the user of this Mac is called. It stays in the browser's own page.
-func firstName() string {
-	u, err := user.Current()
-	if err != nil {
-		return ""
-	}
-	n, _, _ := strings.Cut(strings.TrimSpace(u.Name), " ")
-	return n
-}
 
 // turn reports whether something should be fetched now, and marks it as under way.
 func (a *App) turn(what string, age time.Duration, now bool) bool {

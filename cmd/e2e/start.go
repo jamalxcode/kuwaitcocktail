@@ -42,7 +42,7 @@ func startPage(host platform.Host, app *browser.App, peek func(string) string, o
 	check(strings.Contains(got, "Arab Times") && strings.Contains(got, "YouTube") && strings.Contains(got, "OpenRouter"), "the directory and the first shortcuts are there", len(got))
 	host.EvalUI("moreKinds2 = false; drawStart()")
 	got = peek("$('#hi').innerText + ' | ' + $('#when').innerText")
-	check(strings.HasPrefix(got, "Good ") && strings.Contains(got, ", Sara") && strings.Contains(got, "Show weather"), "it greets, and weather waits to be asked for", got)
+	check(strings.HasPrefix(got, "Good ") && !strings.Contains(strings.Split(got, "|")[0], ",") && strings.Contains(got, "Show weather"), "it greets without a name, and weather waits to be asked for", got)
 	check(peek("$('#marketc').innerText.includes('Show prices') && !$('.quotes') && $('#todayc').innerText.includes('Show today')") == "true", "prices and appointments wait too")
 	host.EvalUI("$('#notec textarea').value = 'Buy limes'; $('#notec textarea').dispatchEvent(new Event('input'))")
 	time.Sleep(900 * time.Millisecond)
@@ -170,7 +170,7 @@ func widgets(host platform.Host, peek func(string) string, out string) {
 	wait(700)
 	got = peek("$('#when').innerText + $('.quotes')?.innerText")
 	check(strings.Contains(got, "17°C") && strings.Contains(got, "Brent oil") && strings.Contains(got, "78.32") && strings.Contains(got, "−0.36%"), "weather and prices come once they are turned on", got)
-	host.EvalUI("$('#explorec .warm').click(); window.find1 = begun.find.id")
+	host.EvalUI("$('#explorec .pri').click(); window.find1 = begun.find.id")
 	wait(300)
 	check(peek("begun.find.id !== find1") == "true", "a surprise is followed by another")
 
@@ -207,5 +207,5 @@ func widgets(host platform.Host, peek func(string) string, out string) {
 	check(peek("$('#cards').cols.n + ' ' + "+over) == "2 false", "two columns fit beside the assistant")
 	host.EvalUI("document.documentElement.style.colorScheme = ''; toggleSide(false); drawHello(new Date('2027-01-02T19:30'))")
 	wait(300)
-	check(peek("$('#hi').innerText") == "Good evening, Sara", "the greeting follows the hour")
+	check(peek("$('#hi').innerText") == "Good evening", "the greeting follows the hour")
 }

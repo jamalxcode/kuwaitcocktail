@@ -92,7 +92,6 @@ func (m memory) Set(k, v string) error {
 func live(urls []string, out string) {
 	dir, _ := os.MkdirTemp("", "kc-live")
 	st, _ := settings.Open(dir)
-	st.Update(func(s *settings.Settings) { s.Name = "Sara" }) // never the real name in a picture
 	host, err := platform.New()
 	if err != nil {
 		fmt.Println(err)
@@ -308,7 +307,7 @@ func main() {
 	dir, _ := os.MkdirTemp("", "kc-e2e")
 	defer os.RemoveAll(dir)
 	st, _ := settings.Open(dir)
-	st.Update(func(s *settings.Settings) { s.Toured, s.Tips, s.Simple, s.Name = true, false, false, "Sara" })
+	st.Update(func(s *settings.Settings) { s.Toured, s.Tips, s.Simple = true, false, false })
 	host, err := platform.New()
 	if err != nil {
 		fmt.Println(err)

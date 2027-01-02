@@ -246,13 +246,13 @@ func easeChecks(r *rig) {
 		func(string) (string, string, map[string]any) { return "", "read_page", nil },
 		func(s string) (string, string, map[string]any) {
 			page = s
-			return "", "type_text", map[string]any{"ref": ref(s, `textbox "Name"`), "text": "Sara"}
+			return "", "type_text", map[string]any{"ref": ref(s, `textbox "Name"`), "text": "Example"}
 		},
 		func(string) (string, string, map[string]any) {
 			return "", "select_option", map[string]any{"ref": ref(page, `"Area"`), "option": "Hawalli"}
 		},
 		func(string) (string, string, map[string]any) { return "Done.", "", nil })
-	ui("send", "text", "Fill in the form for Sara in Hawalli")
+	ui("send", "text", "Fill in the form for Example in Hawalli")
 	select {
 	case <-r.done:
 	case <-time.After(20 * time.Second):
@@ -260,7 +260,7 @@ func easeChecks(r *rig) {
 	}
 	wait(300)
 	got = value()
-	check(strings.Contains(got, "Sara,,,Hawalli"), "the assistant fills in a form", got, peek("log.innerText"))
+	check(strings.Contains(got, "Example,,,Hawalli"), "the assistant fills in a form", got, peek("log.innerText"))
 	pic("undo")
 	check(peek("document.querySelectorAll('.undo').length + ' ' + !!$('.backall')") == "2 true", "its steps can be taken back", peek("log.innerText"))
 	eval("$('.backall').click()")

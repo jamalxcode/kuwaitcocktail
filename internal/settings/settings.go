@@ -103,7 +103,7 @@ type Settings struct {
 	City          string            `json:"city"`          // for prayer times; empty goes by the time zone
 	StartOff      map[string]bool   `json:"startOff"`      // parts of the start page not wanted
 	StartStill    map[string]bool   `json:"startStill"`    // what the start page must not do by itself: sites, news, kinds, colour, explore, pics
-	Name          string            `json:"name"`          // for the greeting; empty takes this Mac's, - none
+	Name          string            `json:"name"`          // for the greeting, only if the user writes one
 	Weather       bool              `json:"weather"`       // ask Open-Meteo about the city
 	Market        bool              `json:"market"`        // ask Yahoo Finance for prices
 	Calendar      bool              `json:"calendar"`      // show today's appointments

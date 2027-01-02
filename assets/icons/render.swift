@@ -1,4 +1,4 @@
-// Renders the browser's icons as small 3D scenes: swift assets/icons/render.swift internal/ui/icons
+// Renders the browser's icons as small 3D scenes: swift assets/icons/render.swift internal/ui/icons [names]
 import AppKit
 import Metal
 import SceneKit
@@ -62,6 +62,15 @@ func lens(_ sign: String) -> SCNNode {
         if sign == "+" { n.addChildNode(node(box(0.28, 1.02, 0.24, 0.1), m, V(c.x, c.y, 0.2))) }
     }
     return n
+}
+
+func sunny(_ n: SCNNode, _ at: V, _ r: CGFloat) {
+    let s = SCNSphere(radius: r); s.segmentCount = 96; n.addChildNode(node(s, gloss(0xffb61a), at))
+    for i in 0..<8 { let a = CGFloat(i) * CGFloat.pi / 4; n.addChildNode(node(caps(0.11, 0.46), gloss(0xff9a1a), V(at.x + cos(a) * (r + 0.42), at.y + sin(a) * (r + 0.42), at.z), V(0, 0, a - half))) }
+}
+func cloudy(_ n: SCNNode, _ at: V, _ c: Int) {
+    for (x, y, r) in [(-0.8, -0.18, 0.5), (-0.1, 0.22, 0.78), (0.72, -0.08, 0.6)] as [(CGFloat, CGFloat, CGFloat)] { let s = SCNSphere(radius: r); s.segmentCount = 64; n.addChildNode(node(s, mat(c, rough: 0.35, coat: 0.6), V(at.x + x, at.y + y, at.z))) }
+    n.addChildNode(node(caps(0.38, 2.6), mat(c, rough: 0.35, coat: 0.6), V(at.x, at.y - 0.3, at.z), V(0, 0, half)))
 }
 
 func display(_ w: CGFloat, _ h: CGFloat, _ screen: SCNMaterial) -> SCNNode {
@@ -411,6 +420,95 @@ func make(_ name: String) -> (SCNNode, V) {
         }
         for i in 0..<3 { n.addChildNode(node(box(1.1, 0.13, 0.05, 0.02), mat(0x8fa5ad, rough: 0.5), V(0.42, 0.14 - CGFloat(i) * 0.42, 0.42))) }
         return (n, V(0.08, -0.34, 0))
+    // the start page
+    case "news":
+        n.addChildNode(node(box(2.5, 2.7, 0.3, 0.12), mat(0xf7f5ee, rough: 0.5, coat: 0.3)))
+        n.addChildNode(node(box(0.5, 2.1, 0.3, 0.12), mat(0xd9d5c8, rough: 0.5), V(1.4, -0.3, -0.06)))
+        n.addChildNode(node(box(2.0, 0.42, 0.1, 0.05), gloss(0x0c2a31), V(0, 0.92, 0.16)))
+        n.addChildNode(node(box(0.95, 0.95, 0.1, 0.05), gloss(0xff7a1a), V(-0.52, 0.02, 0.16)))
+        for i in 0..<3 { n.addChildNode(node(box(0.85, 0.14, 0.06, 0.02), mat(0x8fa5ad, rough: 0.5), V(0.57, 0.38 - CGFloat(i) * 0.35, 0.16))) }
+        for i in 0..<2 { n.addChildNode(node(box(2.0, 0.14, 0.06, 0.02), mat(0x8fa5ad, rough: 0.5), V(0, -0.74 - CGFloat(i) * 0.33, 0.16))) }
+        return (n, V(0.1, -0.35, 0))
+    case "day":
+        n.addChildNode(node(box(2.5, 2.4, 0.5, 0.2), mat(0xffffff, rough: 0.4, coat: 0.6), V(0, -0.15, 0)))
+        n.addChildNode(node(box(2.52, 0.75, 0.54, 0.2), gloss(0xe0442e), V(0, 0.72, 0)))
+        for x in [-0.65, 0.65] as [CGFloat] { n.addChildNode(node(caps(0.12, 0.7), chrome(), V(x, 1.12, 0.1))) }
+        for y in 0..<2 { for x in 0..<3 { let on = x == 1 && y == 1; n.addChildNode(node(box(0.46, 0.44, 0.1, 0.08), on ? gloss(0xff7a1a) : mat(0xb9c8cd, rough: 0.4), V(CGFloat(x - 1) * 0.68, -0.16 - CGFloat(y) * 0.62, 0.26))) } }
+        return (n, V(0.12, -0.35, 0))
+    case "layer":
+        for (i, c) in [0x2f86e0, 0x1c8f83, 0xff7a1a].enumerated() { n.addChildNode(node(box(2.1, 0.34, 2.1, 0.14), gloss(c), V(0, CGFloat(i - 1) * 0.68, 0), V(0, CGFloat.pi / 4, 0))) }
+        return (n, V(0.55, 0, 0))
+    case "bars":
+        for (i, h) in ([0.9, 1.6, 1.25, 2.4] as [CGFloat]).enumerated() { n.addChildNode(node(box(0.52, h, 0.52, 0.12), gloss([0x2f86e0, 0x1c8f83, 0xffbe1a, 0xff7a1a][i]), V(CGFloat(i) * 0.72 - 1.08, h / 2 - 1.2, 0))) }
+        return (n, V(0.22, -0.4, 0))
+    case "compass":
+        n.addChildNode(node(cyl(1.3, 0.4), gloss(0x1c8f83), V(0, 0, 0), V(half, 0, 0))); n.addChildNode(node(ring(1.3, 0.17), mat(0xffbe2e, metal: 0.55, rough: 0.2, coat: 1), V(0, 0, 0.12), V(half, 0, 0)))
+        n.addChildNode(node(cyl(1.14, 0.05), mat(0xffffff, rough: 0.5), V(0, 0, 0.21), V(half, 0, 0)))
+        for (c, k) in [(0xe0442e, 1), (0x35525c, -1)] as [(Int, CGFloat)] { n.addChildNode(node(solid(poly([(-0.2 * k, 0.2 * k), (0.2 * k, -0.2 * k), (0.68 * k, 0.68 * k)]), 0.1, 0.02), gloss(c), V(0, 0, 0.32))) }
+        n.addChildNode(node(SCNSphere(radius: 0.14), chrome(), V(0, 0, 0.36)))
+        return (n, V(0.1, -0.35, 0))
+    case "kinds":
+        for (i, c) in [0x2f86e0, 0xffbe1a, 0x1c8f83, 0xe0442e].enumerated() { n.addChildNode(node(box(1.16, 1.16, 0.6, 0.24), gloss(c), V(i % 2 == 0 ? -0.68 : 0.68, i < 2 ? 0.68 : -0.68, 0))) }
+        return (n, V(0.15, -0.35, 0))
+    case "hist":
+        n.addChildNode(node(cyl(1.0, 0.3), mat(0xffffff, rough: 0.45, coat: 0.5), V(0, 0, 0), V(half, 0, 0)))
+        let arc = CGMutablePath(); arc.addArc(center: .zero, radius: 1.25, startAngle: 2.75, endAngle: -2.5, clockwise: true)
+        n.addChildNode(node(solid(bez(arc.copy(strokingWithWidth: 0.36, lineCap: .round, lineJoin: .round, miterLimit: 2).normalized()), 0.36, 0.12), gloss(0x1c8f83)))
+        n.addChildNode(node(solid(poly([(-1.75, 0.62), (-0.55, 0.62), (-1.2, -0.28)]), 0.4, 0.1), gloss(0x1c8f83)))
+        n.addChildNode(node(solid(bez(line([(0, 0.62), (0, 0), (0.45, -0.25)], 0.2)), 0.1, 0.02), gloss(0xff7a1a), V(0, 0, 0.22)))
+        return (n, V(0.1, -0.3, 0))
+    case "moon":
+        let p = oval(0, 0, 1.35, 1.35).subtracting(oval(0.62, 0.32, 1.12, 1.12))
+        n.addChildNode(node(solid(bez(p), 0.6, 0.06), mat(0xffc53a, metal: 0.25, rough: 0.2, coat: 1)))
+        return (n, V(0.05, -0.3, 0))
+    case "sun": sunny(n, V(0, 0, 0), 0.85); return (n, V(0.05, -0.2, 0))
+    case "part": sunny(n, V(-0.55, 0.6, -0.9), 0.72); cloudy(n, V(0.15, -0.35, 0), 0xffffff); return (n, V(0.05, -0.15, 0))
+    case "cloud": cloudy(n, V(-0.35, 0.4, -0.8), 0xa9bac4); cloudy(n, V(0.15, -0.2, 0), 0xffffff); return (n, V(0.05, -0.15, 0))
+    case "rain":
+        cloudy(n, V(0, 0.4, 0), 0xc3d0d8)
+        for i in 0..<3 { n.addChildNode(node(caps(0.12, 0.6), gloss(0x2f86e0), V(CGFloat(i - 1) * 0.65, -0.85, 0), V(0, 0, -0.3))) }
+        return (n, V(0.05, -0.15, 0))
+    case "snow":
+        cloudy(n, V(0, 0.4, 0), 0xc3d0d8)
+        for i in 0..<3 { n.addChildNode(node(SCNSphere(radius: 0.2), gloss(0xffffff), V(CGFloat(i - 1) * 0.65, i == 1 ? -1.05 : -0.75, 0))) }
+        return (n, V(0.05, -0.15, 0))
+    case "storm":
+        cloudy(n, V(0, 0.45, 0), 0x8496a3)
+        n.addChildNode(node(solid(poly([(0.25, 0.1), (-0.5, -0.75), (-0.02, -0.75), (-0.25, -1.5), (0.55, -0.5), (0.08, -0.5), (0.45, 0.1)]), 0.24, 0.06), gloss(0xffbe1a), V(0, 0, 0.5)))
+        return (n, V(0.05, -0.15, 0))
+    case "fog":
+        for (i, w) in ([2.0, 2.7, 2.2] as [CGFloat]).enumerated() { n.addChildNode(node(caps(0.22, w), gloss(i == 1 ? 0xffffff : 0xb4c3cb), V(i == 1 ? 0.15 : -0.1, 0.72 - CGFloat(i) * 0.72, 0), V(0, 0, half))) }
+        return (n, V(0.05, -0.15, 0))
+    case "place":
+        let ball = SCNSphere(radius: 0.95); ball.segmentCount = 96; n.addChildNode(node(ball, gloss(0xe0442e), V(0, 0.5, 0))); n.addChildNode(node(cone(0.86, 0.03, 1.5), gloss(0xe0442e), V(0, -0.68, 0)))
+        let hole = node(SCNSphere(radius: 0.42), mat(0xffffff, rough: 0.3, coat: 1), V(0, 0.5, 0.72)); n.addChildNode(hole)
+        return (n, V(0.05, 0, 0))
+    case "chip":
+        for i in 0..<3 { let k = CGFloat(i - 1) * 0.6; n.addChildNode(node(box(2.9, 0.2, 0.14, 0.05), mat(0xffc53a, metal: 0.8, rough: 0.2), V(0, k, 0))); n.addChildNode(node(box(0.2, 2.9, 0.14, 0.05), mat(0xffc53a, metal: 0.8, rough: 0.2), V(k, 0, 0))) }
+        n.addChildNode(node(box(2.1, 2.1, 0.44, 0.16), gloss(0x22404a))); n.addChildNode(node(box(1.1, 1.1, 0.12, 0.08), gloss(0x8a63d2), V(0, 0, 0.24)))
+        return (n, V(0.12, -0.35, 0))
+    case "leaf":
+        let p = CGMutablePath(); p.move(to: CGPoint(x: -1.1, y: -1.1)); p.addCurve(to: CGPoint(x: 1.25, y: 1.25), control1: CGPoint(x: -1.5, y: 0.7), control2: CGPoint(x: -0.1, y: 1.35)); p.addCurve(to: CGPoint(x: -1.1, y: -1.1), control1: CGPoint(x: 1.5, y: -0.3), control2: CGPoint(x: 0.5, y: -1.5)); p.closeSubpath()
+        n.addChildNode(node(solid(bez(p), 0.35, 0.14), gloss(0x3fae49))); n.addChildNode(node(solid(bez(line([(-1.5, -1.5), (0.75, 0.75)], 0.15)), 0.1, 0.02), gloss(0xd9f5c9), V(0, 0, 0.24)))
+        return (n, V(0.1, -0.3, 0))
+    case "ball":
+        let s = SCNSphere(radius: 1.35); s.segmentCount = 96; n.addChildNode(node(s, mat(0xff7a1a, rough: 0.4, coat: 0.5)))
+        for r in [V(0, 0, 0), V(half, 0, 0), V(0, 0, half)] { n.addChildNode(node(ring(1.34, 0.05), gloss(0x2a1204), V(0, 0, 0), r)) }
+        return (n, V(0.45, -0.5, 0.2))
+    case "atom":
+        for i in 0..<3 { let r = SCNNode(); r.eulerAngles = V(0, 0, CGFloat(i) * CGFloat.pi / 3); let g = node(ring(1.4, 0.1), i == 0 ? gloss(0x2f86e0) : i == 1 ? gloss(0x1c8f83) : gloss(0x8a63d2), V(0, 0, 0), V(0.38, 0, 0)); r.addChildNode(g); n.addChildNode(r) }
+        n.addChildNode(node(SCNSphere(radius: 0.4), gloss(0xff7a1a)))
+        return (n, V(0, 0, 0))
+    case "medic":
+        n.addChildNode(node(box(2.5, 2.5, 0.5, 0.25), mat(0xffffff, rough: 0.3, coat: 1)))
+        for (w, h) in [(1.6, 0.56), (0.56, 1.6)] as [(CGFloat, CGFloat)] { n.addChildNode(node(box(w, h, 0.24, 0.1), gloss(0xe0442e), V(0, 0, 0.26))) }
+        return (n, V(0.12, -0.35, 0))
+    case "lock", "free":
+        let open = name == "free", arc = CGMutablePath(); arc.move(to: CGPoint(x: -0.62, y: open ? 0.5 : -0.2)); arc.addLine(to: CGPoint(x: -0.62, y: 0.55)); arc.addArc(center: CGPoint(x: 0, y: 0.55), radius: 0.62, startAngle: .pi, endAngle: 0, clockwise: true); arc.addLine(to: CGPoint(x: 0.62, y: -0.2))
+        let bow = node(solid(bez(arc.copy(strokingWithWidth: 0.3, lineCap: .round, lineJoin: .round, miterLimit: 2).normalized()), 0.3, 0.12), chrome(), V(0, open ? 0.35 : 0.2, 0)); n.addChildNode(bow)
+        n.addChildNode(node(box(2.0, 1.6, 0.8, 0.22), open ? mat(0xb9c8cd, metal: 0.5, rough: 0.25, coat: 1) : mat(0xffbe2e, metal: 0.45, rough: 0.2, coat: 1), V(0, -0.65, 0)))
+        n.addChildNode(node(cyl(0.2, 0.06), gloss(0x0c2a31), V(0, -0.52, 0.41), V(half, 0, 0))); n.addChildNode(node(box(0.16, 0.5, 0.06, 0.02), gloss(0x0c2a31), V(0, -0.78, 0.41)))
+        return (n, V(0.1, -0.35, 0))
     default: fatalError(name)
     }
 }
@@ -426,10 +524,12 @@ let studio = NSImage(size: NSSize(width: 1024, height: 512), flipped: false) { r
 }
 
 let out = CommandLine.arguments[1], big = 512
-let bar = ["find", "out", "in", "print", "spark", "term", "remote", "undo", "list", "trash", "update", "tabs-low", "tabs-top", "side-left", "side-right", "view-one", "view-grid", "view-cols", "view-rows", "view-main", "load", "film", "float", "window", "lang", "sum", "arch", "more"]
+let bar = ["find", "out", "in", "print", "spark", "term", "remote", "undo", "list", "trash", "update", "tabs-low", "tabs-top", "side-left", "side-right", "view-one", "view-grid", "view-cols", "view-rows", "view-main", "load", "film", "float", "window", "lang", "sum", "arch", "more",
+    "news", "day", "layer", "bars", "compass", "kinds", "hist", "moon", "sun", "part", "cloud", "rain", "snow", "storm", "fog", "place", "chip", "leaf", "ball", "atom", "medic", "lock", "free"]
 let small = ["back", "fwd", "down", "up", "x", "plus", "ok", "stop", "re", "shield", "shield-bad", "star", "star-on", "clock", "ghost", "key", "bell", "no", "gear", "new", "chat", "house", "globe", "mic", "folder", "compare", "chats", "clip", "heart", "tiles", "apps", "pin", "copy"]
 let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
-for name in bar + small {
+let only = CommandLine.arguments.dropFirst(2) // names, to draw just those
+for name in bar + small where only.isEmpty || only.contains(name) {
     let size = bar.contains(name) ? 128 : 88, edge = size / 22
     let scene = SCNScene(); scene.background.contents = NSColor.clear
     scene.lightingEnvironment.contents = studio; scene.lightingEnvironment.intensity = 1.25

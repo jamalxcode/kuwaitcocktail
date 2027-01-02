@@ -126,6 +126,8 @@ News follows The World Now, whose lesson is that the number of different outlets
 
 Widgets have a column, a width of one to three columns and, if the user chose one, a height; the page stacks them itself, so they cannot overlap and a narrower window needs no second arrangement. A layout is only this list of places. Contents are kept apart, which is why changing the layout loses nothing. **Cost:** a widget cannot float with a gap above it.
 
+Widgets use the same surfaces as the rest of the window, kept as variables at the top of the style sheet: keys stand out, fields are pressed in, panels float. An own look for one page, however pretty, made the browser feel like two programs.
+
 Weather and prices need a stranger, so they wait for a press and say who is asked. News pictures are chosen by how many outlets carry a story, never by what the user reads, so a publisher learns nothing from being asked. Surprises come from a list in the app for the same reason.
 
 The start page and My website are two buttons because one button that did either depended on a setting nobody remembers.

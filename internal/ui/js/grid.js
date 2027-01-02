@@ -1,22 +1,13 @@
 // ---- widgets of the start page: where they stand, moving and sizing them
-const LINES = {
-  news: 'M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 8h7v4H7zM7 15h7', hist: 'M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5M12 8v4.5l3 1.8', pen: 'M5 19h14M6 15.5 16 5.5l2.5 2.5-10 10H6z',
-  day: 'M5 6h14v14H5zM5 10.5h14M9 3.5V8M15 3.5V8M9 15h2', layer: 'm12 4 8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4', bars: 'M5 20v-5M10 20V10M15 20v-8M20 20V5', compass: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM15.5 8.5l-2 5-5 2 2-5z',
-  grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', mark: 'M7 4h10v16l-5-4-5 4z', moon: 'M19 14.5A8 8 0 0 1 9.5 5a8 8 0 1 0 9.5 9.5z', shelf: 'M4 7a1 1 0 0 1 1-1h5l2 2h7a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z',
-  find: 'M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM16 16l4.5 4.5', dots: 'M6 12h.01M12 12h.01M18 12h.01', next: 'm9 5 7 7-7 7', pin: 'M12 21c4-5 6-8 6-11a6 6 0 1 0-12 0c0 3 2 6 6 11zM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z', plus: 'M12 5v14M5 12h14', lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3', free: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 6.8-1.2',
-  leaf: 'M5 19C5 9 11 5 20 5c0 9-4 14-12 13M5 19c2-5 5-7 9-9', rise: 'm4 17 5.5-6 4 3.5L20 7M15 7h5v5', world: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17', chip: 'M7 7h10v10H7zM10 3.5V7M14 3.5V7M10 17v3.5M14 17v3.5M3.5 10H7M3.5 14H7M17 10h3.5M17 14h3.5', ball: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 8l4 3-1.5 4.5h-5L8 11z', heart: 'M12 20C6 16 4 13 4 9.5a4 4 0 0 1 8-1 4 4 0 0 1 8 1C20 13 18 16 12 20z',
-  part: 'M8.5 19h8.5a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6.2A3.4 3.4 0 0 0 8.5 19zM7.8 9.8a3.6 3.6 0 0 1 5.7-3.1M9.5 2.5v1.3M3.5 8.5h1.3M5.2 4.2l1 1M14.5 4.2l-1 1',
-  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4', cloud: 'M7.5 18.5h9.5a4 4 0 0 0 .5-8 5.5 5.5 0 0 0-10.6-.5A4.3 4.3 0 0 0 7.5 18.5z', rain: 'M7.5 15h9.5a3.5 3.5 0 0 0 .5-7 5.5 5.5 0 0 0-10.6-.3A3.7 3.7 0 0 0 7.5 15zM8 18l-1 2.5M12.5 18l-1 2.5M17 18l-1 2.5', snow: 'M7.5 15h9.5a3.5 3.5 0 0 0 .5-7 5.5 5.5 0 0 0-10.6-.3A3.7 3.7 0 0 0 7.5 15zM8 19h.01M12 20.5h.01M16 19h.01', storm: 'M7.5 15h9.5a3.5 3.5 0 0 0 .5-7 5.5 5.5 0 0 0-10.6-.3A3.7 3.7 0 0 0 7.5 15zM13 13l-3 4h4l-3 4', fog: 'M4 9h16M6 13h13M4 17h14'
-};
-const line = n => { const N = 'http://www.w3.org/2000/svg', s = document.createElementNS(N, 'svg'), p = document.createElementNS(N, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ln'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', LINES[n] || LINES.grid); s.append(p); return s; };
+const dots = () => { const N = 'http://www.w3.org/2000/svg', s = document.createElementNS(N, 'svg'), p = document.createElementNS(N, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', 'M6 12h.01M12 12h.01M18 12h.01'); s.append(p); return s; };
 const BRANDS = {{BRANDS}}, PHOTOS = {{PHOTOS}};
 const LOGO = { 'youtube.com': 'youtube', 'chatgpt.com': 'chatgpt', 'openai.com': 'chatgpt', 'claude.ai': 'claude', 'mail.google.com': 'gmail', 'github.com': 'github', 'tradingview.com': 'tradingview', 'web.whatsapp.com': 'whatsapp', 'whatsapp.com': 'whatsapp', 'openrouter.ai': 'openrouter', 'gemini.google.com': 'gemini', 'perplexity.ai': 'perplexity', 'midjourney.com': 'midjourney' };
 const logo = u => { const b = BRANDS[LOGO[host(u)]]; return b ? el('span.fav.pic.logo', { style: `background-image:url(${b})` }) : fav(u); };
 
 // What each widget is called, its icon, and its own menu entries.
-const WIDGETS = { news: ['Daily brief', 'news'], note: ['Quick notes', 'pen'], market: ['Market watch', 'bars'], today: ['Today', 'day'], explore: ['Explore', 'compass'], ai: ['AI models', 'layer'], cont: ['Continue browsing', 'hist'], kinds: ['Your websites', 'grid'], pray: ['Prayer times', 'moon'], marks: ['Bookmarks', 'mark'] };
-const named = id => id.startsWith('own:') ? [id.slice(4), 'shelf'] : WIDGETS[id];
-const GAP = 16, SHARE = [1.25, 1, 1.18]; // the picture's columns are not equal
+const WIDGETS = { news: ['Daily brief', 'news'], note: ['Quick notes', 'new'], market: ['Market watch', 'bars'], today: ['Today', 'day'], explore: ['Explore', 'compass'], ai: ['AI models', 'layer'], cont: ['Continue browsing', 'hist'], kinds: ['Your websites', 'kinds'], pray: ['Prayer times', 'moon'], marks: ['Bookmarks', 'star-on'] };
+const named = id => id.startsWith('own:') ? [id.slice(4), 'folder'] : WIDGETS[id];
+const GAP = 14, SHARE = [1.25, 1, 1.18]; // the picture's columns are not equal
 let places = [], locked = false, moving = null, cardOf = {}, packT = 0;
 const afterSave = f => setTimeout(f, 120); // once a changed setting has arrived
 
@@ -24,9 +15,9 @@ const afterSave = f => setTimeout(f, 120); // once a changed setting has arrived
 function card(id) {
   if (cardOf[id]) return cardOf[id];
   const [title, ic] = named(id), c = el('section.sheet', { id: id.startsWith('own:') ? '' : id + 'c', 'data-w': id, ariaLabel: title });
-  const more = el('button.ib.dots', { title: 'Move, resize, hide', ariaLabel: title + ': options', 'aria-haspopup': 'menu' }, line('dots')); more.onclick = () => widgetMenu(id, more);
-  const open = el('button.ib.open', { title: 'Show', ariaLabel: 'Show ' + title, onclick: () => change(id, { fold: false }) }, line('next'));
-  const h = el('h2', { onpointerdown: e => lifted(e, id), ondblclick: e => { if (!e.target.closest('button') && !locked) change(id, { fold: !at3(id).fold }); } }, line(ic), el('span.nm', { dir: 'auto' }, title), el('span.acts'), open, more);
+  const more = el('button.ib.dots', { title: 'Move, resize, hide', ariaLabel: title + ': options', 'aria-haspopup': 'menu' }, dots()); more.onclick = () => widgetMenu(id, more);
+  const open = el('button.ib.open', { title: 'Show', ariaLabel: 'Show ' + title, onclick: () => change(id, { fold: false }) }, icon('down'));
+  const h = el('h2', { onpointerdown: e => lifted(e, id), ondblclick: e => { if (!e.target.closest('button') && !locked) change(id, { fold: !at3(id).fold }); } }, icon(ic), el('span.nm', { dir: 'auto' }, title), el('span.acts'), open, more);
   const grip = el('div.grip', { title: 'Drag to resize. Double-click to fit', onpointerdown: e => sized(e, id), ondblclick: () => change(id, { high: 0 }) });
   c.append(h, el('div.in'), grip); cardOf[id] = c; $('#cards').append(c); sizes.observe(c); return c;
 }
@@ -109,13 +100,13 @@ const upward = (t, f) => { const b = item('down', t, f); b.firstChild.style.rota
 function widgetMenu(id, b) {
   const p = at3(id), three = $('#cards').cols?.n === 3, more = (OPTIONS[id] || (id.startsWith('own:') ? shelfOptions : null))?.(id) || [], again = f => () => { f(); setTimeout(() => b.click(), 340); };
   pop(spot(b), [...more, more.length && el('hr'), ...(locked ? [] : [upward('Move up', again(() => shift(id, 0, -1))), item('down', 'Move down', again(() => shift(id, 0, 1))), ...(three ? [p.col > 0 && item('back', 'Move left', again(() => shift(id, -1, 0))), p.col + p.wide < 3 && item('fwd', 'Move right', again(() => shift(id, 1, 0))), p.wide < 3 && item('side-right', 'Wider', again(() => { p.wide++; p.col = Math.min(p.col, 3 - p.wide); settle(); })), p.wide > 1 && item('side-left', 'Narrower', again(() => { p.wide--; settle(); }))] : []), p.high && item('undo', 'Fit the height to what is in it', () => change(id, { high: 0 }))]),
-    (p.fold ? item.bind(null, 'down') : upward)(p.fold ? 'Show what is in it' : 'Collapse', () => change(id, { fold: !p.fold })), item('no', 'Hide', () => { change(id, { off: true }); toast(named(id)[0] + ' is hidden. What it holds is kept.', 'Show again', () => change(id, { off: false })); }), item(locked ? 'key' : 'pin', locked ? 'Unlock this layout' : 'Lock this layout', () => lockLayout(!locked))], 270, 'w:' + id);
+    (p.fold ? item.bind(null, 'down') : upward)(p.fold ? 'Show what is in it' : 'Collapse', () => change(id, { fold: !p.fold })), item('no', 'Hide', () => { change(id, { off: true }); toast(named(id)[0] + ' is hidden. What it holds is kept.', 'Show again', () => change(id, { off: false })); }), item(locked ? 'free' : 'lock', locked ? 'Unlock this layout' : 'Lock this layout', () => lockLayout(!locked))], 270, 'w:' + id);
 }
 function lockLayout(v) { locked = v; drawViews(); keepPlaces(); toast(v ? 'Locked. Nothing moves until you unlock it' : 'Unlocked. Drag a widget by its title'); }
 function drawViews() {
   $('#home').classList.toggle('locked', locked);
   $('#views').replaceChildren(...begun.layouts.map(n => el('button' + (n === begun.layout ? '.on' : ''), { 'aria-pressed': n === begun.layout, title: `The ${n} layout. What the widgets hold stays the same`, onclick: () => { if (n !== begun.layout) { glide(); post('startLayout', { text: n }); } } }, n)));
-  $('#lockb').replaceChildren(line(locked ? 'lock' : 'free')); $('#lockb').title = locked ? 'Unlock this layout' : 'Lock this layout'; $('#lockb').ariaLabel = $('#lockb').title; $('#lockb').ariaPressed = locked;
+  $('#lockb').replaceChildren(icon(locked ? 'lock' : 'free')); $('#lockb').title = locked ? 'Unlock this layout' : 'Lock this layout'; $('#lockb').ariaLabel = $('#lockb').title; $('#lockb').ariaPressed = locked;
 }
 $('#lockb').onclick = () => lockLayout(!locked);
 $('#addw').onclick = () => {
