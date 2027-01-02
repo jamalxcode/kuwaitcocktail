@@ -17,10 +17,10 @@ function openForm(m, keep = spec?.kind === m.kind ? typed() : {}) {
         l.length < f.max ? el('button.btn', { type: 'button', onclick: () => inp.click() }, l.length ? 'Add' : 'Choose file') : '', l.length < f.max && f.accept === 'audio/*' ? el('button.btn', { type: 'button', onclick: () => { recTo = box; post('mic', { text: recOn ? 'file' : 'start' }); } }, 'Record') : '');
       let after = Promise.resolve(); // one choice after the other, and each in its own order
       const take = files => { const good = []; for (const x of files) {
-        if (l.length + good.length >= f.max) { toast(`At most ${f.max} here`); break; }
-        if (x.size > 25 << 20) { toast(x.name + ' is larger than 25 MB'); continue; }
-        if (!x.type.startsWith(f.accept.replace('*', ''))) { toast(x.name + ' is not the right kind of file'); continue; }
-        good.push(new Promise(ok => { const r = new FileReader(); r.onload = () => ok({ name: x.name || 'Pasted picture', data: r.result }); r.onerror = () => { toast(x.name + ' could not be read'); ok(null); }; r.readAsDataURL(x); }));
+        if (l.length + good.length >= f.max) { toast(`At most ${f.max} here`, 'need'); break; }
+        if (x.size > 25 << 20) { toast(x.name + ' is larger than 25 MB', 'bad'); continue; }
+        if (!x.type.startsWith(f.accept.replace('*', ''))) { toast(x.name + ' is not the right kind of file', 'bad'); continue; }
+        good.push(new Promise(ok => { const r = new FileReader(); r.onload = () => ok({ name: x.name || 'Pasted picture', data: r.result }); r.onerror = () => { toast(x.name + ' could not be read', 'bad'); ok(null); }; r.readAsDataURL(x); }));
       }
         after = after.then(() => Promise.all(good)).then(got => { for (const x of got) if (x && l.length < f.max) l.push(x); draw(); cost(); }); };
       const inp = el('input', { type: 'file', accept: f.accept, multiple: f.max > 1, hidden: true, onchange: () => { take(inp.files); inp.value = ''; } });
@@ -58,9 +58,9 @@ function openForm(m, keep = spec?.kind === m.kind ? typed() : {}) {
     const h = handoff; handoff = null; let done = !h.text && !h.file;
     if (h.text) for (const n of ['prompt', 'input', 'text', 'texts', 'documents', 'query']) { const i = boxes[n]?.querySelector('textarea, input:not([type=checkbox]):not([type=file])'); if (i && !done) { i.value = h.text; done = true; } }
     if (h.file) { const b = Object.values(boxes).find(b => b.put && h.file.data.startsWith('data:' + b.accept)); if (b) { b.put(h.file); done = true; } }
-    if (!done) toast('This model does not take that. Choose another one'); cost();
+    if (!done) toast('This model does not take that. Choose another one', 'need'); cost();
   }
-  const into = files => { for (const x of files) { const b = Object.values(boxes).find(b => b.take && x.type.startsWith(b.accept)); if (b) b.take([x]); else toast('This model does not take that kind of file'); } };
+  const into = files => { for (const x of files) { const b = Object.values(boxes).find(b => b.take && x.type.startsWith(b.accept)); if (b) b.take([x]); else toast('This model does not take that kind of file', 'need'); } };
   F.onpaste = e => { if (e.clipboardData?.files.length) { e.preventDefault(); into(e.clipboardData.files); } };
   F.ondragover = e => { e.preventDefault(); F.classList.add('over'); }; F.ondragleave = () => F.classList.remove('over'); F.ondrop = e => { e.preventDefault(); F.classList.remove('over'); into(e.dataTransfer.files); };
   F.onsubmit = e => {
@@ -93,7 +93,7 @@ function showMade(d) {
         const src = `data:${f.mime};base64,${f.data}`; kids.push(el('img', { src, alt: 'Result' + n }));
         if (f.mime !== 'image/svg+xml' && x.m.fields.some(y => y.name === 'pictures')) acts.append(el('button.btn', { onclick: () => { if (spec?.id !== x.m.id) openForm(x.m); fold(false); $('#form').addPicture({ name: f.name, data: src }); $('#form textarea')?.focus(); } }, 'Edit' + n));
       } else if (t === 'audio' || t === 'video') {
-        const u = URL.createObjectURL(new Blob([b64(f.data)], { type: f.mime })); blobs.add(u); const pl = el(t, { src: u, controls: true, preload: 'auto' }); kids.push(pl); if (x.then === 'play' && i === 0) setTimeout(() => pl.play().catch(() => toast('Press play to listen')));
+        const u = URL.createObjectURL(new Blob([b64(f.data)], { type: f.mime })); blobs.add(u); const pl = el(t, { src: u, controls: true, preload: 'auto' }); kids.push(pl); if (x.then === 'play' && i === 0) setTimeout(() => pl.play().catch(() => toast('Press play to listen', 'need')));
       }
       acts.prepend(el('button.btn', { onclick: () => post('makeSave', { id: d.id, value: i }) }, (t === 'application' ? 'Save numbers' : 'Save') + n));
     });
@@ -116,6 +116,6 @@ function give(kind, r) {
   if (!kind) { closeForm(); post('quote', { value: { name: r.name, text: r.text || '', image: r.file?.data || '' } }); return; }
   handoff = { kind, text: r.text, file: r.file }; const a = (S.ais || []).find(x => x.kind === kind); if (a) switchAI(a); else openPicker('', kind);
 }
-function copyText(t) { const a = el('textarea', { value: t }); document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); toast('Copied'); }
+function copyText(t) { const a = el('textarea', { value: t }); document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); toast('Copied', 'good copy'); }
 function dropMade() { pageAsk?.done({}); for (const x of made.values()) clearInterval(x.t); made.clear(); for (const u of blobs) URL.revokeObjectURL(u); blobs.clear(); }
 

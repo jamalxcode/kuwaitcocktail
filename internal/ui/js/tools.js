@@ -21,7 +21,7 @@ const setTool = (id, on) => { const n = on ? need(id) : -1; (S.tools ??= {})[id]
 function used(id) {
   const t = TOOLS.find(t => t?.[0] === id), n = uses(id); if (!S || n < 0 || (t ? inTools(id) : n)) return;
   (S.tools ??= {})[id] = n + 1; save({ tools: { [id]: n + 1 } });
-  if (t && inTools(id) && S.toolsBar !== 'off') { drawTools(); toast(`“${t[4]}” is now in the tools bar, because you use it`, 'Undo', () => setTool(id, false)); }
+  if (t && inTools(id) && S.toolsBar !== 'off') { drawTools(); toast(`“${t[4]}” is now in the tools bar, because you use it`, 'good', 'Undo', () => setTool(id, false)); }
 }
 const runTool = id => { used(id); TOOLS.find(t => t?.[0] === id)[3](); };
 // The tools that are not in the bar.
@@ -34,10 +34,10 @@ const flips = () => { const low = S.tabBar !== 'top', left = S.toolsBar === 'lef
 // Right-click a bar to arrange all of them.
 function barMenu(e, tool) {
   e.preventDefault(); const at = spotOf(e), on = S.toolsBar !== 'off', sides = (key, t) => pop(at, [el('div.note', {}, t), ...SIDES.map(([v, t]) => item(S[key] === v ? 'ok' : v === 'off' ? 'x' : 'side-' + (v === 'right' ? 'right' : 'left'), t, () => save({ [key]: v })))]), t = TOOLS.find(t => t?.[0] === tool);
-  pop(at, [t && item('x', `Take “${t[4]}” out of the bar`, () => { setTool(tool, false); toast(`“${t[4]}” was taken out`, 'Undo', () => setTool(tool, true)); }), t && el('hr'),
+  pop(at, [t && item('x', `Take “${t[4]}” out of the bar`, () => { setTool(tool, false); toast(`“${t[4]}” was taken out`, 'good', 'Undo', () => setTool(tool, true)); }), t && el('hr'),
     ...flips(),
     item('side-left', 'Place the tools bar', () => sides('toolsBar', 'Tools bar')), item('star-on', inBar().length ? 'Place the bookmark bar' : 'Place the bookmark bar (empty now)', () => sides('bookmarkBar', 'Bookmark bar')), el('hr'),
-    on && item(S.barLabels ? 'no' : 'ok', S.barLabels ? 'Hide the names' : 'Show the names', () => save({ barLabels: !S.barLabels })), on && item('tiles', 'Choose the tools', () => chooseTools(at)), on && !S.simple && item('undo', 'Start again with seven tools', () => { const was = { ...S.tools }, none = Object.fromEntries(Object.keys(was).map(k => [k, 0])); save({ simple: true, tools: none }); toast('Others join as you use them', 'Undo', () => save({ simple: false, tools: was })); }),
+    on && item(S.barLabels ? 'no' : 'ok', S.barLabels ? 'Hide the names' : 'Show the names', () => save({ barLabels: !S.barLabels })), on && item('tiles', 'Choose the tools', () => chooseTools(at)), on && !S.simple && item('undo', 'Start again with seven tools', () => { const was = { ...S.tools }, none = Object.fromEntries(Object.keys(was).map(k => [k, 0])); save({ simple: true, tools: none }); toast('Others join as you use them', 'good', 'Undo', () => save({ simple: false, tools: was })); }),
     item(on ? 'x' : 'ok', on ? 'Hide the tools bar' : 'Show the tools bar', () => save({ toolsBar: on ? 'off' : 'left' }), '⇧⌘K')], 300, 'bars');
 }
 function chooseTools(at) {

@@ -2,7 +2,7 @@
 const turned = new Map(); // tab → how far
 const TONGUES = ['Arabic', 'English', 'French', 'Spanish', 'German', 'Turkish', 'Hindi', 'Urdu', 'Persian'];
 function askTranslate() {
-  if (!cur().url || cur().term) return toast('Open a web page first'); if (!key.set && !slots.length) return toast('Add your OpenRouter key first');
+  if (!cur().url || cur().term) return toast('Open a web page first', 'need globe'); if (!key.set && !slots.length) return toast('Add your OpenRouter key first', 'need key', 'Add key', () => setting('API key'));
   turned.set(active, { choose: true }); drawTurn();
 }
 function drawTurn() {

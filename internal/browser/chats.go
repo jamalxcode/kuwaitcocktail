@@ -210,7 +210,7 @@ func (a *App) ask(text string, q *agent.Quote) {
 		a.aiWin, a.aiGroup = a.window.id, aiGroup+groupName(text)
 		a.mu.Unlock()
 	} else if q != nil {
-		a.toUI("notice", "The assistant is busy. Try again when it has finished")
+		a.toUI("notice", tip("need chat", "The assistant is busy with something else").with("Stop it", map[string]any{"cmd": "stop"}))
 		return
 	}
 	a.Agent.SendWith(text, q)
@@ -229,7 +229,7 @@ func (a *App) aboutSelection(id int, what string) {
 		}
 	}
 	if strings.TrimSpace(s.Text) == "" {
-		a.toUI("notice", "Select some text on the page first")
+		a.toUI("notice", tip("need", "Select some text on the page first"))
 		return
 	}
 	q := &agent.Quote{Tab: id, URL: s.URL, Text: s.Text, Name: "Selection from " + privacy.Site(s.URL)}
@@ -274,7 +274,7 @@ func (a *App) chatCommand(cmd string, id int, text string, on bool, value json.R
 		a.sendChats()
 	case "chatOpen":
 		if busy, _ := a.Agent.Busy(); busy {
-			a.toUI("notice", "Stop the current task first")
+			a.toUI("notice", tip("need chat", "The assistant is still working").with("Stop it", map[string]any{"cmd": "stop"}))
 			return true
 		}
 		a.talk.talkMu.Lock()

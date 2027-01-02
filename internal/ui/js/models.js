@@ -46,7 +46,7 @@ function drawModels() {
     const fit = list.filter(m => (pickKind || m.tools || pickFor === 'router' || pickFor.startsWith('cmp')) && q.every(w => (m.name + ' ' + m.id + ' ' + (m.good ?? m.about)).toLowerCase().includes(w)));
     const shut = m => S.zdr && !m.zdr, show = l => makers(l, list).map(([who, l]) => el('div.mk', { role: 'group', 'aria-label': who }, el('b', {}, who, l.word && l.word !== who ? el('small', {}, ' ' + l.word) : null), ...l.map(({ m, s }) => {
       const no = shut(m);
-      return el('button' + (m.id === now ? '.on' : '') + (no ? '.no' : ''), { 'data-id': m.id, 'aria-label': m.name, 'aria-disabled': no && !pickKind, onclick: () => no && !pickKind ? toast('Your setting Zero data retention only blocks this AI', 'Change it', () => setting('Zero data retention only')) : pick(m.id) }, s);
+      return el('button' + (m.id === now ? '.on' : '') + (no ? '.no' : ''), { 'data-id': m.id, 'aria-label': m.name, 'aria-disabled': no && !pickKind, onclick: () => no && !pickKind ? toast('Your setting Zero data retention only blocks this AI', 'need lock', 'Change it', () => setting('Zero data retention only')) : pick(m.id) }, s);
     })));
     L.push(...show(fit.filter(m => !shut(m)))); const no = fit.filter(shut);
     if (no.length) L.push(el('section.barred', {}, el('b', {}, pickKind ? 'May keep what you send' : 'Blocked by your privacy settings'), el('p', {}, pickKind ? 'You chose to use only AIs that keep nothing. These may keep it, so their form asks you first.' : 'You chose to use only AIs that keep nothing after answering. These may keep what you send.'), el('button.btn', { onclick: () => setting('Zero data retention only') }, 'Change this setting'), ...show(no)));
@@ -120,8 +120,8 @@ function switchAI(a) {
   $('#picker').hidden = true; waiting = null;
   if (!a.kind) { closeForm(); save({ model: a.id }); S.model = a.id; usedAI(a); drawModel(); ta.focus(); return; }
   const m = specials[a.kind]?.find(m => m.id === a.id);
-  if (m) { openForm(m); usedAI(a); } else if (specials[a.kind]) toast('OpenRouter no longer offers ' + a.name);
-  else { waiting = a; toast('Loading ' + a.name); post('specials', { text: a.kind }); }
+  if (m) { openForm(m); usedAI(a); } else if (specials[a.kind]) toast('OpenRouter no longer offers ' + a.name, 'need', 'Choose another', () => openPicker(''));
+  else { waiting = a; toast('Loading ' + a.name, 'wait'); post('specials', { text: a.kind }); }
 }
 const chatAI = id => ({ id, name: id === 'auto' ? 'Automatic' : shortName(id), kind: '', pin: false });
 // The row has room for short names only; the full one shows when it is pointed at.

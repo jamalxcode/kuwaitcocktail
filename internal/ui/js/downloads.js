@@ -1,6 +1,6 @@
 // ---- downloads
 const loads = new Map();
-const torFile = el('input', { type: 'file', accept: '.torrent', hidden: true, onchange: () => { const f = torFile.files[0]; torFile.value = ''; if (!f) return; if (f.size > 10 << 20) return toast('This is not a torrent file'); const r = new FileReader(); r.onload = () => post('torrentFile', { text: r.result }); r.readAsDataURL(f); } });
+const torFile = el('input', { type: 'file', accept: '.torrent', hidden: true, onchange: () => { const f = torFile.files[0]; torFile.value = ''; if (!f) return; if (f.size > 10 << 20) return toast('This is not a torrent file', 'bad load'); const r = new FileReader(); r.onload = () => post('torrentFile', { text: r.result }); r.readAsDataURL(f); } });
 const left = s => s < 60 ? 'less than a minute left' : s < 5400 ? `about ${Math.round(s / 60)} min left` : s < 172800 ? `about ${Math.round(s / 3600)} h left` : 'more than two days left';
 const portion = d => d.size > 0 ? Math.min(99, Math.floor(d.got / d.size * 100)) : -1, ended = d => d.state === 'done' || d.state === 'saved';
 // How fast each one goes, over the last seconds, and since when nothing came.

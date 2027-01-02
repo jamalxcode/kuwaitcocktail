@@ -260,7 +260,7 @@ func (a *App) stayCommand(t *tab, cmd, text string) bool {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			if s, err := a.Host.Call(ctx, id, 0, "enter", map[string]any{}); err != nil || s != "true" {
-				a.toWin(t.Win, "notice", "The way to sign in was not found on this page. Press it yourself, and the password box opens by itself")
+				a.toWin(t.Win, "notice", tip("need key", "The way to sign in was not found on this page. Press it yourself, and the password box opens by itself"))
 			}
 		}()
 	default:

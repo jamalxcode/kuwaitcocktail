@@ -7,6 +7,7 @@ package main
 #include <stdbool.h>
 #import <WebKit/WebKit.h>
 #import <Cocoa/Cocoa.h>
+#include <dlfcn.h>
 static void fields(NSView *v, NSMutableArray *to) {
   if ([v isKindOfClass:NSTextField.class] && ((NSTextField *)v).editable) [to addObject:v];
   for (NSView *k in v.subviews) fields(k, to);
@@ -98,6 +99,19 @@ static int muted(void) {
   dispatch_sync(dispatch_get_main_queue(), ^{ for (NSWindow *w in NSApp.windows) n += mutedIn(w.contentView); });
   return n;
 }
+// picture takes the front window of this program as it is on the screen, pages and all.
+static void picture(const char *to) {
+  NSString *f = @(to);
+  dispatch_sync(dispatch_get_main_queue(), ^{
+    CGImageRef (*take)(CGRect, uint32_t, uint32_t, uint32_t) = dlsym(RTLD_DEFAULT, "CGWindowListCreateImage");
+    NSWindow *w = NSApp.keyWindow;
+    if (!take || !w) return;
+    CGImageRef i = take(CGRectNull, kCGWindowListOptionIncludingWindow, (uint32_t)w.windowNumber, kCGWindowImageBoundsIgnoreFraming);
+    if (!i) return;
+    [[[[NSBitmapImageRep alloc] initWithCGImage:i] representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:f atomically:YES];
+    CGImageRelease(i);
+  });
+}
 */
 import "C"
 import "time"
@@ -121,6 +135,9 @@ func toFront() bool { return C.toFront() != 0 }
 
 // muted counts the pages that WebKit keeps silent.
 func muted() int { return int(C.muted()) }
+
+// picture takes the front window of this program, as it is on the screen.
+func picture(to string) { C.picture(C.CString(to)) }
 
 // ahead waits until the window is in front; the other test windows get there now and then.
 func ahead() {

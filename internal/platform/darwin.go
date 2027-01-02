@@ -192,6 +192,9 @@ func (cocoa) SetPopover(win int, r Rect) {
 	C.kcPopover(C.int(win), C.double(r.X), C.double(r.Y), C.double(r.W), C.double(r.H), C.bool(r.Light),
 		C.int(slices.Index([]string{"up", "down", "left", "right"}, r.Side)), C.double(r.Tail))
 }
+func (cocoa) SetNote(win int, r Rect) {
+	C.kcNote(C.int(win), C.double(r.X), C.double(r.Y), C.double(r.W), C.double(r.H))
+}
 
 // Languages are the ones the user reads, by the system settings.
 func Languages() []string {

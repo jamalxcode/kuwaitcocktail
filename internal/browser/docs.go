@@ -52,7 +52,7 @@ func (a *App) attachFile(name, data string) error {
 		a.setQuote(q)
 		return nil
 	case slices.Contains([]string{".pdf", ".docx", ".doc", ".rtf", ".odt"}, ext):
-		a.toUI("notice", "Reading "+name+" on this Mac…")
+		a.toUI("notice", tip("wait", "Reading "+name+" on this Mac…"))
 		life := a.life.now()
 		ctx, cancel := context.WithTimeout(life, 3*time.Minute)
 		defer cancel()
@@ -235,7 +235,7 @@ func (a *App) openSource(url, words string) {
 			return
 		}
 	}
-	a.toUI("notice", "These words are not on the page now. It may have changed, or the AI may have made them up")
+	a.toUI("notice", tip("need find", "These words are not on the page now. It may have changed, or the AI may have made them up"))
 }
 
 // ---- translating the page
@@ -324,7 +324,7 @@ func (a *App) docCommand(win int, cmd, text string, value json.RawMessage) bool 
 		json.Unmarshal(value, &data)
 		go func() {
 			if err := a.attachFile(text, data); err != nil {
-				a.toUI("notice", err.Error())
+				a.toUI("notice", tip("bad", err.Error()))
 			}
 		}()
 	case "source":

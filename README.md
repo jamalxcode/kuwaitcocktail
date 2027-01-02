@@ -184,6 +184,8 @@ The button at the end of the tab bar arranges open tabs, and moves the tab bar (
 
 Drag either bar by its dotted handle to the top, left, right or bottom. Settings also sets the side, or hides them.
 
+**Messages** appear below the address bar. A green edge means it worked, orange that it needs you, red that it failed. Many have a button that puts it right. They stay while you point at them; a click sends them away.
+
 Each site has its own colour and letter, used on its tab and bookmarks. Its icon replaces the letter when the page itself holds one; *Settings → Icons of websites* can also ask the site for it, or keep the letters. Tabs with equal titles also show the site, and a ghost marks *Visit once*.
 
 ## Privacy

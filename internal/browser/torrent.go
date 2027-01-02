@@ -45,7 +45,7 @@ func (a *App) offerFile(win int, b []byte) {
 
 func (a *App) offerTorrent(win int, o offer, err error) {
 	if err != nil {
-		a.toWin(win, "notice", err.Error())
+		a.toWin(win, "notice", tip("bad", err.Error()))
 		return
 	}
 	a.mu.Lock()
@@ -93,7 +93,7 @@ func (a *App) torrentLink(tab int, link string) {
 	}
 	a.Ledger.Finish(n, map[bool]string{true: "ok", false: fmt.Sprint(err)}[err == nil], 0, 0)
 	if err != nil {
-		a.toWin(win, "notice", "The torrent file could not be read: "+err.Error())
+		a.toWin(win, "notice", tip("bad load", "The torrent file could not be read: "+err.Error()))
 		return
 	}
 	a.offerFile(win, b)
@@ -114,14 +114,14 @@ func (a *App) startTorrent() {
 	}
 	dir := to + ".kctorrent" // on the same disk; if the browser quits, doing this again continues
 	if !ours(dir) {
-		a.toUI("notice", "There is already something called “"+filepath.Base(dir)+"” there. Choose another name.")
+		a.toUI("notice", tip("need folder", "There is already something called “"+filepath.Base(dir)+"” there. Choose another name."))
 		return
 	}
 	a.mu.Lock()
 	for _, j := range a.jobs {
 		if j.path == to && !j.over {
 			a.mu.Unlock()
-			a.toUI("notice", "This is already being downloaded there")
+			a.toUI("notice", tip("need load", "This is already being downloaded there"))
 			return
 		}
 	}

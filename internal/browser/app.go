@@ -746,9 +746,9 @@ func (a *App) onEvent(e platform.Event) {
 	case platform.EvScam:
 		a.fake(t)
 	case platform.EvPopBlock:
-		a.toWin(t.Win, "notice", "A pop-up from "+privacy.Site(t.web)+" was stopped")
+		a.toWin(t.Win, "notice", tip("good shield", "A pop-up from "+privacy.Site(t.web)+" was stopped"))
 	case platform.EvSkipped:
-		a.toWin(t.Win, "notice", "Skipped a sponsor. Go back to watch it")
+		a.toWin(t.Win, "notice", tip("good fwd", "Skipped a sponsor. Go back to watch it"))
 	case platform.EvPicked:
 		a.picked(t, e.Data)
 	case platform.EvNoCopy:
@@ -858,7 +858,7 @@ func (a *App) menu(cmd string) {
 		}
 	case "terminal":
 		if _, err := a.openTerm("", false); err != nil {
-			a.toUI("notice", err.Error())
+			a.toUI("notice", tip("bad", err.Error()))
 		}
 	case "reopen":
 		a.reopen()
@@ -934,7 +934,7 @@ func (a *App) sendSettings() {
 func (a *App) HandleUI(raw string) { a.handle(0, raw) }
 
 // passive messages come from windows by themselves; any other means the user is there.
-var passive = []string{"layout", "popover", "ready", "termAck", "termSize", "termText", "estimate", "uiError", "kept", "peek"}
+var passive = []string{"layout", "popover", "note", "ready", "termAck", "termSize", "termText", "estimate", "uiError", "kept", "peek"}
 
 func (a *App) handle(win int, raw string) {
 	var c struct {
@@ -1016,7 +1016,7 @@ func (a *App) handle(win int, raw string) {
 				if len(l) > 0 { // enough to choose from
 					err = nil
 				} else if lerr != nil && len(m) > 0 {
-					a.toWin(win, "notice", "AIs on this Mac: "+lerr.Error())
+					a.toWin(win, "notice", tip("bad", "AIs on this Mac: "+lerr.Error()))
 				}
 			}
 			if err != nil {
@@ -1066,7 +1066,7 @@ func (a *App) handle(win int, raw string) {
 	case "settings":
 		was := a.Store.Get()
 		if err := a.Store.Update(func(s *settings.Settings) { json.Unmarshal(c.Value, s) }); err != nil {
-			a.toUI("notice", "Settings could not be saved: "+err.Error())
+			a.toUI("notice", tip("bad", "Settings could not be saved: "+err.Error()))
 		}
 		a.settingsChanged(was)
 		return
@@ -1110,6 +1110,10 @@ func (a *App) handle(win int, raw string) {
 		json.Unmarshal(c.Value, &r)
 		w.popover = r.W > 0 && !r.Light
 		a.Host.SetPopover(win, r)
+	case "note": // where a message shows through the page
+		var r platform.Rect
+		json.Unmarshal(c.Value, &r)
+		a.Host.SetNote(win, r)
 	case "window":
 		a.newWindow(nil)
 	case "loadDo":

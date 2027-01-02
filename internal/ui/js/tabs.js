@@ -78,7 +78,7 @@ function drawOffer() {
   b.hidden = !o; if (!o) { b.dataset.o = ''; return; } if (b.dataset.o === key(o[0])) return; b.dataset.o = key(o[0]);
   b.replaceChildren(icon(o[0] === 'again' ? 'key' : o[0]), el('span', {}, o[1])); b.title = o[2] + '. Right-click for more'; b.ariaLabel = o[1];
   b.onclick = () => { if (o[0] === 'key') return post('fillPass'); passed.add(key(o[0])); b.hidden = true; if (o[0] === 'again') { passed.delete(key('again')); b.dataset.o = ''; return post('again'); } runTool(o[0]); };
-  b.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); pop(spot(b), [item('x', o[0] === 'again' ? 'Not on this site' : 'Not on this page', () => { passed.add(key(o[0])); drawOffer(); }), o[0] === 'lang' && item('no', `Never for ${tongueOf(t.tongue)}`, () => { const was = t.tongue; passed.add(key('lang')); save({ noTranslate: { [was]: true } }); drawOffer(); toast(`Pages in ${tongueOf(was)} are left alone`, 'Undo', () => { passed.delete(key('lang')); save({ noTranslate: { [was]: false } }); drawOffer(); }); })], 240); };
+  b.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); pop(spot(b), [item('x', o[0] === 'again' ? 'Not on this site' : 'Not on this page', () => { passed.add(key(o[0])); drawOffer(); }), o[0] === 'lang' && item('no', `Never for ${tongueOf(t.tongue)}`, () => { const was = t.tongue; passed.add(key('lang')); save({ noTranslate: { [was]: true } }); drawOffer(); toast(`Pages in ${tongueOf(was)} are left alone`, 'good lang', 'Undo', () => { passed.delete(key('lang')); save({ noTranslate: { [was]: false } }); drawOffer(); }); })], 240); };
 }
 // ---- the key: what happens to the sign-in on this site when the browser quits
 const keyState = t => panel || !t.url || t.term || t.err || t.out ? null : t.unsaved ? ['bad', 'Not saved', 'Your sign-in could not be saved on this Mac, so it lasts until you quit'] : t.kept ? ['kept', 'Kept', 'You stay signed in here after quitting'] : t.entered ? ['lost', 'Forgotten when you quit', 'Your sign-in here is forgotten when you quit'] : null;
@@ -88,7 +88,7 @@ function drawKey() {
 $('#kept').onclick = () => {
   if (wasPop === 'kept') return closeMenu(); const t = cur(), k = keyState(t), h = mark?.site || host(t.url); if (!k) return;
   pop(spot($('#kept')), [el('div.note', {}, k[2] + (t.kept && !t.unsaved ? `. Cookies and storage of ${h} are kept encrypted on this Mac.` : '.')),
-    t.kept ? item('no', `Forget ${h} when I quit`, () => { post('unstay', { text: h }); toast(`${h} is forgotten when you quit`, 'Undo', () => post('stay')); }) : item('ok', `Stay signed in to ${h}`, () => { post('stay'); toast(`You stay signed in to ${h}`, 'Undo', () => post('unstay', { text: h })); }),
+    t.kept ? item('no', `Forget ${h} when I quit`, () => { post('unstay', { text: h }); toast(`${h} is forgotten when you quit`, 'good key', 'Undo', () => post('stay')); }) : item('ok', `Stay signed in to ${h}`, () => { post('stay'); toast(`You stay signed in to ${h}`, 'good key', 'Undo', () => post('unstay', { text: h })); }),
     item('key', 'Fill in password', () => post('fillPass'), '⇧⌘\\'), item('gear', 'All sites you stay signed in to', () => { show('settings'); setting('Stay signed in'); })], 300, 'kept');
 };
 // The question after a sign-in. Closing it leaves things as they are.
@@ -96,7 +96,7 @@ const askedStay = new Set();
 function askStay() {
   const t = cur(), q = t.ask; if (!q) for (const k of askedStay) if (k.startsWith(t.id + ' ')) askedStay.delete(k);
   if (!q || panel || askedStay.has(t.id + ' ' + q.site) || !$('#pop').hidden || t.loading) return; askedStay.add(t.id + ' ' + q.site);
-  const say = yes => () => { closeMenu(); post(yes ? 'stayYes' : 'stayNo', { tab: t.id }); toast(yes ? `You stay signed in to ${q.site}` : `${q.site} is forgotten when you quit`); };
+  const say = yes => () => { closeMenu(); post(yes ? 'stayYes' : 'stayNo', { tab: t.id }); toast(yes ? `You stay signed in to ${q.site}` : `${q.site} is forgotten when you quit`, 'good key'); };
   pop(spot($('#kept').hidden ? $('#star') : $('#kept')), [el('div.stayq', {}, icon('key'), el('b', {}, `Stay signed in to ${q.site}?`),
     el('p', {}, q.kept ? 'Yes, unless you say no. Next time you open the browser, you will still be signed in.' : 'If you say yes, you will still be signed in the next time you open the browser.'),
     q.also && el('p', {}, `You signed in through ${q.also}, so that is kept too, and its other sites will know you as well.`),
@@ -112,10 +112,10 @@ $('#newtab').onclick = () => { closePanels(); post('new'); focusUrl(); };
 $('#back').onclick = () => post('nav', { text: 'back' }); $('#fwd').onclick = () => post('nav', { text: 'forward' });
 $('#homeb').onclick = () => { closePanels(); post('home'); }; $('#webb').onclick = () => { closePanels(); post('web'); };
 let homepage = ''; const web = () => /^https?:/.test(cur().url), setHome = u => post('setHome', { text: u });
-const typeHome = () => pop(spot($('#webb')), [el('div.note', {}, 'The heart button opens a website of your own choice. Which one?'), asks('Address, such as example.com', homepage, u => { setHome(u); toast('The heart button now opens it'); }), web() && item('heart', 'Use the open page', () => setHome(cur().url))], 300);
+const typeHome = () => pop(spot($('#webb')), [el('div.note', {}, 'The heart button opens a website of your own choice. Which one?'), asks('Address, such as example.com', homepage, u => { setHome(u); toast('The heart button now opens it', 'good heart'); }), web() && item('heart', 'Use the open page', () => setHome(cur().url))], 300);
 $('#webb').oncontextmenu = e => {
   e.preventDefault();
-  pop(spot($('#webb')), [web() && cur().url !== homepage && item('heart', 'Make this page My website', () => { setHome(cur().url); toast('The heart button now opens this page'); }), item('new', 'Type an address', typeHome),
+  pop(spot($('#webb')), [web() && cur().url !== homepage && item('heart', 'Make this page My website', () => { setHome(cur().url); toast('The heart button now opens this page', 'good heart'); }), item('new', 'Type an address', typeHome),
     homepage && item('undo', 'Clear it', () => setHome('')), item('gear', 'Settings', () => show('settings'))]);
 };
 function homeRow() {
@@ -144,5 +144,5 @@ function startRows() {
     adv(row('News I read about comes first', '', swOn('startStill', 'news'))), adv(row('Sort the sites I use into groups', '', swOn('startStill', 'kinds'))), adv(row('Surprises suit what I use', '', swOn('startStill', 'explore'))),
     adv(row('Keep “Continue browsing” for a week', 'Encrypted. Turned off, it is forgotten when you quit.', el('input.sw', { type: 'checkbox', checked: S.keepRecent, ariaLabel: 'Keep Continue browsing', onchange: e => { save({ keepRecent: e.target.checked }); redo(); } }))),
     row('Learn what I use', 'To put your sites and news first, the browser counts site visits and words from page titles, encrypted on this Mac and never sent. Older use fades. Mail, banks, chats and health sites only count as visits. Turning this off forgets it all.', sw('learnUse', S.learnUse)),
-    row('Forget what it learned', 'Your sites, interests and what you hid. Your note and feeds stay.', el('button.btn', { onclick: () => { post('startForget'); toast('Forgotten'); } }, 'Forget'))];
+    row('Forget what it learned', 'Your sites, interests and what you hid. Your note and feeds stay.', el('button.btn', { onclick: () => { post('startForget'); toast('Forgotten', 'good trash'); } }, 'Forget'))];
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.4 – 2027-01-02
+
+- **Messages look like the rest of the browser:** light and raised, with a picture, and below the address bar instead of over it. The edge is green when something worked, orange when it needs you, and red when it failed.
+- **Many have a button that puts it right**, such as *Let it move*, *Add one*, *Add key*, *Try again* or *Close anyway*.
+- They fade in and out, stay while you point at them, and go when you click them.
+
 ## 0.18.3 – 2027-01-02
 
 - **Erase everything** also switches the microphone off. Words still being turned into text, a file still being read and a news brief on its way no longer arrive afterwards. Closing a window ends a recording made in it, too.

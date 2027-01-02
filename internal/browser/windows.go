@@ -105,9 +105,9 @@ func (a *App) newWindow(t *tab) {
 func (a *App) detach(t *tab) {
 	switch {
 	case t.Term != "": // what it shows lives in this window's interface
-		a.toUI("notice", "A terminal stays in the window it was opened in")
+		a.toUI("notice", tip("need term", "A terminal stays in the window it was opened in"))
 	case len(a.tabsOf(a.winOf(t))) < 2:
-		a.toUI("notice", "This is the only tab in this window")
+		a.toUI("notice", tip("need window", "This is the only tab in this window"))
 	default:
 		t.Group, t.Stay = "", false
 		a.newWindow(t)

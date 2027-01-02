@@ -5,7 +5,7 @@ function closeMenu() { closePop(); if ($('#bm').hidden) return; $('#bm').hidden 
 function drawMenu() {
   if (!mark) return closeMenu();
   const m = $('#bm'), at = [...m.querySelectorAll('button')].indexOf(document.activeElement), k = mark.kind;
-  const act = (cmd, o, say) => () => { closeMenu(); post(cmd, o); if (say) toast(say); };
+  const act = (cmd, o, say) => () => { closeMenu(); post(cmd, o); if (say) toast(say, 'good star-on'); };
   const big = (id, ic, c, t, s, f) => el('button' + (k === id ? '.on' : ''), { role: 'menuitem', onclick: f, style: `--c: var(--${c})` }, el('i', {}, icon(ic)), el('span', {}, el('b', {}, t), el('small', {}, k === id ? 'On. Choose again to undo' : s)), k === id ? icon('ok') : null);
   const small = (ic, t, f, s) => el('button.s', { role: 'menuitem', onclick: f }, icon(ic), el('span', {}, t, s ? el('small', {}, s) : null));
   const date = el('input', { type: 'date', 'aria-label': 'Date' });

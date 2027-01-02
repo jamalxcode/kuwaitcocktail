@@ -61,7 +61,7 @@ function takeBack(from, to) {
 }
 addEventListener('keydown', e => {
   if (!e.metaKey || e.ctrlKey || e.altKey || e.key.toLowerCase() !== 'z' || !begun || !$('#home').checkVisibility() || moving || /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return;
-  e.preventDefault(); const back = !e.shiftKey; closeMenu(); toast(takeBack(...(back ? [undone, redone] : [redone, undone])) ? back ? 'Taken back. ⇧⌘Z brings it back' : 'Done again' : back ? 'Nothing to take back' : 'Nothing to do again');
+  e.preventDefault(); const back = !e.shiftKey; closeMenu(); toast(takeBack(...(back ? [undone, redone] : [redone, undone])) ? back ? 'Taken back. ⇧⌘Z brings it back' : 'Done again' : back ? 'Nothing to take back' : 'Nothing to do again', 'good undo');
 });
 function keepPlaces() {
   const v = JSON.stringify({ places, locked }); if (planWas.v && planWas.on === begun.layout && v !== planWas.v) { undone.push(planWas); if (undone.length > 40) undone.shift(); redone.length = 0; } planWas = { on: begun.layout, v }; latest[begun.layout] = v;
@@ -115,9 +115,9 @@ const upward = (t, f) => { const b = item('down', t, f); b.firstChild.style.rota
 function widgetMenu(id, b) {
   const p = at3(id), three = $('#cards').cols?.n === 3, more = (OPTIONS[id] || (id.startsWith('own:') ? shelfOptions : null))?.(id) || [], again = f => () => { f(); setTimeout(() => b.click(), 340); };
   pop(spot(b), [...more, more.length && el('hr'), ...(locked ? [] : [upward('Move up', again(() => shift(id, 0, -1))), item('down', 'Move down', again(() => shift(id, 0, 1))), ...(three ? [p.col > 0 && item('back', 'Move left', again(() => shift(id, -1, 0))), p.col + p.wide < 3 && item('fwd', 'Move right', again(() => shift(id, 1, 0))), p.wide < 3 && item('side-right', 'Wider', again(() => { p.wide++; p.col = Math.min(p.col, 3 - p.wide); settle(); })), p.wide > 1 && item('side-left', 'Narrower', again(() => { p.wide--; settle(); }))] : []), p.high && item('undo', 'Fit the height to what is in it', () => change(id, { high: 0 }))]),
-    (p.fold ? item.bind(null, 'down') : upward)(p.fold ? 'Show what is in it' : 'Collapse', () => change(id, { fold: !p.fold })), item('no', 'Hide', () => { change(id, { off: true }); toast(named(id)[0] + ' is hidden. What it holds is kept.', 'Show again', () => change(id, { off: false })); }), undone.length && item('undo', 'Take back the last change', () => takeBack(undone, redone), '⌘Z'), item(locked ? 'free' : 'lock', locked ? 'Unlock this layout' : 'Lock this layout', () => lockLayout(!locked))], 270, 'w:' + id);
+    (p.fold ? item.bind(null, 'down') : upward)(p.fold ? 'Show what is in it' : 'Collapse', () => change(id, { fold: !p.fold })), item('no', 'Hide', () => { change(id, { off: true }); toast(named(id)[0] + ' is hidden. What it holds is kept.', 'good', 'Show again', () => change(id, { off: false })); }), undone.length && item('undo', 'Take back the last change', () => takeBack(undone, redone), '⌘Z'), item(locked ? 'free' : 'lock', locked ? 'Unlock this layout' : 'Lock this layout', () => lockLayout(!locked))], 270, 'w:' + id);
 }
-function lockLayout(v) { locked = v; drawViews(); keepPlaces(); toast(v ? 'Locked. Nothing moves until you unlock it' : 'Unlocked. Drag a widget by its title'); }
+function lockLayout(v) { locked = v; drawViews(); keepPlaces(); toast(v ? 'Locked. Nothing moves until you unlock it' : 'Unlocked. Drag a widget by its title', v ? 'good lock' : 'good free'); }
 function drawViews() {
   $('#home').classList.toggle('locked', locked);
   $('#views').replaceChildren(...begun.layouts.map(n => el('button' + (n === begun.layout ? '.on' : ''), { 'aria-pressed': n === begun.layout, title: `The ${n} layout. What the widgets hold stays the same`, onclick: () => { if (n !== begun.layout) { glide(); post('startLayout', { text: n }); } } }, n)));

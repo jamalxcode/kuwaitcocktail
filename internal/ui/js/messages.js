@@ -7,10 +7,10 @@ window.kc = {
   bubble(r) {
     if (!r.w || panel) return hush('sel'); const p = $('#page').getBoundingClientRect(), b = (t, what, about) => el('button', { title: about, onclick: () => { hush('sel'); post('selection', { text: what }); } }, t);
     light('sel', new DOMRect(p.left + r.x * p.width, p.top + r.y * p.height, r.w * p.width, r.h * p.height), [b('Explain', 'explain', 'Sends the selected text to the assistant (⌃⌘E)'), b('Translate', 'translate', 'Sends the selected text to the assistant (⌃⌘T)'), b('Ask…', 'ask', 'Write your own question about it (⌃⌘A)'),
-      el('button.x', { title: 'Close', ariaLabel: 'Close', onclick: () => { hush('sel'); toast('Show this when you select text?', 'Turn it off', () => { save({ bubble: false }); toast('Off. Settings can turn it on again'); }); } }, icon('x'))]);
+      el('button.x', { title: 'Close', ariaLabel: 'Close', onclick: () => { hush('sel'); toast('Show this when you select text?', '', 'Turn it off', () => { save({ bubble: false }); toast('Off. Settings can turn it on again', 'good'); }); } }, icon('x'))]);
   },
   peeked(d) { const s = bubFor === 'peek' && peekAt === d.tab && $('#bub .shot'); if (s) { s.style.backgroundImage = `url(data:image/jpeg;base64,${d.image})`; s.replaceChildren(); } },
-  undo(d) { toast(d.text, d.cmd === 'reopenMany' && !d.id ? '' : 'Undo', () => post(d.cmd, { id: d.id || 0 })); },
+  undo(d) { toast(d.text, 'good undo', d.cmd === 'reopenMany' && !d.id ? '' : 'Undo', () => post(d.cmd, { id: d.id || 0 })); },
   translate(d) { turned.set(d.tab, d); if (d.tab === active) drawTurn(); },
   kept(v) { kept = v; if (panel === 'settings') drawSettings(); },
   report(t) { report = reportBox.value = t; if (panel === 'settings') drawSettings(); },
@@ -18,14 +18,14 @@ window.kc = {
   trial(d) { if (trial) { trial.got[d.model] = d; if (panel === 'settings') drawSettings(); } },
   trialEnd(n) { if (trial) { trial.on = false; trial.spent = n; if (panel === 'settings') drawSettings(); } },
   browsers(l) { found = l; if (panel === 'settings') drawSettings(); },
-  imported(t) { imported = t; if (panel === 'settings') drawSettings(); else toast(t); },
+  imported(t) { imported = t; if (panel === 'settings') drawSettings(); else toast(t, 'good'); },
   mic: drawMic,
   cleared() { clearChat(); },
   replay(l) { clearChat(); for (const e of l) kc.agent(e); log.scrollTop = log.scrollHeight; },
   chats(l) { past = l || []; if (!$('#past').hidden) drawPast(); },
   pageText(d) { if (pageAsk?.id === d.id) pageAsk.done(d); },
   estimate(d) { const e = $('#est'); if (e && d.id === estId) e.textContent = 'Cost: ' + d.text.replace(/^About/, 'about'); },
-  local(d) { localMsg = d.error || `Found ${d.found} ${d.found === 1 ? 'AI' : 'AIs'}. Choose one in the model list, under This Mac.`; models = null; if (panel === 'settings') drawSettings(); else toast(localMsg); },
+  local(d) { localMsg = d.error || `Found ${d.found} ${d.found === 1 ? 'AI' : 'AIs'}. Choose one in the model list, under This Mac.`; models = null; if (panel === 'settings') drawSettings(); else toast(localMsg, d.error ? 'bad' : 'good chip'); },
   start(d) { begun = d; drawStart(); }, brief(d) { briefed = d; drawStart(); }, askHome: () => typeHome(),
   settings(d) { const first = !S; const had = S?.localAI; S = d.s; slots = d.slots; version = d.version; if (first) width = S.sidebarWidth; if (had !== undefined && had !== S.localAI) models = null; if (!$('#past').hidden) drawPast(); $('#appr').value = S.approval; drawModel(); if (panel === 'settings') drawSettings(); draw(); },
   book(d) { book = d; drawFavs(); drawStart(); drawMarks(); if (panel === 'settings') drawSettings(); },
@@ -61,12 +61,12 @@ window.kc = {
     if (!d.quiet || d.newer) upd = d.error ? 'Could not check: ' + d.error : d.newer ? `Version ${d.latest} is available.` : 'You have the newest version.';
     const b = $('#upd'); b.classList.toggle('new', newVer); if (!d.error) b.title = b.ariaLabel = newVer ? `Version ${d.latest} is available. Click to update` : 'Check for updates';
     if (!d.quiet && newVer && !d.error) getUpdate(); // they asked, so get it
-    if (panel === 'settings') drawSettings(); else if (!d.quiet) toast(upd);
+    if (panel === 'settings') drawSettings(); else if (!d.quiet) toast(upd, d.error ? 'bad' : 'good update', d.error && 'Try again', () => $('#upd').click());
   },
   due(d) { due = d; $('#due').hidden = !d; if (d) $('#due .ttl').textContent = `You asked to see “${d.title}” again`; closeMenu(); layout(); },
-  key(d) { const was = key.set; key = d; drawSent(); if (d.set && !was) toast('Key saved. You’re ready to go.'); drawEmpty(); if (panel === 'settings') drawSettings(); else if (d.error && $('#empty').hidden) toast(d.error); },
+  key(d) { const was = key.set; key = d; drawSent(); if (d.set && !was) toast('Key saved. You’re ready to go.', 'good key'); drawEmpty(); if (panel === 'settings') drawSettings(); else if (d.error && $('#empty').hidden) toast(d.error, 'bad'); },
   models(d) { models = d.error ? null : d.models; modelErr = d.error; drawModels(); drawModel(); if (panel === 'settings') drawSettings(); },
-  specials(d) { if (d.error) specErr[d.kind] = d.error; else { specials[d.kind] = d.models; bests[d.kind] = d.best; } if (making?.kind === d.kind) { const m = making; making = null; $('#toast').hidden = true; if (d.error) { toast(d.error); chat(m.said); } else m.open(); } if (waiting?.kind === d.kind) { const a = waiting; waiting = null; if (d.error) toast(d.error); else switchAI(a); } if (pickKind === d.kind) drawModels(); if (d.kind === 'transcription' && panel === 'settings') drawSettings(); },
+  specials(d) { if (d.error) specErr[d.kind] = d.error; else { specials[d.kind] = d.models; bests[d.kind] = d.best; } if (making?.kind === d.kind) { const m = making; making = null; untoast(); if (d.error) { toast(d.error, 'bad'); chat(m.said); } else m.open(); } if (waiting?.kind === d.kind) { const a = waiting; waiting = null; if (d.error) toast(d.error, 'bad'); else switchAI(a); } if (pickKind === d.kind) drawModels(); if (d.kind === 'transcription' && panel === 'settings') drawSettings(); },
   making(d) { const x = made.get(d.id); if (x) x.step = d.step; },
   made: showMade,
   ledger(l) { ledger = l || []; drawSent(); if (panel === 'ledger') drawLedger(); },
@@ -82,10 +82,10 @@ window.kc = {
   },
   download(d) {
     const was = loads.get(d.id)?.state; loads.set(d.id, d); clockLoad(d); if (was === 'going' && ended(d) && !inLoads()) fresh++; const n = [...loads.values()].filter(x => x.state === 'going').length, b = $('#loadb'); b.querySelector('i')?.remove(); if (n) b.append(el('i', {}, n));
-    if (was !== d.state) { if (d.state === 'going') toast('Downloading ' + d.name); else if (d.state === 'failed') toast(`Download failed: ${d.error}`); else if (d.state !== 'stopped') toast((d.state === 'saved' ? 'Saved ' : 'Downloaded ') + d.name); }
+    if (was !== d.state) { if (d.state === 'going') toast('Downloading ' + d.name, 'wait load'); else if (d.state === 'failed') toast(`Download failed: ${d.error}`, 'bad load', 'See downloads', () => show('loads')); else if (d.state !== 'stopped') toast((d.state === 'saved' ? 'Saved ' : 'Downloaded ') + d.name, 'good load'); }
     if (inLoads()) drawLoads(); markLoads();
   },
-  notice: toast,
+  notice(d) { toast(d.text, d.look, d.label, () => { for (const x of d.do) post(x.cmd, x); }); },
   shield(d) { const was = shield.own; shield = d; if (!ownBox.value.trim() || ownBox.value === was) ownBox.value = d.own; if (panel === 'settings') drawSettings(); },
   media: drawMedia,
   floating(on) { const b = $('#floatb'); b.classList.toggle('on', on); b.title = on ? 'Put the video back in its page (⌥⌘P)' : 'Float the video over other windows (⌥⌘P)'; },
@@ -95,10 +95,10 @@ window.kc = {
   recording(d) { clearInterval(recTick); const t = $('#recb'); t.hidden = !d; if (d) { recAt = Date.now(); t.querySelector('button').disabled = false; const say = () => t.querySelector('span').textContent = `Recording ${d.sound ? 'sound' : 'picture and sound'} of ${d.site}: ${clock((Date.now() - recAt) / 1000)}`; say(); recTick = setInterval(say, 1000); } layout(); },
   closePanels,
   loadsCleared() { dropLoads(); },
-  erased() { handoff = making = waiting = recTo = briefed = null; afterMade = ''; for (const i of [ta, fi, $('#picker input'), $('#hform input'), bkPw, bkPw2, bkIn]) i.value = ''; report = null; ta.oninput(); dropLoads(true); $('#loadb i')?.remove(); past = []; drawQuote(null); clearChat(); closeForm(); closePanels(); toast('Erased'); },
+  erased() { handoff = making = waiting = recTo = briefed = null; afterMade = ''; for (const i of [ta, fi, $('#picker input'), $('#hform input'), bkPw, bkPw2, bkIn]) i.value = ''; report = null; ta.oninput(); dropLoads(true); $('#loadb i')?.remove(); past = []; drawQuote(null); clearChat(); closeForm(); closePanels(); toast('Erased', 'good trash'); },
   menu(c) {
     const bar = BARS.find(b => b.key === c); if (bar) return save({ [c]: S[c] === 'off' ? bar.home : 'off' });
-    if (c === 'palette') palette(); else if (c === 'translate') askTranslate(); else if (c === 'attach') runTool('clip'); else if (c === 'archive') runTool('arch'); else if (c === 'freeCopy') runTool('copy'); else if (c === 'summarize') { if (cur().url) summarize(); else toast('Open a web page first'); } else if (c === 'dup' || c === 'pin') post(c, { tab: active }); else if (c === 'others') post('closeOthers', { tab: active }); else if (c === 'location') focusUrl(); else if (c === 'update') $('#upd').click(); else if (c === 'bookmark') $('#star').click(); else if (c === 'remote') runTool('remote'); else if (c === 'settings' || c === 'ledger') show(c); else if (c === 'downloads') show('loads'); else if (c === 'media') openMedia(); else if (c === 'float') runTool('float'); else if (c === 'sidebar') toggleSide(); else if (c === 'erase') erase();
+    if (c === 'palette') palette(); else if (c === 'translate') askTranslate(); else if (c === 'attach') runTool('clip'); else if (c === 'archive') runTool('arch'); else if (c === 'freeCopy') runTool('copy'); else if (c === 'summarize') { if (cur().url) summarize(); else toast('Open a web page first', 'need globe'); } else if (c === 'dup' || c === 'pin') post(c, { tab: active }); else if (c === 'others') post('closeOthers', { tab: active }); else if (c === 'location') focusUrl(); else if (c === 'update') $('#upd').click(); else if (c === 'bookmark') $('#star').click(); else if (c === 'remote') runTool('remote'); else if (c === 'settings' || c === 'ledger') show(c); else if (c === 'downloads') show('loads'); else if (c === 'media') openMedia(); else if (c === 'float') runTool('float'); else if (c === 'sidebar') toggleSide(); else if (c === 'erase') erase();
     else if (c === 'find') { find.hidden = false; layout(); raw('focus'); setTimeout(() => { fi.focus(); fi.select(); }, 60); } else if (c === 'findnext') doFind(); else if (c === 'findprev') doFind(1);
   },
   agent(e) {
@@ -127,7 +127,7 @@ window.kc = {
     } else if (e.type === 'stepdone') {
       const s = stepEls.get(e.id); if (!s) return; if (e.undo) s.append(el('button.undo', { title: 'Take this step back', onclick: () => post('undoStep', { id: e.id }) }, 'Undo')); s.className = 'st' + (e.ok ? '' : ' bad'); s.firstChild.textContent = e.ok ? '✓' : '✕'; if (e.text) s.children[1].append(el('small', {}, e.text));
     } else if (e.type === 'undone') {
-      const s = stepEls.get(e.id); if (!s) { if (e.text) toast(e.text); return; } s.querySelector('.undo')?.remove(); if (e.ok) s.classList.add('undone'); s.children[1].append(el('small', {}, e.ok ? 'Undone' : 'Not undone: ' + e.text)); if (log.querySelectorAll('.undo').length < 2) log.querySelector('.backall')?.remove();
+      const s = stepEls.get(e.id); if (!s) { if (e.text) toast(e.text, 'need undo'); return; } s.querySelector('.undo')?.remove(); if (e.ok) s.classList.add('undone'); s.children[1].append(el('small', {}, e.ok ? 'Undone' : 'Not undone: ' + e.text)); if (log.querySelectorAll('.undo').length < 2) log.querySelector('.backall')?.remove();
     } else if (e.type === 'error') {
       const go = id => () => { log.querySelectorAll('.again').forEach(x => x.remove()); if (id) { save({ model: id }); S.model = id; usedAI(chatAI(id)); drawModel(); } post('retry'); };
       log.querySelectorAll('.again').forEach(x => x.remove());

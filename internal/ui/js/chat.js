@@ -77,7 +77,7 @@ log.onclick = e => { const a = e.target.closest('a[data-u]'); if (a) a.dataset.q
 // ---- what goes with the next message
 const fileIn = el('input', { type: 'file', hidden: true, accept: '.pdf,.docx,.doc,.rtf,.odt,.txt,.md,.csv,.tsv,.json,.html,.xml,image/*,text/*' }); document.body.append(fileIn);
 const pickFile = () => { toggleSide(true); fileIn.value = ''; fileIn.click(); };
-function giveFile(f) { if (!f) return; if (f.size > 40 * 2 ** 20) return toast('This file is too large. 40 MB is the most'); closeForm(); toggleSide(true); const r = new FileReader(); r.onload = () => post('file', { text: f.name, value: r.result }); r.onerror = () => toast('This file could not be read'); r.readAsDataURL(f); }
+function giveFile(f) { if (!f) return; if (f.size > 40 * 2 ** 20) return toast('This file is too large. 40 MB is the most', 'bad'); closeForm(); toggleSide(true); const r = new FileReader(); r.onload = () => post('file', { text: f.name, value: r.result }); r.onerror = () => toast('This file could not be read', 'bad'); r.readAsDataURL(f); }
 fileIn.onchange = () => giveFile(fileIn.files[0]); $('#clip').onclick = () => runTool('clip');
 addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); document.body.classList.add('dropping'); } });
 addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
@@ -89,16 +89,16 @@ function drawQuote(q) {
 }
 // ---- microphone
 let recOn = false, recTo = null;
-$('#mic').onclick = () => { if (recOn) return post('mic', { text: 'text' }); if (!key.set) return toast('Add your OpenRouter key first. It turns the recording into text'); recTo = null; post('mic', { text: 'start' }); };
+$('#mic').onclick = () => { if (recOn) return post('mic', { text: 'text' }); if (!key.set) return toast('Add your OpenRouter key first. It turns the recording into text', 'need key', 'Add key', () => setting('API key')); recTo = null; post('mic', { text: 'start' }); };
 function drawMic(d) {
   const e = recTo?.isConnected ? $('#recbar') : $('#micbar'), b = (t, c, pri) => el('button.btn' + (pri ? '.pri' : ''), { type: 'button', onclick: () => post('mic', { text: c }) }, t);
   recOn = d.state === 'on'; $('#mic').classList.toggle('on', recOn); $('#micbar').hidden = true; if ($('#recbar')) $('#recbar').hidden = true;
-  if (d.error) toast(d.error);
+  if (d.error) toast(d.error, 'bad');
   if (recOn) e.replaceChildren(d.full ? '' : el('i.rec'), el('span', {}, d.full ? 'The recording is full' : 'Listening', el('small', { style: 'white-space:normal' }, d.full ? `The microphone is off: ${d.full} minutes is the most one recording holds. What you said until now is kept.` + (recTo || !d.model ? '' : ` Done sends it to ${d.model}.`) : recTo ? 'Nothing is sent until you press the button below.' : d.keeps ? `${d.model} may keep recordings, which your zero data retention setting blocks. Choose another for dictation in Settings.` : d.model ? `Done sends the recording to ${d.model} through OpenRouter.` : 'Nothing has been sent yet.')), b('Cancel', 'drop'), recTo ? b('Done', 'file', true) : b('Done', 'text', true));
   else if (d.state === 'working') e.replaceChildren(el('span', {}, 'Turning it into text…'), b('Cancel', 'drop'));
   if (recOn || d.state === 'working') e.hidden = false;
   if (d.state === 'file' && recTo?.isConnected) recTo.put({ name: d.name, data: d.data });
-  if (d.state === 'text') { if (!d.text) toast('No speech was heard'); else { ta.value = (ta.value.trim() ? ta.value.trim() + ' ' : '') + d.text.trim(); ta.oninput(); ta.focus(); } }
+  if (d.state === 'text') { if (!d.text) toast('No speech was heard', 'need mic'); else { ta.value = (ta.value.trim() ? ta.value.trim() + ' ' : '') + d.text.trim(); ta.oninput(); ta.focus(); } }
 }
 // ---- one question to several AIs
 let cmp = null; const rounds = new Map();
@@ -115,7 +115,7 @@ function roundOf(e) {
 function answered(e) {
   const r = rounds.get(e.id), c = r?.cols[e.tab || 0]; if (!c) return; const b = atEnd();
   if (e.type === 'comparing') c.s += e.text; else { c.s = e.text || c.s; c.note.textContent = e.ok ? usd(e.cost) || (c.m.startsWith('local/') ? 'Free, on this Mac' : '') : e.detail || 'No answer'; if (!e.ok) c.note.className = 'err';
-    else c.box.append(el('button.btn', { onclick: () => { post('adopt', { text: r.q, value: { answer: c.s, model: c.m } }); save({ model: c.m }); usedAI(chatAI(c.m)); c.box.classList.add('won'); r.cols.forEach(x => x.box.querySelector('.btn')?.remove()); cmp = null; drawCmp(); toast(`${shortName(c.m)} carries on from here`); } }, 'Continue with this')); }
+    else c.box.append(el('button.btn', { onclick: () => { post('adopt', { text: r.q, value: { answer: c.s, model: c.m } }); save({ model: c.m }); usedAI(chatAI(c.m)); c.box.classList.add('won'); r.cols.forEach(x => x.box.querySelector('.btn')?.remove()); cmp = null; drawCmp(); toast(`${shortName(c.m)} carries on from here`, 'good chat'); } }, 'Continue with this')); }
   c.out.replaceChildren(...md(c.s)); if (b) log.scrollTop = log.scrollHeight;
 }
 // ---- earlier chats
@@ -155,11 +155,11 @@ function startMaking(w, said) {
     $('#form header').after(el('div.notme', {}, el('span', {}, `${nameOf(m)} can do this. Check the form, then press the button.`), el('button.btn', { type: 'button', onclick: () => { closeForm(); chat(said); } }, 'Ask the chat instead')));
     if (page) $('#form').page?.whole();
   };
-  if (specials[w.kind]) open(); else { making = { kind: w.kind, open, said }; toast('Finding an AI for this'); post('specials', { text: w.kind }); }
+  if (specials[w.kind]) open(); else { making = { kind: w.kind, open, said }; toast('Finding an AI for this', 'wait'); post('specials', { text: w.kind }); }
 }
 // send and chat say whether the words went anywhere, so that they stay in the box if not.
 function send(t) { const w = !cmp && !busy && key.set && $('#quote').hidden && wants(t); if (!w) return chat(t); startMaking(w, t.trim()); return true; }
-function chat(t) { t = t.trim(); if (!t) return; if (cmp) { if (cmp.length < 2) return void toast('Choose at least two AIs'); if (!key.set && cmp.some(m => !m.startsWith('local/'))) return void toast('Add your OpenRouter key first'); post('compare', { id: ++makeId, text: t, value: cmp }); return true; } if (noKey()) { drawEmpty(); toast('Add your OpenRouter key first'); return; } if (S) usedAI(chatAI(S.model)); post('send', { text: t }); return true; }
+function chat(t) { t = t.trim(); if (!t) return; if (cmp) { if (cmp.length < 2) return void toast('Choose at least two AIs', 'need compare', 'Add one', () => openPicker('cmp' + cmp.length)); if (!key.set && cmp.some(m => !m.startsWith('local/'))) return void toast('Add your OpenRouter key first', 'need key', 'Add key', () => setting('API key')); post('compare', { id: ++makeId, text: t, value: cmp }); return true; } if (noKey()) { drawEmpty(); toast('Add your OpenRouter key first', 'need key', 'Add key', () => setting('API key')); return; } if (S) usedAI(chatAI(S.model)); post('send', { text: t }); return true; }
 const ta = $('#comp textarea');
 ta.oninput = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; drawSend(); };
 ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#comp').requestSubmit(); } };
@@ -186,5 +186,3 @@ $('#grip').onpointerdown = e => {
   $('#grip').onpointermove = m => { width = Math.round(Math.min(720, innerWidth - 440, Math.max(320, innerWidth - m.clientX - 2 - parseFloat($('#side').style.right)))); layout(); };
   $('#grip').onpointerup = $('#grip').onpointercancel = () => { $('#grip').onpointermove = null; save({ sidebarWidth: width }); };
 };
-let toastT; function toast(t, label, f) { const e = $('#toast'); e.replaceChildren(...[t, label && el('button', { onclick: () => { e.hidden = true; f(); } }, label)].filter(Boolean)); e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => e.hidden = true, label ? 8000 : 4000); }
-

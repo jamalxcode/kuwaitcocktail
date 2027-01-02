@@ -53,15 +53,19 @@ func (a *App) openMic(win int) {
 	m := &a.mic
 	m.micMu.Lock()
 	if m.state != "" {
-		why := ""
-		if m.state == "working" {
+		why, work := "", m.state == "working"
+		if work {
 			why = "Your last recording is still being turned into text"
 		} else if m.win != win {
 			why = "The microphone is in use in another window"
 		}
 		m.micMu.Unlock()
 		if why != "" {
-			a.toWin(win, "notice", why)
+			n := tip("need mic", why)
+			if work {
+				n = n.with("Cancel it", map[string]any{"cmd": "mic", "text": "drop"})
+			}
+			a.toWin(win, "notice", n)
 		}
 		return
 	}

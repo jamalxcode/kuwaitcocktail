@@ -637,7 +637,7 @@ func (a *App) record(win int, crop, sound bool) {
 	ok := t != nil && t.container != 0 && t.Err == ""
 	a.mu.Unlock()
 	if busy || !ok {
-		a.toWin(win, "notice", map[bool]string{true: "A recording is already running", false: "Open a page to record first"}[busy])
+		a.toWin(win, "notice", tip("need film", map[bool]string{true: "A recording is already running", false: "Open a page to record first"}[busy]))
 		return
 	}
 	ext := map[bool]string{true: ".m4a", false: ".mp4"}[sound]
@@ -647,7 +647,7 @@ func (a *App) record(win int, crop, sound bool) {
 	}
 	dir, err := os.MkdirTemp("", "kc-media-")
 	if err != nil {
-		a.toWin(win, "notice", "No room for a recording: "+err.Error())
+		a.toWin(win, "notice", tip("bad film", "No room for a recording: "+err.Error()))
 		return
 	}
 	a.mu.Lock()
@@ -669,7 +669,7 @@ func (a *App) record(win int, crop, sound bool) {
 		a.over(r.id)
 		a.mu.Unlock()
 		os.RemoveAll(dir)
-		a.toWin(win, "notice", err.Error())
+		a.toWin(win, "notice", tip("bad", err.Error()))
 		return
 	}
 	a.toUI("recording", map[string]any{"sound": sound, "site": c.Host})
@@ -705,18 +705,18 @@ func (a *App) stopRecording(why string) {
 	if r.quiet {
 		if err == nil {
 			a.Host.Mark(r.to)
-			a.toUI("notice", "The recording was stopped. What it had is saved where you chose")
+			a.toUI("notice", tip("need film", "The recording was stopped. What it had is saved where you chose"))
 		} else {
-			a.toUI("notice", "The recording was stopped and could not be saved: "+err.Error())
+			a.toUI("notice", tip("bad film", "The recording was stopped and could not be saved: "+err.Error()))
 		}
 		return
 	}
 	a.saved(r.id, r.from, r.to, err, false)
 	if err == nil && !heard {
-		a.toUI("notice", "The recording is saved, but it has no sound: nothing was heard from this browser")
+		a.toUI("notice", tip("need film", "The recording is saved, but it has no sound: nothing was heard from this browser"))
 	}
 	if why != "" {
-		a.toUI("notice", "The recording ended: "+why)
+		a.toUI("notice", tip("need film", "The recording ended: "+why))
 	}
 }
 

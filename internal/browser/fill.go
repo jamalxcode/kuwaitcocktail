@@ -35,7 +35,7 @@ func (a *App) fillPassword(win int) {
 		no = "This page is on a list of dangerous sites, so no password is filled in here"
 	}
 	if no != "" {
-		a.toWin(win, "notice", no)
+		a.toWin(win, "notice", tip("need key", no))
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
@@ -50,11 +50,11 @@ func (a *App) fillPassword(win int) {
 	defer func() { a.mu.Lock(); a.filling = false; a.mu.Unlock() }()
 	s, err := a.Host.FillPassword(ctx, id)
 	if err != nil {
-		a.toWin(win, "notice", "Nothing was filled in: "+err.Error())
+		a.toWin(win, "notice", tip("bad key", "Nothing was filled in: "+err.Error()))
 		return
 	}
 	if v := map[string]string{"both": "Filled in. Check the page and sign in", "pass": "Password filled in. Check the page and sign in", "user": "Name filled in. Go on, and fill in the password on the next page", "none": "There is no place for a sign-in on this page"}[strings.Trim(s, `"`)]; v != "" {
-		a.toWin(win, "notice", v)
+		a.toWin(win, "notice", tip("good key", v))
 	}
 }
 
@@ -62,7 +62,7 @@ func (a *App) fillPassword(win int) {
 func (a *App) older(win int) {
 	v := a.Host.Kept(a.keepsOld())
 	if v == "" || v == Version {
-		a.toWin(win, "notice", "There is no earlier version on this Mac. One is kept each time the browser updates itself")
+		a.toWin(win, "notice", tip("need update", "There is no earlier version on this Mac. One is kept each time the browser updates itself"))
 		return
 	}
 	if a.Host.Confirm("Go back to version "+v+"?", "The browser restarts. Bookmarks, settings and your key stay. Version "+Version+" is kept, so you can return to it the same way.", "Go Back", "Cancel") {

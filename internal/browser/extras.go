@@ -39,7 +39,7 @@ func (a *App) archived(win int) {
 	a.mu.Unlock()
 	u, err := url.Parse(page)
 	if err != nil || privacy.Site(page) == "" || privacy.Local(page) {
-		a.toUI("notice", "Open a web page first")
+		a.toUI("notice", tip("need globe", "Open a web page first"))
 		return
 	}
 	u.Fragment, u.User = "", nil
@@ -50,7 +50,7 @@ func (a *App) archived(win int) {
 		}
 	}
 	u.RawQuery = q.Encode()
-	a.toUI("notice", "Asking the Internet Archive for a copy…")
+	a.toUI("notice", tip("wait arch", "Asking the Internet Archive for a copy…"))
 	ask := archiveAPI + url.QueryEscape(u.String())
 	led := a.Ledger.Begin(privacy.Entry{Host: "archive.org", Purpose: "Look for an archived copy", Sites: []string{privacy.Site(page)}, Body: "GET " + ask})
 	var r struct {
@@ -66,9 +66,9 @@ func (a *App) archived(win int) {
 	s, err2 := url.Parse(r.Snaps.Closest.URL)
 	switch {
 	case err != nil:
-		a.toUI("notice", "The Internet Archive did not answer. Try again later")
+		a.toUI("notice", tip("bad arch", "The Internet Archive did not answer. Try again later"))
 	case !r.Snaps.Closest.Available || err2 != nil || s.Hostname() != "web.archive.org":
-		a.toUI("notice", "The Internet Archive has no copy of this page")
+		a.toUI("notice", tip("need arch", "The Internet Archive has no copy of this page"))
 	default:
 		s.Scheme = "https"
 		a.mu.Lock()
@@ -308,7 +308,7 @@ func (a *App) savePicture(win, id int) {
 	}
 	p := w.pictures[i]
 	a.mu.Unlock()
-	a.toUI("notice", "Looking for the full-size picture…")
+	a.toUI("notice", tip("wait find", "Looking for the full-size picture…"))
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	led := a.Ledger.Begin(privacy.Entry{Host: p.Host, Purpose: "Save a picture from a page", Body: "GET " + clipText(strings.Join(p.try, "\nGET ")) + "\n(as the page itself does, with the cookies of this site)"})
@@ -332,7 +332,7 @@ func (a *App) savePicture(win, id int) {
 	}
 	if best == nil {
 		a.Ledger.Finish(led, "no picture", 0, 0)
-		a.toUI("notice", "The site did not give out this picture")
+		a.toUI("notice", tip("bad", "The site did not give out this picture"))
 		return
 	}
 	a.Ledger.Finish(led, "ok", 0, 0)
@@ -363,9 +363,9 @@ func (a *App) extraCommand(win int, cmd string, id int) bool {
 		}
 		a.mu.Unlock()
 		if site == "" {
-			a.toUI("notice", "Open a web page first")
+			a.toUI("notice", tip("need globe", "Open a web page first"))
 		} else {
-			a.toUI("notice", "You can now select, copy and right-click on "+site)
+			a.toUI("notice", tip("good copy", "You can now select, copy and right-click on "+site))
 		}
 	default:
 		return false

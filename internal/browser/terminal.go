@@ -251,7 +251,7 @@ func (a *App) holdsTerm(id int) bool {
 	}
 	s.warn = true
 	time.AfterFunc(5*time.Second, func() { a.mu.Lock(); s.warn = false; a.mu.Unlock() })
-	a.toUI("notice", "A program is still running here. Close again to stop it")
+	a.toUI("notice", tip("need term", "A program is still running here").with("Close anyway", map[string]any{"cmd": "close", "tab": id}))
 	return true
 }
 
@@ -302,7 +302,7 @@ func (a *App) termCommand(cmd string, id, n int, text string, value json.RawMess
 	case "termIn":
 		if s != nil {
 			if _, first := s.in.put(text); first { // a program that does not read must not hold up the browser
-				a.toWin(s.win, "notice", "This program is not reading what you type. The last part was left out, and so is what you type until it catches up")
+				a.toWin(s.win, "notice", tip("need term", "This program is not reading what you type. The last part was left out, and so is what you type until it catches up"))
 			}
 		}
 	case "termAck":
@@ -348,7 +348,7 @@ func (a *App) termCommand(cmd string, id, n int, text string, value json.RawMess
 				err = a.Host.OpenScreen(host)
 			}
 			if err != nil {
-				a.toUI("notice", "Screen sharing could not be opened: "+err.Error())
+				a.toUI("notice", tip("bad remote", "Screen sharing could not be opened: "+err.Error()))
 			}
 		}()
 	case "term", "computerSave", "computerDelete":
@@ -357,7 +357,7 @@ func (a *App) termCommand(cmd string, id, n int, text string, value json.RawMess
 		switch cmd {
 		case "term":
 			if _, err := a.openTerm(text, string(value) == `"address"`); err != nil {
-				a.toUI("notice", "The terminal could not be opened: "+err.Error())
+				a.toUI("notice", tip("bad term", "The terminal could not be opened: "+err.Error()))
 			}
 			return true
 		case "computerSave":
@@ -365,7 +365,7 @@ func (a *App) termCommand(cmd string, id, n int, text string, value json.RawMess
 			json.Unmarshal(value, &c)
 			c.Addr, c.Name = strings.TrimSpace(c.Addr), strings.TrimSpace(c.Name)
 			if _, _, err := sshArgs(c.Addr); err != nil {
-				a.toUI("notice", "Please "+err.Error())
+				a.toUI("notice", tip("need remote", "Please "+err.Error()))
 				return true
 			}
 			if c.Name == "" {

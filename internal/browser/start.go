@@ -408,14 +408,14 @@ func (a *App) startCommand(win int, cmd, text string, on bool, value json.RawMes
 		if v.Gone {
 			a.habits.DropDay(text)
 		} else if !a.habits.AddDay(text, v.Date) {
-			a.toWin(win, "notice", "Write a name and choose a day from today on. There is room for 12.")
+			a.toWin(win, "notice", tip("need day", "Write a name and choose a day from today on. There is room for 12."))
 			return true
 		}
 	case "startClock":
 		var v string
 		json.Unmarshal(value, &v)
 		if !a.habits.SetClock(start.Clock{Zone: v, Name: text}, on) {
-			a.toWin(win, "notice", "That place is not known. Try a large city nearby.")
+			a.toWin(win, "notice", tip("need place", "That place is not known. Try a large city nearby."))
 			return true
 		}
 	case "startMove":
@@ -429,7 +429,7 @@ func (a *App) startCommand(win int, cmd, text string, on bool, value json.RawMes
 		a.mu.Unlock()
 	case "startSymbol":
 		if !a.habits.SetSymbol(text, on) {
-			a.toUI("notice", "Write a symbol as Yahoo Finance does, such as AAPL or BTC-USD. There is room for 12.")
+			a.toUI("notice", tip("need bars", "Write a symbol as Yahoo Finance does, such as AAPL or BTC-USD. There is room for 12."))
 			return true
 		}
 		if a.Store.Get().Market {
@@ -481,7 +481,7 @@ func (a *App) startCommand(win int, cmd, text string, on bool, value json.RawMes
 				text = "https://" + text
 			}
 			if u, err := url.Parse(text); err != nil || u.Scheme != "https" || privacy.Site(text) == "" || privacy.Local(text) {
-				a.toUI("notice", "Write the https address of an RSS or Atom feed")
+				a.toUI("notice", tip("need news", "Write the https address of an RSS or Atom feed"))
 				return true
 			}
 		}

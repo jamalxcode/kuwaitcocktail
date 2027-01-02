@@ -40,6 +40,6 @@ setInterval(hint, 3000);
 
 // ---- model results
 let results = {}, tips = [];
-const useTip = t => { save({ slots: { ...S.slots, [t.slot]: t.model } }); toast(`${shortName(t.model)} is now used for ${slots.find(s => s.id === t.slot)?.name}`); };
+const useTip = t => { save({ slots: { ...S.slots, [t.slot]: t.model } }); toast(`${shortName(t.model)} is now used for ${slots.find(s => s.id === t.slot)?.name}`, 'good chat'); };
 function scored(slot, m) { const t = results[slot]?.[m]; return t ? `For you: worked ${t.good} of ${t.tasks}, about ${usd(t.cost / t.tasks) || '$0'} and ${Math.round(t.secs / t.tasks)} s each` : ''; }
 

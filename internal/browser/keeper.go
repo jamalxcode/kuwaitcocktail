@@ -113,13 +113,13 @@ func (a *App) persist(name string, value func() string) {
 		}
 		if a.shut[name] && v != "" {
 			note(true)
-			a.toUI("notice", "Something saved earlier could not be opened, so this is only kept until you quit. Erase everything to start over.")
+			a.toUI("notice", tip("bad lock", "Something saved earlier could not be opened, so this is only kept until you quit. Erase everything to start over."))
 			return
 		}
 		err := a.Secrets.Set(name, v)
 		note(err != nil)
 		if err != nil {
-			a.toUI("notice", "This could not be encrypted on this Mac, so it is only kept until you quit.")
+			a.toUI("notice", tip("bad lock", "This could not be encrypted on this Mac, so it is only kept until you quit."))
 		} else if v == "" {
 			delete(a.shut, name)
 		}

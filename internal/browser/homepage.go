@@ -25,7 +25,7 @@ func (a *App) setHome(text string) {
 	if text = strings.TrimSpace(text); text != "" {
 		engine := a.Store.Get().Search
 		if u = Resolve(text, engine); u == agent.SearchURL(engine, text) {
-			a.toUI("notice", "That is not a web address. Write one such as example.com")
+			a.toUI("notice", tip("need", "That is not a web address. Write one such as example.com"))
 			a.sendHome()
 			return
 		}

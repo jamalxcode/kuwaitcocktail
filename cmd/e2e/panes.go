@@ -141,6 +141,36 @@ func panesChecks(r *rig) {
 
 	r.ui("paneStay", "tab", ids["b"])
 	until(fmt.Sprintf("tabOf(%d).stay", ids["b"]))
+	// A message stands below the bars, over the page, and its button takes the click there.
+	placed := order()
+	r.ui("paneSwap", "tab", ids["a"], "id", ids["b"])
+	check(until("$('#toast').classList.contains('in') && $('#toast').textContent.includes('kept in place')"), "a page kept in place says so", r.peek("$('#toast').outerHTML"))
+	wait(400)
+	check(r.peek("(() => { const t = $('#toast').getBoundingClientRect(), u = $('#url').getBoundingClientRect(), p = Math.min(...[...document.querySelectorAll('.pbar')].map(b => b.getBoundingClientRect().bottom)); return t.top > u.bottom && t.top > p && t.left >= area.left && t.right <= area.right && $('#toast').classList.contains('need') })()") == "true", "the message leaves the address bar free", r.peek("JSON.stringify([$('#toast').getBoundingClientRect(), $('#url').getBoundingClientRect()])"))
+	if d := os.Getenv("KC_PICS"); d != "" {
+		ahead()
+		picture(d + "/toast.png")
+	}
+	press("$('#toast .btn')")
+	check(until(fmt.Sprintf("!tabOf(%d).stay", ids["b"])) && until("$('#toast').hidden") && order() != placed, "its button puts it right", order(), placed)
+	r.ui("paneSwap", "tab", ids["a"], "id", ids["b"])
+	r.ui("paneStay", "tab", ids["b"])
+	until(fmt.Sprintf("tabOf(%d).stay", ids["b"]))
+	r.host.EvalUI("toast('Saved', 'good'); stayToast(150); $('#toast').onmouseenter()")
+	wait(500)
+	stays := r.peek("$('#toast').hidden")
+	r.host.EvalUI("stayToast(50)")
+	if d := os.Getenv("KC_PICS"); d != "" {
+		r.host.EvalUI("show('settings'); toast('You have the newest version.', 'good update')")
+		wait(600)
+		picture(d + "/toast2.png")
+		r.host.EvalUI("document.documentElement.style.colorScheme = 'dark'; toast('Download failed: the site did not answer', 'bad load', 'See downloads', () => {})")
+		wait(600)
+		picture(d + "/toast3.png")
+		r.host.EvalUI("document.documentElement.style.colorScheme = ''; untoast(); closePanels()")
+		wait(600)
+	}
+	check(stays == "false" && until("$('#toast').hidden"), "a message stays while it is pointed at, and then goes", stays)
 	r.ui("paneSwap", "tab", ids["d"], "id", ids["b"])
 	wait(300)
 	check(order() == "dbca", "one kept in place does not move", order())

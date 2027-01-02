@@ -184,7 +184,7 @@ func (a *App) goBack() {
 		a.mu.Lock()
 		a.fetching = false
 		a.mu.Unlock()
-		a.toUI("notice", "The earlier version could not be brought back: "+err.Error())
+		a.toUI("notice", tip("bad update", "The earlier version could not be brought back: "+err.Error()))
 		return
 	}
 	if takes {

@@ -52,7 +52,7 @@ func (a *App) float(win int) {
 	ok := t != nil && t.container != 0 && t.Err == ""
 	a.mu.Unlock()
 	if !ok {
-		a.toWin(win, "notice", "There is no video to float here")
+		a.toWin(win, "notice", tip("need float", "There is no video to float here"))
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -77,11 +77,11 @@ func (a *App) float(win int) {
 		return
 	}
 	if best == 0 {
-		a.toWin(win, "notice", "There is no video to float here. Start playing it, then try again")
+		a.toWin(win, "notice", tip("need float", "There is no video to float here. Start playing it, then try again"))
 		return
 	}
 	if err := c.Call(ctx, id, frame, "float", map[string]any{}, nil); err != nil {
-		a.toWin(win, "notice", "This video can’t float: "+strings.TrimPrefix(err.Error(), "Error: "))
+		a.toWin(win, "notice", tip("bad float", "This video can’t float: "+strings.TrimPrefix(err.Error(), "Error: ")))
 	}
 }
 

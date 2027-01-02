@@ -160,7 +160,7 @@ function pickCity(c) { save({ city: c }); afterSave(() => post('start')); }
 // ---- days to count down to, and the time elsewhere. Both are worked out here.
 const wide2 = (ph, more = {}) => el('input.add', { placeholder: ph, ariaLabel: ph, dir: 'auto', autocomplete: 'off', ...more });
 const dayName = wide2('What for?'), dayDate = wide2('Day', { type: 'date' }), dayForm = el('form.adds', { onsubmit: e => { e.preventDefault(); addDay(); } }, dayName, dayDate, el('button.btn', { title: 'Count down to this day' }, 'Add')), dayList = el('div');
-function addDay() { if (!dayName.value.trim() || !dayDate.value) return toast('Write a name and choose a day'); post('startDay', { text: dayName.value, value: { date: dayDate.value } }); dayName.value = dayDate.value = ''; }
+function addDay() { if (!dayName.value.trim() || !dayDate.value) return toast('Write a name and choose a day', 'need day'); post('startDay', { text: dayName.value, value: { date: dayDate.value } }); dayName.value = dayDate.value = ''; }
 const ymd = d => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 const daysTo = s => { const n = new Date(); return Math.round((new Date(s + 'T12:00') - new Date(ymd(n) + 'T12:00')) / 864e5); };
 const nextOn = (m, d) => { const n = new Date(), y = n.getFullYear(), s = y => ymd(new Date(y, m - 1, d)); return s(y) >= ymd(n) ? s(y) : s(y + 1); };
@@ -177,7 +177,7 @@ let townsOf = null; const towns = () => townsOf ||= { ...Object.fromEntries(Intl
 const clockList = el('div'), townIn = wide2('Add a city', { onkeydown: e => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) addTown(); if (e.key === 'Escape') { townIn.value = ''; hintTowns(); } }, oninput: () => hintTowns() }), townHints = el('div.words');
 const foundTowns = () => { const q = townIn.value.trim().toLowerCase(); return q ? Object.keys(towns()).filter(t => t.toLowerCase().includes(q)).sort((a, b) => b.toLowerCase().startsWith(q) - a.toLowerCase().startsWith(q) || a.length - b.length).slice(0, 5) : []; };
 function hintTowns() { townHints.replaceChildren(...foundTowns().map(t => el('button', { onclick: () => addTown(t) }, t))); }
-function addTown(t = foundTowns()[0]) { if (!t) return townIn.value.trim() && toast('That place is not known. Try a large city nearby.'); post('startClock', { text: t, value: towns()[t], on: true }); townIn.value = ''; hintTowns(); }
+function addTown(t = foundTowns()[0]) { if (!t) return townIn.value.trim() && toast('That place is not known. Try a large city nearby.', 'need place'); post('startClock', { text: t, value: towns()[t], on: true }); townIn.value = ''; hintTowns(); }
 // Minutes ahead of this Mac, by writing the same moment in both places.
 const ahead = (z, now) => { const at = o => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: o, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(now).map(p => [p.type, +p.value])); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute); }; return (at(z) - at(undefined)) / 6e4; };
 function drawClocks(d, now = new Date()) {

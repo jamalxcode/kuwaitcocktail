@@ -291,7 +291,13 @@ func (a *App) paneCommand(t *tab, cmd string, id int, value json.RawMessage) boo
 			return true
 		}
 		if t.Stay || o.Stay {
-			a.toWin(w.id, "notice", "That one is kept in place. Turn it off in its menu first")
+			free := []map[string]any{}
+			for _, x := range []*tab{t, o} {
+				if x.Stay {
+					free = append(free, map[string]any{"cmd": "paneStay", "tab": x.ID})
+				}
+			}
+			a.toWin(w.id, "notice", tip("need pin", "That one is kept in place").with("Let it move", append(free, map[string]any{"cmd": "paneSwap", "tab": t.ID, "id": o.ID})...))
 			return true
 		}
 		w.panes[i], w.panes[j] = id, t.ID

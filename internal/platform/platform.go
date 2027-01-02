@@ -143,6 +143,8 @@ type Host interface {
 	// SetPopover lets the UI beneath show through the page in one rounded area and
 	// sends all clicks on the page area to the UI, or only those inside if it is Light. An empty Rect ends it.
 	SetPopover(win int, r Rect)
+	// SetNote does the same for a message, beside any popover. It fades in and out.
+	SetNote(win int, r Rect)
 	SetTabs(titles []string, active int) // for the Window menu
 	Quit()
 	Leave() // the answer to EvQuit: nothing is left to save

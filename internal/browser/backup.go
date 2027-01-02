@@ -146,7 +146,7 @@ func (a *App) backupCommand(cmd, password string, value json.RawMessage) bool {
 		go func() {
 			b, err := a.backup(password)
 			if err != nil {
-				a.toUI("notice", err.Error())
+				a.toUI("notice", tip("bad", err.Error()))
 				return
 			}
 			a.Host.Save("Kuwait Cocktail "+time.Now().Format("2006-01-02")+".kcbackup", b)
@@ -155,7 +155,7 @@ func (a *App) backupCommand(cmd, password string, value json.RawMessage) bool {
 		go func() {
 			n, err := a.restore(password, []byte(text(value)))
 			if err != nil {
-				a.toUI("notice", err.Error())
+				a.toUI("notice", tip("bad", err.Error()))
 				return
 			}
 			a.sendBook()
@@ -163,7 +163,7 @@ func (a *App) backupCommand(cmd, password string, value json.RawMessage) bool {
 			a.mu.Lock()
 			a.show()
 			a.mu.Unlock()
-			a.toUI("notice", fmt.Sprintf("Restored your settings, start page and %d new bookmarks", n))
+			a.toUI("notice", tip("good", fmt.Sprintf("Restored your settings, start page and %d new bookmarks", n)))
 		}()
 	case "importList":
 		home, _ := os.UserHomeDir()

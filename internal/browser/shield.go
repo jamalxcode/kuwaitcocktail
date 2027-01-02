@@ -360,7 +360,7 @@ func (a *App) shieldCommand(t *tab, cmd, text string) bool {
 		n := a.traps.SetOwn(text)
 		a.saveShield()
 		a.sendShield()
-		a.toUI("notice", fmt.Sprintf("Your list now holds %d addresses", n))
+		a.toUI("notice", tip("good shield", fmt.Sprintf("Your list now holds %d addresses", n)))
 		go a.rule("own")
 	case "siteAds", "siteBanners", "sitePlain": // on for the site, or lifted
 		what := map[string]string{"siteAds": "a", "siteBanners": "c", "sitePlain": "n"}[cmd]
@@ -569,7 +569,7 @@ func (a *App) rule(name string) {
 				a.listsErr[name] = "WebKit could not use the list: " + err.Error()
 				a.mu.Unlock()
 				if strings.HasPrefix(name, "easy") || strings.HasPrefix(name, "banner") {
-					a.toUI("notice", "The ad and banner blocker could not start: "+err.Error())
+					a.toUI("notice", tip("bad shield-bad", "The ad and banner blocker could not start: "+err.Error()))
 				}
 			}
 			return

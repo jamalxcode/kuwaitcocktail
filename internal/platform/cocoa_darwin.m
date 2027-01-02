@@ -57,6 +57,10 @@ static NSEvent *lastDown;
 @property double gap;
 @property int front;    // the tab in use
 @property NSRect hole; // of a light one, which takes only its own clicks
+@property NSRect menu, note; // what shows through the page
+@property int side, notes;
+@property double tail;
+@property BOOL noteGoing;
 @property BOOL popover; // the UI shows through part of the page and takes its clicks
 @property NSEdgeInsets insets;
 @property BOOL loaded;
@@ -98,6 +102,7 @@ static void placeTabs(Win *w);
 - (NSView *)hitTest:(NSPoint)p { // only swallow events when a page is showing
   if (self.w.popover) return nil;
   if (!NSIsEmptyRect(self.w.hole) && NSPointInRect([self convertPoint:p fromView:self.superview], self.w.hole)) return nil;
+  if (!self.w.noteGoing && NSPointInRect([self convertPoint:p fromView:self.superview], self.w.note)) return nil;
   NSView *v = [super hitTest:p];
   return v == self ? nil : v;
 }
@@ -1856,44 +1861,99 @@ static CGPathRef menuShape(CGRect r, int side, double tail) {
   CGPathRelease(box);
   return all;
 }
-void kcPopover(int win, double x, double y, double w, double h, bool light, int side, double tail) {
-  onMain(^{
-    Win *o = wins[@(win)];
-    NSView *stage = o.stage;
-    o.popover = w > 0 && !light;
-    o.hole = light ? NSMakeRect(x, y, w, h) : NSZeroRect;
-    [CATransaction begin];
-    CATransaction.disableActions = YES;
-    for (CALayer *l in stage.layer.sublayers.copy)
-      if ([l.name isEqual:@"lift"]) [l removeFromSuperlayer];
-    stage.layer.mask = nil;
-    if (w > 0) {
-      CGPathRef shape = menuShape(CGRectMake(x, y, w, h), side, tail);
-      CGPathRef all = CGPathCreateWithRect(stage.bounds, NULL), p = CGPathCreateCopyBySubtractingPath(all, shape, false);
-      CGPathRelease(all);
-      CAShapeLayer *m = [CAShapeLayer layer];
-      m.frame = stage.bounds;
-      m.path = p;
-      stage.layer.mask = m;
-      // Its shadow on the page: --high in style.css, which draws the part beside the page.
-      BOOL dark = [[stage.effectiveAppearance bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]] isEqual:NSAppearanceNameDarkAqua];
-      const struct { CGFloat y, blur; float day, night; } falls[] = {{2, 5, 0.25, 0.6}, {14, 34, 0.38, 0.8}};
+// What shows through the page: a menu and a message, each with its shadow on the page,
+// --high in style.css, which draws the part beside the page. fade: 1 as the message comes,
+// -1 as it goes.
+static void cutOut(Win *o, int fade) {
+  NSView *stage = o.stage;
+  const double t = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion ? 0 : 0.18;
+  [CATransaction begin];
+  CATransaction.disableActions = YES;
+  for (CALayer *l in stage.layer.sublayers.copy)
+    if ([l.name isEqual:@"lift"]) [l removeFromSuperlayer];
+  stage.layer.mask = nil;
+  CGPathRef shapes[] = {NSIsEmptyRect(o.menu) ? NULL : menuShape(o.menu, o.side, o.tail), NSIsEmptyRect(o.note) ? NULL : menuShape(o.note, -1, 0)};
+  if (shapes[0] || shapes[1]) {
+    CGPathRef p = CGPathCreateWithRect(stage.bounds, NULL);
+    for (int k = 0; k < 2; k++) {
+      if (!shapes[k]) continue;
+      CGPathRef q = CGPathCreateCopyBySubtractingPath(p, shapes[k], false);
+      CGPathRelease(p);
+      p = q;
+    }
+    CAShapeLayer *m = [CAShapeLayer layer];
+    m.frame = stage.bounds;
+    m.path = p;
+    CGPathRelease(p);
+    CABasicAnimation *(^turn)(NSString *, double, double) = ^(NSString *what, double from, double to) {
+      CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:what];
+      a.fromValue = @(from);
+      a.toValue = @(to);
+      a.duration = t;
+      return a;
+    };
+    if (fade && t && shapes[1]) { // the page itself, over the message, less or more of it
+      CAShapeLayer *v = [CAShapeLayer layer];
+      v.frame = stage.bounds;
+      v.path = shapes[1];
+      v.opacity = fade < 0;
+      [v addAnimation:turn(@"opacity", fade > 0, fade < 0) forKey:@"fade"];
+      [m addSublayer:v];
+    }
+    stage.layer.mask = m;
+    BOOL dark = [[stage.effectiveAppearance bestMatchFromAppearancesWithNames:@[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]] isEqual:NSAppearanceNameDarkAqua];
+    const struct { CGFloat y, blur; float day, night; } falls[] = {{2, 5, 0.25, 0.6}, {14, 34, 0.38, 0.8}};
+    for (int k = 0; k < 2; k++) {
+      if (!shapes[k]) continue;
       for (int i = 0; i < 2; i++) {
+        float full = dark ? falls[i].night : falls[i].day;
         CALayer *l = [CALayer layer];
         l.name = @"lift";
         l.frame = stage.bounds;
         l.zPosition = 1000;
-        l.shadowPath = shape;
+        l.shadowPath = shapes[k];
         l.shadowColor = NSColor.blackColor.CGColor;
         l.shadowOffset = CGSizeMake(0, falls[i].y);
         l.shadowRadius = falls[i].blur / 2;
-        l.shadowOpacity = dark ? falls[i].night : falls[i].day;
+        l.shadowOpacity = k && fade < 0 ? 0 : full;
+        if (k && fade && t) [l addAnimation:turn(@"shadowOpacity", fade > 0 ? 0 : full, fade > 0 ? full : 0) forKey:@"fade"];
         [stage.layer addSublayer:l];
       }
-      CGPathRelease(p);
-      CGPathRelease(shape);
+      CGPathRelease(shapes[k]);
     }
-    [CATransaction commit];
+  }
+  [CATransaction commit];
+}
+void kcPopover(int win, double x, double y, double w, double h, bool light, int side, double tail) {
+  onMain(^{
+    Win *o = wins[@(win)];
+    o.popover = w > 0 && !light;
+    o.menu = w > 0 ? NSMakeRect(x, y, w, h) : NSZeroRect;
+    o.hole = light ? o.menu : NSZeroRect;
+    o.side = side;
+    o.tail = tail;
+    cutOut(o, 0);
+  });
+}
+void kcNote(int win, double x, double y, double w, double h) {
+  onMain(^{
+    Win *o = wins[@(win)];
+    int turn = ++o.notes;
+    if (w > 0) {
+      BOOL fresh = NSIsEmptyRect(o.note) || o.noteGoing;
+      o.note = NSMakeRect(x, y, w, h);
+      o.noteGoing = NO;
+      return cutOut(o, fresh);
+    }
+    if (NSIsEmptyRect(o.note)) return;
+    o.noteGoing = YES;
+    cutOut(o, -1);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.18 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+      if (o.notes != turn) return;
+      o.note = NSZeroRect;
+      o.noteGoing = NO;
+      cutOut(o, 0);
+    });
   });
 }
 // Today's appointments, from every calendar on this Mac.

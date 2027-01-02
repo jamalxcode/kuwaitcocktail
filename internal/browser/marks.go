@@ -83,7 +83,7 @@ func (a *App) saveBook() {
 	a.warned = msg
 	a.mu.Unlock()
 	if say {
-		a.toUI("notice", msg)
+		a.toUI("notice", tip("bad lock", msg))
 	}
 }
 
@@ -262,7 +262,7 @@ func (a *App) bookCommand(t *tab, cmd, text string, value json.RawMessage) {
 		}
 		at, ok := morning(value, time.Now())
 		if !ok {
-			a.toUI("notice", "Choose a date from tomorrow on")
+			a.toUI("notice", tip("need day", "Choose a date from tomorrow on"))
 			return
 		}
 		a.Book.Remind(text, title, at)
@@ -372,7 +372,7 @@ func (a *App) forget(site string) {
 	for box := range boxes {
 		a.clean(box, []string{site})
 	}
-	a.toUI("notice", "Forgot "+site)
+	a.toUI("notice", tip("good trash", "Forgot "+site))
 }
 
 // clean removes the data of sites that no open tab in the jar is on. Call with mu

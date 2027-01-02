@@ -28,6 +28,7 @@ void kcEvents(bool ask, int token);
 void kcPrefer(const char *lang);
 bool kcConfirm(const char *title, const char *text, const char *yes, const char *no);
 void kcFill(int tab, int token);
+void kcNote(int win, double x, double y, double w, double h);
 void kcPopover(int win, double x, double y, double w, double h, bool light, int side, double tail);
 char *kcLanguages(void);
 void kcOpenTab(int tab, int container, bool block, bool fraud);

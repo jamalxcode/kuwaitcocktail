@@ -158,6 +158,7 @@ func (h *host) Events(context.Context, bool) ([]platform.Appointment, error) {
 	return []platform.Appointment{{Title: "Call", Start: time.Now()}}, nil
 }
 func (h *host) SetPopover(int, platform.Rect) {}
+func (h *host) SetNote(int, platform.Rect)    {}
 func (h *host) Command(int, string)           {}
 func (h *host) ContainerSites(context.Context, int) ([]string, error) {
 	return []string{"example.com", "other.com"}, nil

@@ -18,7 +18,7 @@ const shortName = id => modelName(id).replace(/^.*?: /, '');
 const pickBtn = (slot, id) => el('button.pick', { onclick: () => openPicker(slot) }, el('span', {}, modelName(id)), icon('down'));
 function keyForm() {
   const i = el('input', { type: 'password', placeholder: 'sk-or-…', 'aria-label': 'OpenRouter API key', autocomplete: 'off' });
-  const go = () => { if (i.value.trim()) { post('key', { text: i.value }); i.value = ''; toast('Checking the key with OpenRouter'); } };
+  const go = () => { if (i.value.trim()) { post('key', { text: i.value }); i.value = ''; toast('Checking the key with OpenRouter', 'wait key'); } };
   i.onkeydown = e => { if (e.key === 'Enter') go(); }; // returning false here would cancel the key
   return [i, el('button.btn.pri', { onclick: go }, 'Save key')];
 }
@@ -34,7 +34,7 @@ function trialRow() {
   const ok = t.on ? [] : t.models.filter(m => t.got[m]?.state === 'works'), top = Math.max(0, ...ok.map(m => t.got[m].pass)), least = (l, k) => l.toSorted((a, b) => t.got[a][k] - t.got[b][k])[0];
   const good = ok.filter(m => t.got[m].pass === top), fine = ok.filter(m => t.got[m].pass >= Math.min(top, 3)), prize = ok.length > 1 ? { Best: least(good, 'cost'), Fastest: least(fine, 'secs'), Cheapest: least(fine, 'cost') } : {};
   return row('Test my AIs', t.on || t.spent != null ? about : `${about} ${t.models.length} AIs. Together at most ${usd(t.most) || '$0'}, usually far less.`,
-    el('div.stack', {}, ...(t.on || t.spent != null ? t.models.map(m => { const r = t.got[m]; return el('div.trial' + (r ? '.' + r.state : ''), {}, el('i', {}, r ? MARK[r.state] : ''), el('span', {}, modelName(m).replace(/^.*: /, ''), ...Object.entries(prize).filter(p => p[1] === m).map(p => el('b.prize', {}, p[0])), prize.Best !== m || S.model === m ? null : el('button.link', { onclick: () => { save({ model: m }); toast(modelName(m).replace(/^.*: /, '') + ' answers from now on'); } }, 'Use it'), el('small', {}, r ? [r.of > 1 ? `${r.pass} of ${r.of} tasks` : SAY[r.state], r.secs ? r.secs.toFixed(1) + ' s' : '', usd(r.cost), r.note].filter(Boolean).join(' · ') : 'Waiting'))); }) : []),
+    el('div.stack', {}, ...(t.on || t.spent != null ? t.models.map(m => { const r = t.got[m]; return el('div.trial' + (r ? '.' + r.state : ''), {}, el('i', {}, r ? MARK[r.state] : ''), el('span', {}, modelName(m).replace(/^.*: /, ''), ...Object.entries(prize).filter(p => p[1] === m).map(p => el('b.prize', {}, p[0])), prize.Best !== m || S.model === m ? null : el('button.link', { onclick: () => { save({ model: m }); toast(modelName(m).replace(/^.*: /, '') + ' answers from now on', 'good chat'); } }, 'Use it'), el('small', {}, r ? [r.of > 1 ? `${r.pass} of ${r.of} tasks` : SAY[r.state], r.secs ? r.secs.toFixed(1) + ' s' : '', usd(r.cost), r.note].filter(Boolean).join(' · ') : 'Waiting'))); }) : []),
       el('div.acts', {}, ...(t.on ? [el('button.btn', { onclick: () => post('trialStop') }, 'Stop')] : t.spent != null ? [el('small', {}, `Cost ${usd(t.spent) || 'nothing'}.`), el('button.btn', { onclick: () => { trial = null; post('trials'); } }, 'Test again')]
         : [c, el('button.btn.pri', { onclick: () => { trial.on = true; post('trial', { value: { limit: trialCap, models: t.models } }); drawSettings(); } }, 'Start the test'), el('button.btn', { onclick: () => { trial = null; drawSettings(); } }, 'Not now')]))));
 }
@@ -102,7 +102,7 @@ function drawSettings() {
     adv(row('Names under the tools', '', sw('barLabels', S.barLabels))),
     adv(row('Look at a tab by pointing at it', 'Shows a small picture of it, made on the spot and not kept. Visit once tabs are left out.', sw('previews', S.previews))),
     adv(row('Help with selected text', 'Selecting text on a page shows Explain, Translate and Ask. Nothing is sent until you press one.', sw('bubble', S.bubble))),
-    row('Tips', 'One short tip when a feature first becomes useful.', el('button.btn', { onclick: () => { const all = Object.fromEntries(Object.keys(S.seen || {}).map(k => [k, false])); hintedAt = 0; save({ tips: true, toured: false, seen: all }); toast('Tips will appear again'); } }, 'Show them again'), sw('tips', S.tips)),
+    row('Tips', 'One short tip when a feature first becomes useful.', el('button.btn', { onclick: () => { const all = Object.fromEntries(Object.keys(S.seen || {}).map(k => [k, false])); hintedAt = 0; save({ tips: true, toured: false, seen: all }); toast('Tips will appear again', 'good'); } }, 'Show them again'), sw('tips', S.tips)),
     el('h2', {}, 'AI permissions'),
     row('Approvals', 'Big actions are buying, sending, posting, deleting, submitting forms and passwords, and any button the browser can’t tell is harmless. Full control lets the AI do these without asking, except on bank and email sites, where it asks before every action, and in terminals, where it asks before any command that could change something.', choose('approval', [['sensitive', 'Ask before big actions'], ['all', 'Ask before every action'], ['none', 'Full control']])),
     row('Ask before sharing a site', 'The AI must get your OK for each site, and for each AI company, before content is sent. Everything sent is in the privacy ledger either way.', sw('askShare', S.askShare)),
@@ -147,8 +147,8 @@ function drawSettings() {
     row('Search engine', '', choose('search', [['duckduckgo', 'DuckDuckGo'], ['brave', 'Brave Search'], ['startpage', 'Startpage'], ['kagi', 'Kagi'], ['google', 'Google'], ['bing', 'Bing']])),
     row('Erase everything', 'Closes all tabs and forgets cookies, every chat, the ledger, sites visited once, what the start page learned and every kept sign-in. A recording is stopped and its file saved. Bookmarks and settings stay.', el('button.btn.danger', { onclick: erase }, 'Erase now')),
     el('h2', {}, 'Move to another Mac'), el('p', {}, 'A backup holds your bookmarks, settings, start page and saved computers, encrypted with a password you choose. It never holds your API key, sign-ins, tabs or chats. Without the password nobody can open it, not even you.'),
-    adv(row('Save a backup', 'At least 10 characters.', el('div.stack', {}, bkPw, bkPw2), el('button.btn', { onclick: () => { if (bkPw.value !== bkPw2.value) return toast('The two passwords are not the same'); if ([...bkPw.value].length < 10) return toast('Use a password of at least 10 characters'); post('backup', { text: bkPw.value }); bkPw.value = bkPw2.value = ''; } }, 'Save backup'))),
-    adv(row('Restore a backup', 'Adds its bookmarks and start page to yours and replaces your settings.', bkIn, el('button.btn', { onclick: () => bkIn.value ? bkFile.click() : toast('Write the password of the backup first') }, 'Choose file'), bkFile)),
+    adv(row('Save a backup', 'At least 10 characters.', el('div.stack', {}, bkPw, bkPw2), el('button.btn', { onclick: () => { if (bkPw.value !== bkPw2.value) return toast('The two passwords are not the same', 'need key'); if ([...bkPw.value].length < 10) return toast('Use a password of at least 10 characters', 'need key'); post('backup', { text: bkPw.value }); bkPw.value = bkPw2.value = ''; } }, 'Save backup'))),
+    adv(row('Restore a backup', 'Adds its bookmarks and start page to yours and replaces your settings.', bkIn, el('button.btn', { onclick: () => bkIn.value ? bkFile.click() : toast('Write the password of the backup first', 'need key') }, 'Choose file'), bkFile)),
     el('h2', {}, 'About'),
     row('Tour', 'The main features in six short steps.', el('button.btn', { onclick: () => show('tour') }, 'Show')),
     row('Kuwait Cocktail ' + version, upd || 'Checking asks GitHub for the newest version number.', upd && newVer ? el('button.btn.pri', { onclick: getUpdate }, 'Update') : el('button.btn', { onclick: askUpdate }, 'Check for updates')),
@@ -160,19 +160,19 @@ function drawSettings() {
 // Kept outside the page so that redrawing it does not lose what is being typed.
 const field1 = (label, type = 'password') => el('input', { type, placeholder: label, ariaLabel: label, autocomplete: 'off', spellcheck: false });
 const bkPw = field1('Password'), bkPw2 = field1('Same password again'), bkIn = field1('Password of the backup'), localAt = field1('127.0.0.1:11434', 'text'); let localMsg = '';
-const bkFile = el('input', { type: 'file', hidden: true, onchange: async () => { const f = bkFile.files[0]; bkFile.value = ''; if (!f) return; if (f.size > 64 << 20) return toast('This is not a backup'); toast('Opening the backup'); post('restore', { text: bkIn.value, value: await f.text() }); bkIn.value = ''; } });
+const bkFile = el('input', { type: 'file', hidden: true, onchange: async () => { const f = bkFile.files[0]; bkFile.value = ''; if (!f) return; if (f.size > 64 << 20) return toast('This is not a backup', 'bad'); toast('Opening the backup', 'wait'); post('restore', { text: bkIn.value, value: await f.text() }); bkIn.value = ''; } });
 let shield = { lists: [], allowed: [], ads: [], banners: [], plain: [], own: '', busy: false };
 const sw2 = (name, k, on) => el('input.sw', { type: 'checkbox', checked: on, ariaLabel: k, onchange: e => save({ [name]: { [k]: e.target.checked } }) });
 const ownBox = el('textarea', { rows: 4, cols: 26, spellcheck: false, ariaLabel: 'Your own block list', placeholder: 'example.com' });
-const ownFile = el('input', { type: 'file', hidden: true, onchange: async () => { const f = ownFile.files[0]; ownFile.value = ''; if (!f) return; if (f.size > 20 << 20) return toast('This file is too large'); ownBox.value = (ownBox.value.trim() + '\n' + await f.text()).trim() + '\n'; post('ownList', { text: ownBox.value }); } });
+const ownFile = el('input', { type: 'file', hidden: true, onchange: async () => { const f = ownFile.files[0]; ownFile.value = ''; if (!f) return; if (f.size > 20 << 20) return toast('This file is too large', 'bad'); ownBox.value = (ownBox.value.trim() + '\n' + await f.text()).trim() + '\n'; post('ownList', { text: ownBox.value }); } });
 let found = null, imported = '';
-const imFile = el('input', { type: 'file', accept: '.html,.htm,.plist,.json', hidden: true, onchange: () => { const f = imFile.files[0]; imFile.value = ''; if (!f) return; if (f.size > 64 << 20) return toast('This is not a bookmarks file'); const r = new FileReader(); r.onload = () => post('import', { value: r.result }); r.readAsDataURL(f); } });
-const askUpdate = () => { toast('Asking GitHub'); post('update'); };
+const imFile = el('input', { type: 'file', accept: '.html,.htm,.plist,.json', hidden: true, onchange: () => { const f = imFile.files[0]; imFile.value = ''; if (!f) return; if (f.size > 64 << 20) return toast('This is not a bookmarks file', 'bad'); const r = new FileReader(); r.onload = () => post('import', { value: r.result }); r.readAsDataURL(f); } });
+const askUpdate = () => { toast('Asking GitHub', 'wait update'); post('update'); };
 const getUpdate = () => post('updateGet');
 $('#upd').onclick = () => newVer ? getUpdate() : askUpdate();
 let version = '', upd = '', newVer = false, eraseArmed = 0, wipeArmed = 0;
-function wipe() { if (Date.now() - wipeArmed < 4000) { wipeArmed = 0; post('bookDelete'); } else { wipeArmed = Date.now(); toast('Press again to delete every bookmark and reminder'); } }
-function erase() { if (Date.now() - eraseArmed < 4000) { eraseArmed = 0; post('erase'); } else { eraseArmed = Date.now(); toast('Press again to close all tabs and erase this session'); } }
+function wipe() { if (Date.now() - wipeArmed < 4000) { wipeArmed = 0; post('bookDelete'); } else { wipeArmed = Date.now(); toast('Press again to delete every bookmark and reminder', 'need trash'); } }
+function erase() { if (Date.now() - eraseArmed < 4000) { eraseArmed = 0; post('erase'); } else { eraseArmed = Date.now(); toast('Press again to close all tabs and erase this session', 'need trash'); } }
 const folds = new Set(), when2 = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 function drawLedger() {
   const p = $('#ledger'), tot = ledger.reduce((a, e) => a + e.bytes, 0), cost = ledger.reduce((a, e) => a + e.cost, 0);
