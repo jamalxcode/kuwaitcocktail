@@ -244,7 +244,7 @@ Set `VERSION` in the `Makefile`, add the version to `CHANGELOG.md`, then run `ma
 
 ## Icons
 
-All icons in the browser are 3D scenes rendered on a Mac with `swift assets/icons/render.swift internal/ui/icons`. Run it again after changing the script.
+All icons in the browser are 3D scenes rendered on a Mac with `swift assets/icons/render.swift internal/ui/icons`. Run it again after changing the script. The app icon and logo come from `assets/logo/cocktail.webp`; `swift assets/logo/make.swift` makes every size.
 
 ## Terminal emulator
 

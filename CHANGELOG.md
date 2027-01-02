@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.2 – 2027-01-02
+
+- **A new icon and logo:** a fruit cocktail in a round glass. It is the app's icon, the logo on the start page and empty tabs, and the picture in the README.
+
 ## 0.15.1 – 2027-01-02
 
 - **Menus float and show where they came from.** Every menu, tip and tab preview has a clear edge and a deep shadow, opens right next to its button, and points at it with a small arrow. The button stays outlined while its menu is open. Menus may now lie over the assistant and the bars, so they no longer have to open away from their button.
