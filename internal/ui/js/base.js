@@ -31,6 +31,8 @@ function spread() {
   for (const h of taken.keys()) if (!open.has(h)) taken.delete(h);
   for (const h of open) if (!taken.has(h)) { const used = new Set(taken.values()); let n = hash(h); if (used.size < HUES.length) while (used.has(n)) n = (n + 1) % HUES.length; taken.set(h, n); }
 }
+let bigOn = false, edges = [], hauling = false; // one page fills the space; the borders between pages, and whether one is in hand
+const paneBars = new Map();
 let pics = {}; // host → its icon
 const fav = u => { const p = pics[host(u)]; return p ? el('span.fav.pic', { style: `background-image:url(${p})` }) : letter(u); };
 const letter = u => el('span.fav', { style: `background-color:${hue(u)}` }, (host(u)[0] || '•').toUpperCase());
@@ -63,21 +65,22 @@ function layout() {
       : { left: '8px', right: '8px', top: at === 'top' ? px(box.top - 3) : 'auto', bottom: at === 'bottom' ? px(box.bottom - 2) : 'auto', height: px(size - 2), width: 'auto' });
     box[at] += size;
   }
-  const edge = box.right, right = sideOpen ? edge + width + 24 : edge, split = !panel && panes.length > 1;
+  const edge = box.right, right = sideOpen ? edge + width + 24 : edge, split = !panel && (panes.length > 1 || bigOn);
   // The same sums as placeTabs in the native layer.
   const W = Math.max(0, innerWidth - box.left - right) + 8, H = Math.max(0, innerHeight - box.top - box.bottom) + 8;
-  const put = (e, p, by = 0) => { const x = Math.round(p.x * W), y = Math.round(p.y * H); Object.assign(e.style, { left: box.left + x - by + 'px', top: box.top + y - by + 'px', width: Math.max(0, Math.round((p.x + p.w) * W) - 8 - x) + 2 * by + 'px', height: Math.max(0, Math.round((p.y + p.h) * H) - 8 - y) + 2 * by + 'px', right: 'auto', bottom: 'auto' }); };
+  const put = (e, p, by = 0, bar = 0) => { const x = Math.round(p.x * W), y = Math.round(p.y * H) + bar; Object.assign(e.style, { left: box.left + x - by + 'px', top: box.top + y - by + 'px', width: Math.max(0, Math.round((p.x + p.w) * W) - 8 - x) + 2 * by + 'px', height: Math.max(0, Math.round((p.y + p.h) * H) - 8 - y) + 2 * by + 'px', right: 'auto', bottom: 'auto' }); };
   const all = { x: 0, y: 0, w: 1, h: 1 }, where = id => split ? panes.find(p => p.tab === id) : id === active ? all : null;
   area = new DOMRect(box.left, box.top, W - 8, H - 8);
   document.body.classList.toggle('split', split);
-  put($('#page'), where(active) || all); put($('#rim'), all); $('#rim').hidden = split; $('#rim').classList.toggle('dark', !!cur().term && !panel);
+  put($('#page'), where(active) || all, 0, where(active)?.bar); put($('#rim'), all); $('#rim').hidden = split; $('#rim').classList.toggle('dark', !!cur().term && !panel);
   const glow = busy && !panel && where(aiTab); $('#glow').hidden = !glow; if (glow) put($('#glow'), glow, 3);
   $('#panes').replaceChildren(...(split ? panes : []).map(p => {
     const t = tabs.find(t => t.id === p.tab) || {}, on = p.tab === active, blank = !on && !t.term && (!t.url || t.err);
     const e = el('div.pane' + (on ? '.on' : '') + (t.term ? '.dark' : ''), { style: `--c: ${t.url ? hue(t.url) : 'var(--accent)'}` }, blank ? el('button.rest', { onclick: () => post('activate', { tab: p.tab }) }, t.err ? null : el('img', { src: $('#home img').src, alt: '' }), el('span', { dir: 'auto' }, t.err ? 'This page didn’t load' : t.shows ? 'Downloads' : 'New tab')) : null);
-    put(e, p); return e;
+    put(e, p, 0, p.bar); return e;
   }));
-  for (const [id, t] of T) { const p = !panel && where(id); t.box.hidden = !p; if (p) put(t.box, p); }
+  drawPaneBars(split, put); drawEdges(split, box.left, box.top, W, H);
+  for (const [id, t] of T) { const p = !panel && where(id); t.box.hidden = !p; if (p) put(t.box, p, 0, p.bar); }
   $('#terms').hidden = ![...T.values()].some(t => !t.box.hidden);
   $('#viewb use').setAttribute('href', '#i-view-' + (S?.tabLayout || 'one'));
   $('#side').hidden = $('#grip').hidden = !sideOpen;

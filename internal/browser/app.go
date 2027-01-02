@@ -45,6 +45,12 @@ type tab struct {
 
 	Shows string `json:"shows"` // one of the browser's own pages: "loads" is the list of downloads
 
+	Stay  bool `json:"stay"`  // keeps its place among several on screen
+	Fit   bool `json:"fit"`   // made smaller until its whole width shows
+	Muted bool `json:"muted"` // without sound
+	Sound bool `json:"sound"` // plays some
+	spot  int  // the place it keeps
+
 	Once  bool   `json:"once"` // forget everything when this tab closes
 	Group string `json:"group"`
 	Win   int    `json:"-"`    // the window it is in
@@ -226,7 +232,8 @@ func (a *App) push() {
 				kept := a.stays[privacy.Site(t.web)] != nil
 				tabs[i].Entered, tabs[i].Kept, tabs[i].Unsaved = a.entered[t.container] && !t.Once && !kept, kept && !t.Once, kept && a.unsaved
 			}
-			all = append(all, state{w.id, map[string]any{"tabs": tabs, "active": w.active, "mark": a.mark(a.get(w.active)), "panes": a.viewsOf(w), "windows": len(a.wins)}})
+			views, edges := a.laidOut(w)
+			all = append(all, state{w.id, map[string]any{"big": a.isBig(w), "edges": edges, "tabs": tabs, "active": w.active, "mark": a.mark(a.get(w.active)), "panes": views, "windows": len(a.wins)}})
 		}
 		var names []string
 		at := 0
@@ -853,6 +860,10 @@ func (a *App) command(id int, cmd string) error {
 		a.show()
 		return nil
 	}
+	if strings.HasPrefix(cmd, "zoom") {
+		t.Fit = false // the user chose a size
+		a.push()
+	}
 	a.Host.Command(id, cmd)
 	return nil
 }
@@ -1031,7 +1042,7 @@ func (a *App) handle(win int, raw string) {
 	if t == nil {
 		t = a.get(a.active)
 	}
-	if t == nil || a.shieldCommand(t, c.Cmd, c.Text) || a.groupCommand(t, c.Cmd, c.Text, text(c.Value)) {
+	if t == nil || a.shieldCommand(t, c.Cmd, c.Text) || a.groupCommand(t, c.Cmd, c.Text, text(c.Value)) || a.paneCommand(t, c.Cmd, c.ID, c.Value) {
 		return
 	}
 	switch c.Cmd {

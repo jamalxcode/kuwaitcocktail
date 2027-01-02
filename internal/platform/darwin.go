@@ -264,9 +264,10 @@ func (cocoa) Show(win int, v []View, front int) {
 	C.kcShow(C.int(win), &n[0], C.int(len(v)), C.int(front), Gap)
 }
 func flat(v []View) []C.double {
-	n := make([]C.double, 0, len(v)*5+1)
+	n := make([]C.double, 0, len(v)*8+1)
+	is := map[bool]C.double{true: 1}
 	for _, p := range v {
-		n = append(n, C.double(p.Tab), C.double(p.X), C.double(p.Y), C.double(p.W), C.double(p.H))
+		n = append(n, C.double(p.Tab), C.double(p.X), C.double(p.Y), C.double(p.W), C.double(p.H), C.double(p.Bar), is[p.Fit], is[p.Mute])
 	}
 	return append(n, 0) // never empty
 }
@@ -341,6 +342,9 @@ func (cocoa) Screenshot(ctx context.Context, tab int) ([]byte, error) {
 
 // Press clicks at a point of the window the way the user would, for tests.
 func (cocoa) Press(x, y float64) { C.kcPress(C.double(x), C.double(y), 0) }
+func (cocoa) Drag(x, y, x2, y2 float64) {
+	C.kcDrag(C.double(x), C.double(y), C.double(x2), C.double(y2))
+}
 func (cocoa) PressCmd(x, y float64, shift bool) {
 	mods := 1 << 20
 	if shift {

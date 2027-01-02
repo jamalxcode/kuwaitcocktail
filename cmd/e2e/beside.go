@@ -53,10 +53,7 @@ func besideChecks(r *rig) {
 	// try presses at a point of the window and tells what opened where.
 	try := func(what, path string, x, y float64, shift bool) {
 		n := len(r.app.Agent.Browser.Tabs())
-		if !toFront() { // another program came in front; the key held, a click would not bring this one back
-			fmt.Println("     was not in front")
-			time.Sleep(500 * time.Millisecond)
-		}
+		ahead() // the key held, a click would not bring this window back
 		hand.PressCmd(x, y, shift)
 		got := ""
 		for range 30 {

@@ -16,6 +16,8 @@ type window struct {
 	active  int
 	panes   []int // tabs on screen, by place
 	front   int   // the one in use when they were last arranged
+	big     bool  // the one in use fills the area for now
+	sized   sizes // what the user made of the layout
 	overlay bool  // settings or ledger cover the page
 	popover bool  // a menu is open over the page
 	waiting bool  // restored from last time, not opened yet
@@ -104,7 +106,7 @@ func (a *App) detach(t *tab) {
 	case len(a.tabsOf(a.winOf(t))) < 2:
 		a.toUI("notice", "This is the only tab in this window")
 	default:
-		t.Group = ""
+		t.Group, t.Stay = "", false
 		a.newWindow(t)
 	}
 }

@@ -85,8 +85,22 @@ static int toFront(void) {
   });
   return was;
 }
+// muted counts the pages that WebKit keeps silent.
+static int mutedIn(NSView *v) {
+  int n = 0;
+  if ([v isKindOfClass:NSClassFromString(@"WKWebView")] && [v respondsToSelector:NSSelectorFromString(@"_mediaMutedState")])
+    n += ([[v valueForKey:@"_mediaMutedState"] intValue] & 1);
+  for (NSView *s in v.subviews) n += mutedIn(s);
+  return n;
+}
+static int muted(void) {
+  __block int n = 0;
+  dispatch_sync(dispatch_get_main_queue(), ^{ for (NSWindow *w in NSApp.windows) n += mutedIn(w.contentView); });
+  return n;
+}
 */
 import "C"
+import "time"
 import "os"
 
 func fillSheet(user, pass, pic string) int {
@@ -104,3 +118,16 @@ func cover(on bool) { C.cover(C.bool(on)) }
 
 // toFront makes the window the one in use, and tells whether it was.
 func toFront() bool { return C.toFront() != 0 }
+
+// muted counts the pages that WebKit keeps silent.
+func muted() int { return int(C.muted()) }
+
+// ahead waits until the window is in front; the other test windows get there now and then.
+func ahead() {
+	for range 10 {
+		if toFront() {
+			return
+		}
+		time.Sleep(300 * time.Millisecond)
+	}
+}

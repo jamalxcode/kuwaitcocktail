@@ -133,3 +133,61 @@ func TestUnknownArrangementIsRefused(t *testing.T) {
 		t.Fatal("must not fail")
 	}
 }
+
+func TestEdgesAndPlaces(t *testing.T) {
+	for _, how := range arrangements {
+		for n := 1; n <= maxPanes; n++ {
+			g := shape(how, n)
+			z := g.even()
+			_, l := g.place(z)
+			for i, e := range l { // wherever the edges are dragged, no hole and no page too small
+				z.drag(e.Line, e.Item, []float64{-1, 0.3, 0.9, 7}[i%4])
+			}
+			sum := 0.0
+			at, _ := g.place(z)
+			for _, r := range at {
+				sum += r.W * r.H
+				if r.W < 0.02 || r.H < 0.02 {
+					t.Error(how, n, "too small", r)
+				}
+			}
+			if math.Abs(sum-1) > 1e-9 {
+				t.Error(how, n, sum)
+			}
+			z.drag(99, 3, 0.5)
+			z.drag(-4, 0, 0.5)
+			z.drag(0, 99, 0.5)
+		}
+	}
+	a, _ := bookApp(t, box{})
+	a.tabs = nil
+	for i := 1; i <= 5; i++ {
+		a.tabs = append(a.tabs, &tab{Win: 1, ID: i})
+	}
+	a.active, a.nextTab, a.panes = 1, 5, nil
+	is := func(what string, want ...int) {
+		t.Helper()
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if !slices.Equal(a.panes, want) {
+			t.Fatal(what, a.panes, want)
+		}
+	}
+	a.HandleUI(`{"cmd":"arrange","text":"grid"}`)
+	a.HandleUI(`{"cmd":"paneStay","tab":3}`)
+	a.HandleUI(`{"cmd":"close","tab":1}`)
+	is("the third stays third", 2, 4, 3, 5)
+	a.HandleUI(`{"cmd":"paneSwap","tab":2,"id":3}`)
+	is("and cannot be moved", 2, 4, 3, 5)
+	a.HandleUI(`{"cmd":"paneSwap","tab":2,"id":5}`)
+	is("others can", 5, 4, 3, 2)
+	a.HandleUI(`{"cmd":"paneBig","tab":4}`)
+	a.mu.Lock()
+	v, n := a.views(), len(a.panes)
+	a.mu.Unlock()
+	if len(v) != 1 || v[0].Tab != 4 || v[0].W != 1 || n != 4 {
+		t.Fatal("big", v, n)
+	}
+	a.HandleUI(`{"cmd":"paneBig","tab":4}`)
+	is("back as before", 5, 4, 3, 2)
+}

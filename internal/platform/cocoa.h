@@ -52,6 +52,7 @@ void kcFrames(int tab, int token);
 void kcShot(int tab, int token);
 void kcMouse(int tab, double x, double y, int clicks);
 void kcPress(double x, double y, int mods);
+void kcDrag(double x, double y, double x2, double y2);
 void kcHover(int tab, double x, double y);
 void kcKey(int tab, const char *chars, int code, int mods);
 void kcDialog(int tab, bool accept, const char *text);

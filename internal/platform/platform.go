@@ -86,6 +86,9 @@ type Rect struct {
 type View struct {
 	Tab int `json:"tab"`
 	Rect
+	Bar  float64 `json:"bar"` // points left free at the top
+	Fit  bool    `json:"-"`   // zoom out until the whole width shows
+	Mute bool    `json:"-"`
 }
 
 const Gap = 8

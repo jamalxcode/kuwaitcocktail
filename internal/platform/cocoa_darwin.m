@@ -155,6 +155,9 @@ static void placeTabs(Win *w);
 @property NSTimeInterval popped;  // when it last opened a window
 @property NSTimeInterval besideAt; // a command-click on something that is not a link
 @property BOOL besideFront;
+@property CGFloat bar;             // points over the page that belong to the interface
+@property BOOL fit, quiet;         // zoomed out to its whole width; without sound
+@property CGFloat own;             // the zoom it had before
 @property(copy) NSString *without; // blockers the user lifted for this site
 @property BOOL capture;           // what the page feeds its player is being saved
 @property(strong) NSAlert *alert;
@@ -235,6 +238,7 @@ static void watchLoads(void) {
 @interface WKWebView (Safari)
 - (void)_setWindowOcclusionDetectionEnabled:(BOOL)on;
 - (BOOL)_isPlayingAudio;
+- (void)_setPageMuted:(NSUInteger)what;
 @end
 static const NSUInteger fingerprintNoise = 1 << 6; // noise in drawings and sound, and no screen size
 
@@ -358,7 +362,8 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
 }
 
 - (void)observeValueForKeyPath:(NSString *)k ofObject:(id)o change:(NSDictionary *)c context:(void *)x {
-  if (![k isEqual:sounding]) return [self state];
+  [self state];
+  if (![k isEqual:sounding]) return;
   [_wv _setWindowOcclusionDetectionEnabled:![_wv _isPlayingAudio]];
   // WebKit looks again only when it hears that the window was covered or uncovered.
   if (_wv.window) [NSNotificationCenter.defaultCenter postNotificationName:NSWindowDidChangeOcclusionStateNotification object:_wv.window];
@@ -376,6 +381,7 @@ static BOOL sameOrigin(NSURL *a, NSURL *b) {
     @"back" : @(_wv.canGoBack),
     @"forward" : @(_wv.canGoForward),
     @"secure" : @(_wv.hasOnlySecureContent),
+    @"sound" : (canKeepDrawing() && [_wv _isPlayingAudio]) ? @YES : @NO,
   });
 }
 
@@ -1607,6 +1613,11 @@ void kcText(const char *name, const void *data, long n, int token) {
     reply(token, J(@{@"text" : a.string, @"pages" : @0}), nil);
   });
 }
+static void hush(Tab *t, BOOL on) {
+  if (t.quiet == on || ![t.wv respondsToSelector:@selector(_setPageMuted:)]) return;
+  t.quiet = on;
+  [t.wv _setPageMuted:on ? 1 : 0]; // what the page plays, not the microphone
+}
 static void placeTabs(Win *w) {
   NSSize s = w.stage.bounds.size;
   for (NSNumber *k in tabs) {
@@ -1617,12 +1628,22 @@ static void placeTabs(Win *w) {
     // Whole points, so that neighbours and text stay sharp.
     CGFloat x = round(r.origin.x * (s.width + w.gap)), y = round(r.origin.y * (s.height + w.gap));
     NSRect f = NSMakeRect(x, y, MAX(0, round(NSMaxX(r) * (s.width + w.gap)) - w.gap - x), MAX(0, round(NSMaxY(r) * (s.height + w.gap)) - w.gap - y));
+    CGFloat bar = v ? MIN(tabs[k].bar, f.size.height) : 0;
+    f.origin.y += bar;
+    f.size.height -= bar;
     if (!NSEqualRects(p.frame, f)) p.frame = f;
+    if (!v || !tabs[k].fit || f.size.width < 1) continue;
+    CGFloat z = MAX(0.25, MIN(1, f.size.width / MIN(1200, s.width))); // as wide inside as in a window of its own
+    if (fabs(tabs[k].wv.pageZoom - z) > 0.004) tabs[k].wv.pageZoom = z;
   }
 }
 void kcShow(int win, const double *v, int n, int f, double gap) {
   NSMutableDictionary *at = [NSMutableDictionary new];
-  for (int i = 0; i < n; i++, v += 5) at[@((int)v[0])] = [NSValue valueWithRect:NSMakeRect(v[1], v[2], v[3], v[4])];
+  NSMutableDictionary<NSNumber *, NSArray *> *how = [NSMutableDictionary new];
+  for (int i = 0; i < n; i++, v += 8) {
+    at[@((int)v[0])] = [NSValue valueWithRect:NSMakeRect(v[1], v[2], v[3], v[4])];
+    how[@((int)v[0])] = @[ @(v[5]), @(v[6] != 0), @(v[7] != 0) ];
+  }
   onMain(^{
     Win *w = wins[@(win)];
     if (!w) return;
@@ -1634,6 +1655,17 @@ void kcShow(int win, const double *v, int n, int f, double gap) {
       if (tabs[k] && tabs[k].pane.superview != w.stage) [w.stage addSubview:tabs[k].pane]; // came from another window
     for (NSNumber *k in tabs)
       if (tabs[k].pane.superview == w.stage) tabs[k].pane.hidden = at[k] == nil;
+    for (NSNumber *k in how) {
+      Tab *t = tabs[k];
+      if (!t) continue;
+      t.bar = [how[k][0] doubleValue];
+      hush(t, [how[k][2] boolValue]);
+      BOOL fit = [how[k][1] boolValue];
+      if (fit == t.fit) continue;
+      if (fit) t.own = t.wv.pageZoom;
+      else t.wv.pageZoom = t.own;
+      t.fit = fit;
+    }
     placeTabs(w);
     NSView *to = at[@(f)] ? tabs[@(f)].wv : nil, *now = [w.win.firstResponder isKindOfClass:NSView.class] ? (NSView *)w.win.firstResponder : nil;
     if (!to) to = w.ui;
@@ -1642,13 +1674,13 @@ void kcShow(int win, const double *v, int n, int f, double gap) {
 }
 void kcTile(const double *v, int n) {
   NSMutableArray *l = [NSMutableArray new];
-  for (int i = 0; i < n * 5; i++) [l addObject:@(v[i])];
+  for (int i = 0; i < n * 8; i++) [l addObject:@(v[i])];
   onMain(^{
     NSRect s = (keyWin().win.screen ?: NSScreen.mainScreen).visibleFrame;
     for (int i = 0; i < n; i++) {
-      NSWindow *w = wins[l[i * 5]].win;
+      NSWindow *w = wins[l[i * 8]].win;
       if (!w || (w.styleMask & NSWindowStyleMaskFullScreen)) continue;
-      double x = [l[i * 5 + 1] doubleValue], y = [l[i * 5 + 2] doubleValue], wd = [l[i * 5 + 3] doubleValue], h = [l[i * 5 + 4] doubleValue];
+      double x = [l[i * 8 + 1] doubleValue], y = [l[i * 8 + 2] doubleValue], wd = [l[i * 8 + 3] doubleValue], h = [l[i * 8 + 4] doubleValue];
       if (w.miniaturized) [w deminiaturize:nil];
       if (w.zoomed) [w zoom:nil];
       [w setFrame:NSIntegralRect(NSMakeRect(s.origin.x + x * s.size.width, s.origin.y + (1 - y - h) * s.size.height, wd * s.size.width, h * s.size.height)) display:YES animate:!NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion];
@@ -1742,6 +1774,8 @@ void kcCommand(int tab, const char *name) {
   NSString *n = S(name);
   onMain(^{
     WKWebView *w = tabs[@(tab)].wv;
+    if ([n hasPrefix:@"zoom"]) tabs[@(tab)].fit = NO;
+    if ([n hasSuffix:@"mute"]) return hush(tabs[@(tab)], [n isEqual:@"mute"]);
     if ([n isEqual:@"back"]) [w goBack];
     else if ([n isEqual:@"forward"]) [w goForward];
     else if ([n isEqual:@"reload"]) [w reload];
@@ -2064,6 +2098,20 @@ void kcPress(double x, double y, int mods) {
                                          timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:win.windowNumber context:nil eventNumber:0 clickCount:1 pressure:!i]
                atStart:NO];
   });
+}
+// kcDrag presses at one point, moves to another and lets go, for tests.
+void kcDrag(double x, double y, double x2, double y2) {
+  const int steps = 12;
+  for (int i = 0; i <= steps + 1; i++)
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, i * 25 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+      NSWindow *win = keyWin().win;
+      double f = MIN(1, (double)i / steps);
+      NSPoint p = NSMakePoint(x + (x2 - x) * f, win.contentView.bounds.size.height - (y + (y2 - y) * f));
+      NSEventType t = i == 0 ? NSEventTypeLeftMouseDown : i > steps ? NSEventTypeLeftMouseUp : NSEventTypeLeftMouseDragged;
+      [NSApp postEvent:[NSEvent mouseEventWithType:t location:p modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+                                      windowNumber:win.windowNumber context:nil eventNumber:0 clickCount:1 pressure:i <= steps]
+               atStart:NO];
+    });
 }
 // kcHover moves the pointer over a point of a page, for tests. A page in a window that is
 // not in front only hears of it with the button down.

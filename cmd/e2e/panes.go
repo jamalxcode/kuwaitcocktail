@@ -1,0 +1,174 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"time"
+)
+
+// panesChecks uses the bar over each page with the mouse, as a person would.
+func panesChecks(r *rig) {
+	film, _ := os.ReadFile(os.Getenv("KC_VIDEO"))
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+		if strings.HasSuffix(q.URL.Path, ".mp4") {
+			w.Header().Set("Content-Type", "video/mp4")
+			http.ServeContent(w, q, "a.mp4", time.Time{}, strings.NewReader(string(film)))
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		n := q.URL.Path[1:]
+		io.WriteString(w, "<title>Page "+n+"</title><body style='background:#eef;font:20px system-ui'><h1>Page "+n+"</h1><p>Some words to fill the page with, and a few more after that.</p>")
+		if n == "b" {
+			io.WriteString(w, "<video src=a.mp4 loop playsinline width=200></video>")
+		}
+	}))
+	defer srv.Close()
+	hand := r.host.(interface {
+		Press(x, y float64)
+		Drag(x, y, x2, y2 float64)
+	})
+	wait := func(ms int) { time.Sleep(time.Duration(ms) * time.Millisecond) }
+	until := func(js string) bool {
+		for range 40 {
+			if r.peek("!!("+js+")") == "true" {
+				return true
+			}
+			wait(60)
+		}
+		return false
+	}
+	point := func(js string) (x, y float64) { // the middle of something in the interface
+		var p [2]float64
+		json.Unmarshal([]byte(r.peek("(() => { const b = ("+js+").getBoundingClientRect(); return JSON.stringify([b.left + b.width / 2, b.top + b.height / 2]) })()")), &p)
+		return p[0], p[1]
+	}
+	drag := func(x, y, x2, y2 float64) {
+		ahead()
+		hand.Drag(x, y, x2, y2)
+		wait(600)
+	}
+	press := func(js string) {
+		ahead()
+		x, y := point(js)
+		hand.Press(x, y)
+		wait(350)
+	}
+	page := func(id int, js string) string {
+		s, err := r.host.RunScript(ctxFor(4), id, "return "+js)
+		if err != nil {
+			return err.Error()
+		}
+		return s
+	}
+	cover(false)
+	r.ui("go", "text", srv.URL+"/a")
+	wait(900)
+	ids := map[string]int{"a": r.front().ID}
+	for _, n := range []string{"b", "c", "d"} {
+		r.app.Agent.Browser.Open(srv.URL+"/"+n, false)
+		wait(300)
+		for _, t := range r.app.Agent.Browser.Tabs() {
+			if strings.HasSuffix(t.URL, "/"+n) {
+				ids[n] = t.ID
+			}
+		}
+	}
+	check(r.peek("document.querySelectorAll('.pbar').length") == "0", "one page alone has no bar")
+	r.host.EvalUI("toggleSide(false); post('arrange', { text: 'grid' })")
+	check(until("document.querySelectorAll('.pbar').length === 4 && edges.length === 3"), "each of four pages has a bar", r.peek("JSON.stringify([panes, edges])"))
+	wait(900)
+	bar := func(n, b string) string { return fmt.Sprintf("paneBars.get(%d).%s", ids[n], b) }
+	check(r.peek("[...paneBars.values()].map(b => b.name.textContent).sort().join()") == "Page a,Page b,Page c,Page d", "with its name", r.peek("[...paneBars.values()].map(b => b.name.textContent).join()"))
+	shot(r.host, 0, r.out+"/panes-bars.jpg")
+	tall := page(ids["a"], "innerHeight")
+	check(r.peek(fmt.Sprintf("Math.abs($('#panes').children[0].offsetHeight - %s) < 2", tall)) == "true", "the page begins under its bar", tall, r.peek("$('#panes').children[0].offsetHeight"))
+
+	order := func() string { return r.peek("panes.map(p => tabOf(p.tab).title.slice(-1)).join('')") }
+	x, y := point(bar("a", "name"))
+	x2, y2 := point(bar("d", "name"))
+	drag(x, y, x2, y2+60) // ends over the page itself
+	check(until("panes.map(p => tabOf(p.tab).title.slice(-1)).join('') === 'dbca'"), "a page dragged onto another changes places with it", order())
+	check(r.peek("tabs.map(t => t.title.slice(-1)).join('')") == "dbca", "in the tab bar too", r.peek("tabs.map(t => t.title).join()"))
+
+	was := page(ids["d"], "innerWidth")
+	wait(300)
+	x, y = point("[...document.querySelectorAll('.edge')].find(e => !e.d.down)")
+	drag(x, y, x+120, y)
+	wait(600)
+	now := page(ids["d"], "innerWidth")
+	var w0, w1 float64
+	fmt.Sscan(was, &w0)
+	fmt.Sscan(now, &w1)
+	check(w1 > w0+100 && w1 < w0+140, "an edge can be dragged", was, now)
+	x, y = point("[...document.querySelectorAll('.edge')].find(e => e.d.down)")
+	drag(x, y, x, y-80)
+	check(until("panes[0].h < .47 && panes[2].h > .53"), "up and down as well", r.peek("JSON.stringify(panes)"))
+	wait(500)
+	shot(r.host, 0, r.out+"/panes-sized.jpg")
+	r.host.EvalUI("document.querySelector('.edge').dispatchEvent(new MouseEvent('dblclick'))")
+	check(until("panes.every(p => p.w === .5 && p.h === .5)"), "a double-click makes all the same", r.peek("JSON.stringify(panes)"))
+
+	press(bar("c", "at.big"))
+	check(until("bigOn && panes.length === 1 && active === "+fmt.Sprint(ids["c"])), "one page can fill the space", r.peek("JSON.stringify(panes)"))
+	wait(300)
+	shot(r.host, 0, r.out+"/panes-big.jpg")
+	press(bar("c", "at.big"))
+	check(until("!bigOn && panes.length === 4"), "and go back", r.peek("JSON.stringify(panes)"))
+
+	width := page(ids["a"], "innerWidth")
+	press(bar("a", "at.more"))
+	r.host.EvalUI("[...document.querySelectorAll('#pop button')].find(b => b.textContent === 'Fit to box').click()")
+	wait(600)
+	fit := page(ids["a"], "innerWidth")
+	fmt.Sscan(width, &w0)
+	fmt.Sscan(fit, &w1)
+	check(w1 > w0*1.5 && r.peek(fmt.Sprintf("tabOf(%d).fit", ids["a"])) == "true", "a page is made smaller until its full width shows", width, fit)
+	shot(r.host, 0, r.out+"/panes-fit.jpg")
+	r.ui("paneFit", "tab", ids["a"])
+	wait(400)
+	check(page(ids["a"], "innerWidth") == width, "and as it was again", page(ids["a"], "innerWidth"))
+
+	r.ui("paneStay", "tab", ids["b"])
+	until(fmt.Sprintf("tabOf(%d).stay", ids["b"]))
+	r.ui("paneSwap", "tab", ids["d"], "id", ids["b"])
+	wait(300)
+	check(order() == "dbca", "one kept in place does not move", order())
+	r.ui("close", "tab", ids["d"])
+	check(until("panes.length === 3") && r.peek("tabOf(panes[1].tab).title") == "Page b", "also when the one before it closes", order())
+	r.ui("paneStay", "tab", ids["b"])
+
+	page(ids["b"], "(document.querySelector('video').volume = .001, document.querySelector('video').play(), 1)")
+	check(until("tabOf("+fmt.Sprint(ids["b"])+").sound && !"+bar("b", "at.sound.hidden")), "a page with sound has a loudspeaker", page(ids["b"], "JSON.stringify([document.querySelector('video').paused, document.querySelector('video').currentTime, document.querySelector('video').muted, document.querySelector('video').error?.message, document.visibilityState])"), r.peek("JSON.stringify(tabOf("+fmt.Sprint(ids["b"])+"))"))
+	press(bar("b", "at.sound"))
+	check(until("tabOf("+fmt.Sprint(ids["b"])+").muted") && muted() == 1, "which silences that page only", muted())
+	press(bar("b", "at.sound"))
+	check(until("!tabOf("+fmt.Sprint(ids["b"])+").muted") && muted() == 0, "and back", muted())
+	page(ids["b"], "(document.querySelector('video').pause(), 1)")
+
+	page(ids["a"], "(window.mark = 1)")
+	press(bar("a", "at.re"))
+	wait(600)
+	check(page(ids["a"], "typeof window.mark") == `"undefined"`, "a page is loaded again from its bar")
+	r.host.Navigate(ids["a"], srv.URL+"/e")
+	check(until("tabOf("+fmt.Sprint(ids["a"])+").title === 'Page e'"), "it goes on")
+	press(bar("a", "at.back"))
+	check(until("tabOf("+fmt.Sprint(ids["a"])+").title === 'Page a'"), "and back from its bar")
+
+	press(bar("c", "at.x"))
+	check(until("panes.length === 2"), "a page is closed from its bar", order())
+	press(bar("b", "at.window"))
+	check(until("winsOpen === 2"), "and opened in a window of its own")
+	wait(500)
+	n := 0
+	for _, t := range r.app.Agent.Browser.Tabs() {
+		if t.ID == ids["b"] {
+			n++
+		}
+	}
+	check(n == 1, "with the page it had", n)
+}

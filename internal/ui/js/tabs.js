@@ -4,7 +4,7 @@ const twin = t => t.title && tabs.some(x => x !== t && x.title === t.title && ho
 const folded = new Set(), tint = g => HUES[hash(g)];
 function tabMenu(t, e) {
   const at = spotOf(e), put = g => post('group', { tab: t.id, text: g }), all = [...new Set(tabs.map(x => x.group).filter(Boolean))], others = tabs.some(x => x !== t && !x.pin && !x.term);
-  pop(at, [t.url && item('re', 'Reload', () => post('nav', { tab: t.id, text: 'reload' }), t.id === active ? '⌘R' : ''), t.url && item('copy', 'Duplicate', () => post('dup', { tab: t.id })), item('pin', t.pin ? 'Unpin' : 'Pin', () => post('pin', { tab: t.id })), el('hr'),
+  pop(at, [t.url && item('re', 'Reload', () => post('nav', { tab: t.id, text: 'reload' }), t.id === active ? '⌘R' : ''), t.url && item('copy', 'Duplicate', () => post('dup', { tab: t.id })), item('pin', t.pin ? 'Unpin' : 'Pin', () => post('pin', { tab: t.id })), t.url && item(t.muted ? 'ok' : 'no', 'Mute', () => post('paneMute', { tab: t.id })), el('hr'),
     ...all.filter(g => g !== t.group).map(g => item('folder', 'Add to ' + g, () => put(g))), item('folder', 'Put in a new group', () => pop(at, [asks('Group name', '', put)])), t.group && item('undo', 'Take out of ' + t.group, () => put('')),
     item('view-cols', 'Group tabs by website', () => post('groupSites', { tab: t.id })), item('window', 'Move to a new window', () => post('detach', { tab: t.id })), el('hr'),
     item('undo', 'Reopen closed tab', () => post('reopen'), '⇧⌘T'), others && item('no', 'Close other tabs', () => post('closeOthers', { tab: t.id })), item('x', 'Close', () => post('close', { tab: t.id }), t.id === active ? '⌘W' : '')], 270);

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.18.0 – 2027-01-02
+
+- **Every page in a grid, columns or rows has its own small bar** with its name, back, reload, open in a new window, make big and close.
+- **Drag a page onto another** by its bar to swap them, and **drag the gaps** to make one larger. Double-click a gap to make all the same.
+- **Fit to box** shrinks a page until its full width shows.
+- **Keep in place** holds a page where it is.
+- **Mute one page** with the loudspeaker on its bar, or any tab from its menu.
+
 ## 0.17.5 – 2027-01-02
 
 - **Downloads open in a tab of their own** when one starts, torrents and saved videos too. It shows the percentage, speed and time left, and says so when nothing is coming in. The tab itself shows the percentage and when everything is done, so you see it from any page. *Settings → Show downloads in a tab* turns this off.
