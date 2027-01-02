@@ -28,20 +28,85 @@ type terminals struct {
 
 type session struct {
 	platform.Terminal
-	argv []string
-	win  int         // whose interface draws it
-	in   chan string // what the user types
-	gate *sync.Cond  // guards the fields below
-	sent int         // bytes the interface has not drawn yet
-	last time.Time   // of output
-	over bool
-	warn bool // told that something is still running
+	argv       []string
+	win        int        // whose interface draws it
+	in         *typed     // what the user types
+	cols, rows int        // as drawn, 0 if not yet; guarded by App.mu
+	gate       *sync.Cond // guards the fields below
+	sent       int        // bytes the interface has not drawn yet
+	last       time.Time  // of output
+	over       bool
+	warn       bool // told that something is still running
 }
 
 // computer is one the user saved.
 type computer struct {
 	Name string `json:"name"`
 	Addr string `json:"addr"` // user@host or user@host:port
+}
+
+// typed waits until the program reads it. Nothing is left out on the way: when too much
+// has gathered, nothing more is taken until all of it has been read.
+type typed struct {
+	mu   sync.Mutex
+	more *sync.Cond
+	l    []string
+	size int
+	full bool
+	shut bool
+}
+
+const maxTyped = 8 << 20 // bytes waiting
+
+func newTyped() *typed {
+	q := &typed{}
+	q.more = sync.NewCond(&q.mu)
+	return q
+}
+
+// put reports whether s will arrive, and whether that is the first refusal.
+func (q *typed) put(s string) (ok, first bool) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.shut {
+		return false, false
+	}
+	if q.full || q.size+len(s) > maxTyped {
+		first, q.full = !q.full, true
+		if len(q.l) == 0 {
+			q.full = false // one piece that is too large by itself
+		}
+		return false, first
+	}
+	q.l, q.size = append(q.l, s), q.size+len(s)
+	q.more.Signal()
+	return true, false
+}
+
+// take waits for the next piece; false when the terminal is closed.
+func (q *typed) take() (string, bool) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	for len(q.l) == 0 && !q.shut {
+		q.more.Wait()
+	}
+	if q.shut {
+		return "", false
+	}
+	s := q.l[0]
+	q.l[0] = ""
+	q.l, q.size = q.l[1:], q.size-len(s)
+	if len(q.l) == 0 {
+		q.l, q.full = nil, false
+	}
+	return s, true
+}
+
+func (q *typed) close() {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.shut, q.l = true, nil
+	q.more.Broadcast()
 }
 
 const computersName = "computers"
@@ -88,17 +153,15 @@ func (a *App) saveComputers() { // call with mu held
 	})
 }
 
-// openTerm opens a terminal tab: on this Mac, or on a saved or given computer.
-// Call with mu held.
-func (a *App) openTerm(where string) (*tab, error) {
+// openTerm opens a terminal tab: on this Mac, or on a saved or given computer. With exact,
+// where is an address, even if another computer is called that. Call with mu held.
+func (a *App) openTerm(where string, exact bool) (*tab, error) {
 	where = strings.TrimSpace(where)
 	var argv []string
 	t := &tab{Term: "this Mac", Title: "Terminal"}
 	if where != "" {
-		for _, c := range a.computers {
-			if strings.EqualFold(c.Name, where) {
-				where = c.Addr
-			}
+		if i := slices.IndexFunc(a.computers, func(c computer) bool { return strings.EqualFold(c.Name, where) }); i >= 0 && !exact {
+			where = a.computers[i].Addr // once: an address can be another one's name
 		}
 		var err error
 		if argv, _, err = sshArgs(where); err != nil {
@@ -123,7 +186,7 @@ func (a *App) openTerm(where string) (*tab, error) {
 	}
 	a.nextTab++
 	t.ID = a.nextTab
-	s := &session{Terminal: p, argv: argv, win: win, in: make(chan string, 1024), gate: sync.NewCond(new(sync.Mutex)), last: time.Now()}
+	s := &session{Terminal: p, argv: argv, win: win, in: newTyped(), gate: sync.NewCond(new(sync.Mutex)), last: time.Now()}
 	a.terms[t.ID] = s
 	a.insert(t, a.active)
 	a.active, a.overlay = t.ID, false
@@ -131,7 +194,7 @@ func (a *App) openTerm(where string) (*tab, error) {
 	a.show()
 	go a.pump(t.ID, s, p)
 	go func() {
-		for k := range s.in {
+		for k, ok := s.in.take(); ok; k, ok = s.in.take() {
 			a.sendKeys(t.ID, k)
 		}
 	}()
@@ -170,7 +233,7 @@ func (a *App) pump(id int, s *session, p platform.Terminal) {
 func (a *App) closeTerm(id int) {
 	if s := a.terms[id]; s != nil {
 		delete(a.terms, id)
-		close(s.in)
+		s.in.close()
 		s.gate.L.Lock()
 		s.over = true
 		s.gate.Broadcast()
@@ -221,6 +284,9 @@ func (a *App) sendKeys(id int, keys string) error {
 		return nil
 	}
 	a.terms[id] = n
+	if n.cols, n.rows = s.cols, s.rows; n.cols > 0 { // the interface only tells of changes
+		n.Resize(n.cols, n.rows)
+	}
 	a.mu.Unlock()
 	a.toWin(s.win, "term", map[string]any{"tab": id, "again": true})
 	go a.pump(id, n, p)
@@ -235,14 +301,9 @@ func (a *App) termCommand(cmd string, id, n int, text string, value json.RawMess
 	switch cmd {
 	case "termIn":
 		if s != nil {
-			a.mu.Lock()
-			if a.terms[id] != nil { // a program that does not read must not hold up the browser
-				select {
-				case a.terms[id].in <- text:
-				default:
-				}
+			if _, first := s.in.put(text); first { // a program that does not read must not hold up the browser
+				a.toWin(s.win, "notice", "This program is not reading what you type. The last part was left out, and so is what you type until it catches up")
 			}
-			a.mu.Unlock()
 		}
 	case "termAck":
 		if s != nil {
@@ -254,7 +315,12 @@ func (a *App) termCommand(cmd string, id, n int, text string, value json.RawMess
 	case "termSize":
 		var v struct{ Cols, Rows int }
 		if json.Unmarshal(value, &v) == nil && s != nil && v.Cols > 1 && v.Rows > 1 && v.Cols < 1000 && v.Rows < 1000 {
-			s.Resize(v.Cols, v.Rows)
+			a.mu.Lock()
+			if s = a.terms[id]; s != nil {
+				s.cols, s.rows = v.Cols, v.Rows
+				s.Resize(v.Cols, v.Rows)
+			}
+			a.mu.Unlock()
 		}
 	case "termText":
 		a.readMu.Lock()
@@ -290,7 +356,7 @@ func (a *App) termCommand(cmd string, id, n int, text string, value json.RawMess
 		defer a.mu.Unlock()
 		switch cmd {
 		case "term":
-			if _, err := a.openTerm(text); err != nil {
+			if _, err := a.openTerm(text, string(value) == `"address"`); err != nil {
 				a.toUI("notice", "The terminal could not be opened: "+err.Error())
 			}
 			return true
@@ -319,7 +385,7 @@ func (a *App) termCommand(cmd string, id, n int, text string, value json.RawMess
 func (c control) OpenTerminal(computer string) (int, error) {
 	c.a.mu.Lock()
 	defer c.a.mu.Unlock()
-	t, err := c.a.openTerm(computer)
+	t, err := c.a.openTerm(computer, false)
 	if err != nil {
 		return 0, err
 	}

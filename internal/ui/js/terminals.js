@@ -1,5 +1,5 @@
 // ---- terminals
-const T = new Map();
+const T = new Map(), shutTerms = new Set();
 let computers = [], near = null, nearAt = 0;
 // Listening for announcements starts by itself; trying every address needs a press.
 function scan(every) { if (near === 'busy') return; near = 'busy'; nearAt = Date.now(); post('nearby', { text: every ? 'every' : '' }); drawRemote(); }
@@ -51,14 +51,14 @@ function termText(t, what) {
 }
 function drawRemote() {
   const addr = el('input', { placeholder: 'user@computer', 'aria-label': 'Computer address', autocomplete: 'off', spellcheck: false }), name = el('input', { placeholder: 'Name, to save it', 'aria-label': 'Name', autocomplete: 'off' });
-  const go = () => { const a = addr.value.trim(); if (!a) return addr.focus(); if (name.value.trim()) post('computerSave', { value: { addr: a, name: name.value } }); post('term', { text: a }); };
+  const go = () => { const a = addr.value.trim(); if (!a) return addr.focus(); if (name.value.trim()) post('computerSave', { value: { addr: a, name: name.value } }); post('term', { text: a, value: name.value.trim() ? 'address' : null }); };
   addr.onkeydown = name.onkeydown = e => { if (e.key === 'Enter') go(); };
   const screen = a => el('button.btn', { title: 'Opens the Screen Sharing app', onclick: () => post('screen', { text: a }) }, 'See screen');
   $('#remote').replaceChildren(
     el('header', {}, el('h1', {}, 'Remote computers'), el('button.btn', { onclick: () => show('remote') }, 'Done')),
     el('p', {}, 'Open a terminal on another Mac, Windows PC or Linux computer. The connection is encrypted and goes straight to that computer. You type its password in the terminal; it is never saved or shown to the AI.'),
     el('div.join', {}, addr, name, el('button.btn.pri', { onclick: go }, 'Connect')),
-    ...(computers.length ? [el('h2', {}, 'Saved'), ...computers.map(c => row(c.name, c.addr, el('button.btn.pri', { onclick: () => post('term', { text: c.addr }) }, 'Connect'), screen(c.addr), el('button.btn.danger', { onclick: () => post('computerDelete', { text: c.addr }) }, 'Remove')))] : []),
+    ...(computers.length ? [el('h2', {}, 'Saved'), ...computers.map(c => row(c.name, c.addr, el('button.btn.pri', { onclick: () => post('term', { text: c.addr, value: 'address' }) }, 'Connect'), screen(c.addr), el('button.btn.danger', { onclick: () => post('computerDelete', { text: c.addr }) }, 'Remove')))] : []),
     el('h2', {}, 'Nearby'),
     row('Computers on your Wi-Fi or cable', near === 'busy' ? 'Looking…' : near?.error ? near.error : near && !near.list.length ? 'None found. Check that sharing is turned on there, see below.' : `${near?.list.length || 0} found.`, el('button.btn', { disabled: near === 'busy', title: 'Tries every address on your own network. Finds PCs that do not announce themselves', onclick: () => scan(true) }, 'Scan every address')),
     ...(near?.list || []).map(c => row(c.name, c.host, c.login ? el('button.btn.pri', { onclick: () => { const a = $('#remote .join input'); a.value = '@' + c.host; a.focus(); a.setSelectionRange(0, 0); $('#page').scrollTop = 0; toast('Type your user name on that computer, then press Connect'); } }, 'Connect') : null, c.screen ? screen(c.host) : null)),

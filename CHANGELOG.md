@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.18.3 – 2027-01-02
+
+- **Erase everything** also switches the microphone off. Words still being turned into text, a file still being read and a news brief on its way no longer arrive afterwards. Closing a window ends a recording made in it, too.
+- **A recording that is full says so.** One holds 13 minutes; then the microphone goes off and what you said is kept for you to send or drop. Turning it into text can be cancelled.
+- Cancelling a recording quickly no longer shows *Listening* again.
+- A new chat never receives a question from the one before. A comparison that cannot start leaves your question in the box.
+- **Saved computers** connect to their own address, also if that is the name of another saved computer.
+- **Terminals** keep what you type while a program is busy, and tell you in the rare case that it is too much. One started again with Return keeps its size. A closed one takes no memory any more.
+- Each window gets its own news brief.
+- On the start page, ⇧⌘Z works after changing the layout.
+
 ## 0.18.2 – 2027-01-02
 
 - **Erase everything** also clears a message you had not sent, a file waiting to go to another AI, and what was typed in the search boxes.

@@ -30,7 +30,8 @@ window.kc = {
   settings(d) { const first = !S; const had = S?.localAI; S = d.s; slots = d.slots; version = d.version; if (first) width = S.sidebarWidth; if (had !== undefined && had !== S.localAI) models = null; if (!$('#past').hidden) drawPast(); $('#appr').value = S.approval; drawModel(); if (panel === 'settings') drawSettings(); draw(); },
   book(d) { book = d; drawFavs(); drawStart(); drawMarks(); if (panel === 'settings') drawSettings(); },
   term(d) {
-    if (d.gone) { const t = T.get(d.tab); if (t) { t.x.dispose(); t.box.remove(); T.delete(d.tab); } return; }
+    if (d.gone) { const t = T.get(d.tab); if (t) { t.x.dispose(); t.box.remove(); T.delete(d.tab); } shutTerms.add(d.tab); return; }
+    if (shutTerms.has(d.tab)) return; // output that was still on its way
     const t = termOf(d.tab);
     if (d.data) { const u = b64(d.data); t.x.write(u, () => post('termAck', { tab: d.tab, id: u.length })); }
     else if (d.again) t.x.reset(); else if (d.end) t.x.write('\r\n\x1b[2mEnded. Press Return to start again, or close this tab.\x1b[0m\r\n');
@@ -94,7 +95,7 @@ window.kc = {
   recording(d) { clearInterval(recTick); const t = $('#recb'); t.hidden = !d; if (d) { recAt = Date.now(); t.querySelector('button').disabled = false; const say = () => t.querySelector('span').textContent = `Recording ${d.sound ? 'sound' : 'picture and sound'} of ${d.site}: ${clock((Date.now() - recAt) / 1000)}`; say(); recTick = setInterval(say, 1000); } layout(); },
   closePanels,
   loadsCleared() { dropLoads(); },
-  erased() { handoff = making = waiting = recTo = null; afterMade = ''; for (const i of [ta, fi, $('#picker input'), $('#hform input'), bkPw, bkPw2, bkIn]) i.value = ''; report = null; ta.oninput(); dropLoads(true); $('#loadb i')?.remove(); past = []; drawQuote(null); clearChat(); closeForm(); closePanels(); toast('Erased'); },
+  erased() { handoff = making = waiting = recTo = briefed = null; afterMade = ''; for (const i of [ta, fi, $('#picker input'), $('#hform input'), bkPw, bkPw2, bkIn]) i.value = ''; report = null; ta.oninput(); dropLoads(true); $('#loadb i')?.remove(); past = []; drawQuote(null); clearChat(); closeForm(); closePanels(); toast('Erased'); },
   menu(c) {
     const bar = BARS.find(b => b.key === c); if (bar) return save({ [c]: S[c] === 'off' ? bar.home : 'off' });
     if (c === 'palette') palette(); else if (c === 'translate') askTranslate(); else if (c === 'attach') runTool('clip'); else if (c === 'archive') runTool('arch'); else if (c === 'freeCopy') runTool('copy'); else if (c === 'summarize') { if (cur().url) summarize(); else toast('Open a web page first'); } else if (c === 'dup' || c === 'pin') post(c, { tab: active }); else if (c === 'others') post('closeOthers', { tab: active }); else if (c === 'location') focusUrl(); else if (c === 'update') $('#upd').click(); else if (c === 'bookmark') $('#star').click(); else if (c === 'remote') runTool('remote'); else if (c === 'settings' || c === 'ledger') show(c); else if (c === 'downloads') show('loads'); else if (c === 'media') openMedia(); else if (c === 'float') runTool('float'); else if (c === 'sidebar') toggleSide(); else if (c === 'erase') erase();

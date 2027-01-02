@@ -29,7 +29,7 @@ function setPlaces() {
   const own = (begun.own || []).map(c => 'own:' + c.name);
   places = begun.plan.places.filter(p => WIDGETS[p.id] || own.includes(p.id)); locked = !!begun.plan.locked;
   for (const id of own) if (!places.some(p => p.id === id)) places.push({ id, col: 1, wide: 1 });
-  planWas = { on: begun.layout, v: JSON.stringify({ places, locked }) };
+  planWas = { on: begun.layout, v: latest[begun.layout] = JSON.stringify({ places, locked }) };
   for (const id in cardOf) if (!places.some(p => p.id === id)) { sizes.unobserve(cardOf[id]); cardOf[id].remove(); delete cardOf[id]; }
 }
 const shown = p => !p.off && card(p.id).dataset.none !== '1';
@@ -52,10 +52,10 @@ function pack() {
   box.style.height = Math.max(...y) + 'px';
 }
 // Every change can be taken back with ⌘Z, and brought back with ⇧⌘Z.
-let planWas = { on: '', v: '' }; const undone = [], redone = [];
+let planWas = { on: '', v: '' }; const undone = [], redone = [], latest = {}; // how each layout was last seen
 function takeBack(from, to) {
   const was = from.pop(); if (!was) return false;
-  to.push({ on: was.on, v: was.on === begun.layout ? JSON.stringify({ places, locked }) : was.v }); glide();
+  to.push({ on: was.on, v: was.on === begun.layout ? JSON.stringify({ places, locked }) : latest[was.on] || was.v }); latest[was.on] = was.v; glide();
   if (was.on !== begun.layout) post('startLayout', { text: was.on });
   post('startPlan', { text: was.on, value: JSON.parse(was.v) }); begun.layout = was.on; begun.plan = JSON.parse(was.v); drawStart(); setTimeout(() => post('start'), 60); return true;
 }
@@ -64,7 +64,7 @@ addEventListener('keydown', e => {
   e.preventDefault(); const back = !e.shiftKey; closeMenu(); toast(takeBack(...(back ? [undone, redone] : [redone, undone])) ? back ? 'Taken back. ⇧⌘Z brings it back' : 'Done again' : back ? 'Nothing to take back' : 'Nothing to do again');
 });
 function keepPlaces() {
-  const v = JSON.stringify({ places, locked }); if (planWas.v && planWas.on === begun.layout && v !== planWas.v) { undone.push(planWas); if (undone.length > 40) undone.shift(); redone.length = 0; } planWas = { on: begun.layout, v };
+  const v = JSON.stringify({ places, locked }); if (planWas.v && planWas.on === begun.layout && v !== planWas.v) { undone.push(planWas); if (undone.length > 40) undone.shift(); redone.length = 0; } planWas = { on: begun.layout, v }; latest[begun.layout] = v;
   begun.plan = { places, locked }; post('startPlan', { text: begun.layout, value: begun.plan }); }
 function change(id, v) { Object.assign(at3(id), v); settle(); }
 function settle() { inOrder(); glide(); pack(); keepPlaces(); }

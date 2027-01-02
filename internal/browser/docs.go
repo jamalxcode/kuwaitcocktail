@@ -53,9 +53,14 @@ func (a *App) attachFile(name, data string) error {
 		return nil
 	case slices.Contains([]string{".pdf", ".docx", ".doc", ".rtf", ".odt"}, ext):
 		a.toUI("notice", "Reading "+name+" on this Mac…")
-		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+		life := a.life.now()
+		ctx, cancel := context.WithTimeout(life, 3*time.Minute)
 		defer cancel()
-		if q.Text, pages, err = a.Host.Text(ctx, name, raw); err != nil {
+		q.Text, pages, err = a.Host.Text(ctx, name, raw)
+		if life.Err() != nil { // erased meanwhile
+			return nil
+		}
+		if err != nil {
 			return errors.New(name + " could not be read: " + err.Error())
 		}
 	case slices.Contains(plainFiles, ext) || strings.HasPrefix(head, "data:text/"):
@@ -251,7 +256,7 @@ func (a *App) translate(win, id int, to string, ok agent.Consent) {
 		return
 	}
 	url := t.web
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	ctx, cancel := context.WithTimeout(a.life.now(), 5*time.Minute)
 	a.turning = &translating{cancel, id}
 	a.mu.Unlock()
 	defer func() {

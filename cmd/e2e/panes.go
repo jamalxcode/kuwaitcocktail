@@ -215,6 +215,42 @@ func panesChecks(r *rig) {
 	got = in1("$('#toast').textContent + bkPw.value.length")
 	check(strings.Contains(got, "at least 10") && strings.HasSuffix(got, "10"), "five signs are not ten", got)
 
+	// A question that was not sent stays in the box.
+	got = in1(`(() => { const k = key, c = cmp; key = { set: false }; cmp = ['a/b', 'c/d']; ta.value = 'my question'; $('#comp').onsubmit({ preventDefault() {} }); const a = ta.value; key = { set: true }; cmp = ['a/b']; $('#comp').onsubmit({ preventDefault() {} }); const b = ta.value; key = k; cmp = c; drawCmp(); ta.value = ''; return a + '|' + b })()`)
+	check(got == "my question|my question", "a comparison that cannot start keeps the question", got)
+
+	// A new chat does not get what was asked in the one before.
+	got = in1(`(() => { const p = window.post, k = key; let sent = ''; const was = chat; chat = t => { sent = t; }; making = { kind: 'image', open() { sent = 'opened'; }, said: 'old words' }; $('#newchat').click(); kc.specials({ kind: 'image', error: 'no' }); chat = was; making = null; return '<' + sent + '>' })()`)
+	check(got == "<>", "a new chat starts without the last question", got)
+
+	// A recording that is full says so, and one for a form ends with it.
+	got = in1(`(() => { recTo = null; kc.mic({ state: 'on', full: 13, model: 'Hear' }); const t = $('#micbar').textContent; kc.mic({ state: 'off' }); return t + $('#micbar').hidden })()`)
+	check(strings.Contains(got, "13 minutes") && strings.Contains(got, "microphone is off") && strings.HasSuffix(got, "true"), "a full recording says so", got)
+
+	// Undo and redo on the start page, with another layout in between.
+	r.host.EvalIn(1, "closePanels(); post('new')")
+	wait(900)
+	got = in1(`(() => { const on = begun.layout, other = begun.layouts.find(n => n !== on), id = places[0].id, was = !!at3(id).fold; change(id, { fold: !was });
+		begun.layout = other; setPlaces(); takeBack(undone, redone); const a = !!at3(id).fold === was; takeBack(redone, undone); const b = !!at3(id).fold === !was; takeBack(undone, redone); return [begun.layout === on, a, b].join() })()`)
+	check(got == "true,true,true", "what was taken back in another layout can be done again", got)
+
+	// A closed terminal stays closed, and one that is started again keeps its size.
+	r.host.EvalIn(1, "post('term')")
+	wait(1500)
+	in1("active")
+	r.host.EvalIn(1, `post('termIn', { tab: active, text: 'exit\r' })`)
+	wait(900)
+	r.host.EvalIn(1, `post('termIn', { tab: active, text: '\r' })`)
+	wait(1500)
+	r.host.EvalIn(1, `post('termIn', { tab: active, text: 'stty size\r' })`)
+	wait(900)
+	got = in1("(() => { const t = T.get(active); return termText(t, 'all').includes(t.x.rows + ' ' + t.x.cols) + ' ' + (t.x.cols !== 100) })()")
+	check(got == "true true", "a terminal started again keeps its size", got)
+	got = in1("(() => { const id = active, n = T.size; kc.term({ tab: id, gone: true }); kc.term({ tab: id, data: btoa('late') }); kc.term({ tab: id, end: true }); return n - T.size })()")
+	check(got == "1", "late output does not bring a closed terminal back", got)
+	r.host.EvalIn(1, "post('close', { tab: active })")
+	wait(400)
+
 	// Erasing leaves nothing that was being written or handed on.
 	r.host.EvalIn(1, "ta.value = 'a draft'; fi.value = 'words'; handoff = { kind: 'image', text: 'secret' }; making = { kind: 'image' }")
 	wait(100)

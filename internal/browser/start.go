@@ -209,11 +209,15 @@ func (a *App) prayer(now time.Time) map[string]any {
 // brief has the AI sum up the headlines on the page, once the user has seen the price.
 func (a *App) brief(win int, lang string, ok agent.Consent) {
 	a.mu.Lock()
-	if a.briefing {
+	life := a.life.now()
+	if was := a.briefing[win]; was != nil && was.Err() == nil {
 		a.mu.Unlock()
-		return
+		return // this window shows that it is being written
 	}
-	a.briefing = true
+	if a.briefing == nil {
+		a.briefing = map[int]context.Context{}
+	}
+	a.briefing[win] = life
 	l := []agent.Headline{}
 	for _, s := range a.stories {
 		l = append(l, agent.Headline{Title: s.Title, Source: s.Source, URL: s.URL})
@@ -221,16 +225,21 @@ func (a *App) brief(win int, lang string, ok agent.Consent) {
 	a.mu.Unlock()
 	defer func() {
 		a.mu.Lock()
-		a.briefing = false
+		if a.briefing[win] == life {
+			delete(a.briefing, win)
+		}
 		a.mu.Unlock()
 	}()
 	if len(l) == 0 {
 		a.toWin(win, "brief", map[string]any{"error": "There are no headlines yet. Press Refresh first."})
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := context.WithTimeout(life, 2*time.Minute)
 	defer cancel()
 	text, cost, err := a.Agent.Brief(ctx, l, lang, ok)
+	if life.Err() != nil { // erased meanwhile
+		return
+	}
 	var need agent.NeedsOK
 	switch {
 	case errors.As(err, &need):

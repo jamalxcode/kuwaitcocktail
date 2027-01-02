@@ -4,7 +4,7 @@
 let afterMade = '', spec = null, makeId = (1 + Math.floor(Math.random() * 1e6)) * 1000, estId = 0, handoff = null; // IDs never meet those of other windows
 const made = new Map(), blobs = new Set();
 const fold = v => { $('#form').classList.toggle('fold', v); log.scrollTop = log.scrollHeight; }; // leaves room for the result
-function closeForm() { if (pageAsk) post('makeStop', { id: pageAsk.id }); pageAsk = null; spec = null; $('#form').hidden = true; $('#form').replaceChildren(); $('#comp').hidden = false; if (S) drawModel(); }
+function closeForm() { if (recOn && recTo) { post('mic', { text: 'drop' }); recTo = null; } if (pageAsk) post('makeStop', { id: pageAsk.id }); pageAsk = null; spec = null; $('#form').hidden = true; $('#form').replaceChildren(); $('#comp').hidden = false; if (S) drawModel(); }
 let typed = () => ({});
 function openForm(m, keep = spec?.kind === m.kind ? typed() : {}) {
   spec = m; const [kind, , , verb] = kindOf(m.kind), F = $('#form'), get = {}, boxes = {}; let pics = null;

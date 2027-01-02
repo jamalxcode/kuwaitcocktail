@@ -130,6 +130,7 @@ func (a *App) winClosed(id int) {
 	if w == nil || len(a.wins) < 2 {
 		return
 	}
+	a.dropMic(id)
 	delete(a.wins, id)
 	if a.window == w {
 		a.use(slices.Max(slices.Collect(maps.Keys(a.wins))))

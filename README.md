@@ -71,7 +71,7 @@ Files can be chosen, dropped or pasted, up to 25 MB each. Most video models take
 
 **Comparing.** The two-page button under the message box asks two or three AIs the same question and shows the answers side by side. Only the question is sent. *Continue with this* carries on with the one you prefer.
 
-**Speaking.** The microphone button records until you press *Done*, and then sends the recording to the transcription model it names. *Cancel* sends nothing. The recording is never saved. A transcription form can record too.
+**Speaking.** The microphone button records until you press *Done*, and then sends the recording to the transcription model it names. *Cancel* sends nothing. One recording holds 13 minutes; then the microphone goes off and says so. Closing the window or erasing everything ends it too. The recording is never saved. A transcription form can record too.
 
 **Undo.** Steps the assistant took can be taken back one by one, or all at once with *Go back to before*: typing, choices in lists, moving between pages, opening or closing tabs. What was sent, bought or deleted on a site cannot be.
 

@@ -1435,11 +1435,14 @@ void kcLoad(int ident, const char *what) {
 
 static AVAudioEngine *mic;
 static NSMutableData *heard;
+static int micAsk; // the request that may still switch it on
 void kcRecord(int token) {
   onMain(^{
     if (mic) return reply(token, nil, @"The microphone is already in use here.");
+    micAsk = token;
     [AVCaptureDevice requestAccessForMediaType:AVMediaTypeAudio completionHandler:^(BOOL ok) {
       onMain(^{
+        if (micAsk != token) return reply(token, nil, @"Cancelled."); // stopped before macOS had an answer
         if (!ok) return reply(token, nil, @"The microphone is not allowed. Turn it on in System Settings, Privacy & Security, Microphone.");
         if (mic) return reply(token, nil, @"The microphone is already in use here.");
         AVAudioEngine *e = [AVAudioEngine new];
@@ -1474,6 +1477,7 @@ void kcRecord(int token) {
 }
 void kcRecordStop(int token) {
   onMain(^{
+    micAsk = 0;
     if (!mic) return reply(token, nil, @"Nothing is being recorded.");
     [mic.inputNode removeTapOnBus:0];
     [mic stop];

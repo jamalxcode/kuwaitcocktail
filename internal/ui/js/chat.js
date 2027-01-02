@@ -94,8 +94,8 @@ function drawMic(d) {
   const e = recTo?.isConnected ? $('#recbar') : $('#micbar'), b = (t, c, pri) => el('button.btn' + (pri ? '.pri' : ''), { type: 'button', onclick: () => post('mic', { text: c }) }, t);
   recOn = d.state === 'on'; $('#mic').classList.toggle('on', recOn); $('#micbar').hidden = true; if ($('#recbar')) $('#recbar').hidden = true;
   if (d.error) toast(d.error);
-  if (recOn) e.replaceChildren(el('i.rec'), el('span', {}, 'Listening', el('small', { style: 'white-space:normal' }, recTo ? 'Nothing is sent until you press the button below.' : d.keeps ? `${d.model} may keep recordings, which your zero data retention setting blocks. Choose another for dictation in Settings.` : d.model ? `Done sends the recording to ${d.model} through OpenRouter.` : 'Nothing has been sent yet.')), b('Cancel', 'drop'), recTo ? b('Done', 'file', true) : b('Done', 'text', true));
-  else if (d.state === 'working') e.replaceChildren(el('span', {}, 'Turning it into text…'));
+  if (recOn) e.replaceChildren(d.full ? '' : el('i.rec'), el('span', {}, d.full ? 'The recording is full' : 'Listening', el('small', { style: 'white-space:normal' }, d.full ? `The microphone is off: ${d.full} minutes is the most one recording holds. What you said until now is kept.` + (recTo || !d.model ? '' : ` Done sends it to ${d.model}.`) : recTo ? 'Nothing is sent until you press the button below.' : d.keeps ? `${d.model} may keep recordings, which your zero data retention setting blocks. Choose another for dictation in Settings.` : d.model ? `Done sends the recording to ${d.model} through OpenRouter.` : 'Nothing has been sent yet.')), b('Cancel', 'drop'), recTo ? b('Done', 'file', true) : b('Done', 'text', true));
+  else if (d.state === 'working') e.replaceChildren(el('span', {}, 'Turning it into text…'), b('Cancel', 'drop'));
   if (recOn || d.state === 'working') e.hidden = false;
   if (d.state === 'file' && recTo?.isConnected) recTo.put({ name: d.name, data: d.data });
   if (d.state === 'text') { if (!d.text) toast('No speech was heard'); else { ta.value = (ta.value.trim() ? ta.value.trim() + ' ' : '') + d.text.trim(); ta.oninput(); ta.focus(); } }
@@ -157,15 +157,16 @@ function startMaking(w, said) {
   };
   if (specials[w.kind]) open(); else { making = { kind: w.kind, open, said }; toast('Finding an AI for this'); post('specials', { text: w.kind }); }
 }
-function send(t) { const w = !cmp && !busy && key.set && $('#quote').hidden && wants(t); if (w) startMaking(w, t.trim()); else chat(t); }
-function chat(t) { t = t.trim(); if (!t) return; if (cmp) { if (cmp.length < 2) return toast('Choose at least two AIs'); if (!key.set && cmp.some(m => !m.startsWith('local/'))) return toast('Add your OpenRouter key first'); post('compare', { id: ++makeId, text: t, value: cmp }); return; } if (noKey()) { drawEmpty(); toast('Add your OpenRouter key first'); return; } if (S) usedAI(chatAI(S.model)); post('send', { text: t }); }
+// send and chat say whether the words went anywhere, so that they stay in the box if not.
+function send(t) { const w = !cmp && !busy && key.set && $('#quote').hidden && wants(t); if (!w) return chat(t); startMaking(w, t.trim()); return true; }
+function chat(t) { t = t.trim(); if (!t) return; if (cmp) { if (cmp.length < 2) return void toast('Choose at least two AIs'); if (!key.set && cmp.some(m => !m.startsWith('local/'))) return void toast('Add your OpenRouter key first'); post('compare', { id: ++makeId, text: t, value: cmp }); return true; } if (noKey()) { drawEmpty(); toast('Add your OpenRouter key first'); return; } if (S) usedAI(chatAI(S.model)); post('send', { text: t }); return true; }
 const ta = $('#comp textarea');
 ta.oninput = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; drawSend(); };
 ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#comp').requestSubmit(); } };
-$('#comp').onsubmit = e => { e.preventDefault(); if (ta.value.trim()) { send(ta.value); if (!noKey() || cmp) ta.value = ''; ta.oninput(); } else if (busy) post('stop'); };
+$('#comp').onsubmit = e => { e.preventDefault(); if (ta.value.trim()) { if (send(ta.value)) ta.value = ''; ta.oninput(); } else if (busy) post('stop'); };
 function drawSend() { const stop = busy && !ta.value.trim(); $('#sendb').replaceChildren(icon(stop ? 'stop' : 'up')); $('#sendb').ariaLabel = stop ? 'Stop' : 'Send'; $('#sendb').title = stop ? 'Stop (⌘.)' : 'Send'; }
 $('#appr').onchange = e => save({ approval: e.target.value });
-function clearChat() { dropMade(); log.replaceChildren($('#empty')); $('#empty').hidden = false; texts.clear(); rounds.clear(); stepEls.clear(); cards.clear(); hidden.clear(); choice = null; task = 0; drawSent(); drawEmpty(); if (S) drawModel(); }
+function clearChat() { making = null; dropMade(); log.replaceChildren($('#empty')); $('#empty').hidden = false; texts.clear(); rounds.clear(); stepEls.clear(); cards.clear(); hidden.clear(); choice = null; task = 0; drawSent(); drawEmpty(); if (S) drawModel(); }
 $('#newchat').onclick = () => { post('reset'); clearChat(); ta.focus(); };
 $('#sent').onclick = () => show('ledger');
 // Under the chat: this task, this month and what is left in the OpenRouter account.

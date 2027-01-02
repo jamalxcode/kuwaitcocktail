@@ -2,9 +2,7 @@ package browser
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"slices"
 	"strings"
 	"sync"
@@ -69,6 +67,10 @@ func (a *App) hear(e agent.Event) {
 	}
 	a.talk.talkMu.Lock()
 	l := a.talk.events
+	if (e.Type == "comparing" || e.Type == "compared") && !slices.ContainsFunc(l, func(x agent.Event) bool { return x.Type == "compare" && x.ID == e.ID }) {
+		a.talk.talkMu.Unlock() // its chat was cleared
+		return
+	}
 	switch e.Type {
 	case "state", "finished", "comparing", "cost", "undone":
 	case "text":
@@ -327,70 +329,9 @@ func (a *App) chatCommand(cmd string, id int, text string, on bool, value json.R
 		a.Agent.Adopt(text, v.Answer, v.Model)
 		a.keepChat()
 	case "mic":
-		go a.dictate(text)
+		go a.dictate(int(a.inUse.Load()), text)
 	default:
 		return false
 	}
 	return true
-}
-
-// dictate runs the microphone: "start", then "text" to turn what was said into words,
-// "file" to get the recording itself, or "drop".
-func (a *App) dictate(what string) {
-	win := int(a.inUse.Load())
-	say := func(state string, more map[string]any) {
-		m := map[string]any{"state": state}
-		for k, v := range more {
-			m[k] = v
-		}
-		a.toWin(win, "mic", m)
-	}
-	fail := func(err error) { say("off", map[string]any{"error": err.Error()}) }
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
-	defer cancel()
-	s := a.Store.Get()
-	if what == "start" {
-		if err := a.Host.Record(ctx); err != nil {
-			fail(err)
-			return
-		}
-		say("on", nil)
-		if m, err := a.Client.Choose(ctx, s, "transcription", s.Voice); err == nil {
-			say("on", map[string]any{"model": m.Name, "keeps": s.ZDR && !m.ZDR})
-		}
-		return
-	}
-	pcm, err := a.Host.StopRecord(ctx)
-	if what == "drop" {
-		say("off", nil)
-		return
-	}
-	if err == nil && len(pcm) < 16000*2/3 {
-		err = errors.New("Nothing was recorded. Hold on a little longer before pressing again.")
-	}
-	if err != nil {
-		fail(err)
-		return
-	}
-	data := "data:audio/wav;base64," + base64.StdEncoding.EncodeToString(agent.Wav(pcm, 16000))
-	if what == "file" {
-		say("file", map[string]any{"data": data, "name": "Recording.wav"})
-		return
-	}
-	say("working", nil)
-	m, err := a.Client.Choose(ctx, s, "transcription", s.Voice)
-	if err != nil {
-		fail(err)
-		return
-	}
-	file, _ := json.Marshal([]agent.Input{{Name: "Recording.wav", Data: data}})
-	out, err := a.Client.Make(ctx, s, "transcription", m.ID, map[string]json.RawMessage{"file": file}, agent.Consent{}, func(string) {})
-	if err != nil {
-		fail(err)
-		return
-	}
-	if out.Text == agent.Silence {
-		out.Text = ""
-	}
-	say("text", map[string]any{"text": out.Text})
 }

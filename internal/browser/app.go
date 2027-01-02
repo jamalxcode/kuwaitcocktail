@@ -121,10 +121,12 @@ type App struct {
 	icons    icons
 	pdf      pdf
 	turning  *translating
-	freed    map[string]bool // sites where copying was forced
-	swapped  map[string]bool // sites whose front page was changed to the user's language
-	stories  []start.Story   // headlines on the start page
-	briefing bool
+	freed    map[string]bool         // sites where copying was forced
+	swapped  map[string]bool         // sites whose front page was changed to the user's language
+	stories  []start.Story           // headlines on the start page
+	briefing map[int]context.Context // windows a briefing is being written for
+	life     life
+	mic      mic
 	madeMu   sync.Mutex
 	made     made
 	talk     talk
@@ -537,6 +539,8 @@ func (a *App) visiting(id int, url string) {
 
 // Erase forgets everything from this session.
 func (a *App) Erase() {
+	a.life.end()
+	a.dropMic(0)
 	a.dropMade()
 	a.Agent.Reset()
 	a.dropChats()
@@ -853,7 +857,7 @@ func (a *App) menu(cmd string) {
 			a.closeTab(a.active)
 		}
 	case "terminal":
-		if _, err := a.openTerm(""); err != nil {
+		if _, err := a.openTerm("", false); err != nil {
 			a.toUI("notice", err.Error())
 		}
 	case "reopen":
