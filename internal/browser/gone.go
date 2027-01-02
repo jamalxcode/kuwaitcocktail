@@ -2,6 +2,7 @@ package browser
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -43,13 +44,14 @@ func (a *App) remove(tab int, data string) {
 		Sel  string // how to find it again; "" if the site gives no lasting name
 		Done bool
 	}
-	err := (control{a}).Call(ctx, tab, 0, "remove", map[string]any{"x": at.X, "y": at.Y}, &got)
+	err := (control{a}).Call(ctx, tab, 0, "remove", map[string]any{"x": at.X, "y": at.Y, "pic": a.lookOf(ctx, tab, at.X, at.Y)}, &got)
 	if err != nil || !got.Done || site == "" {
 		a.toWin(win, "notice", tip("need", "That is most of the page, so it stays. Right-click a smaller part of it"))
 		return
 	}
 	a.mu.Lock()
 	a.removed = removal{tab, site, got.Sel}
+	total := 0
 	if got.Sel != "" && !once && !slices.Contains(a.gone[site], got.Sel) {
 		if a.gone == nil {
 			a.gone = map[string][]string{}
@@ -60,15 +62,36 @@ func (a *App) remove(tab int, data string) {
 		}
 		a.saveShield()
 		a.sendShield()
+		for _, l := range a.gone {
+			total += len(l)
+		}
 	}
 	a.mu.Unlock()
+	a.chime("crumple")
 	say := tip("good shield", "Removed for good on "+site)
+	say.Count = total
 	if once {
 		say.Text = "Removed. This tab keeps nothing, so it is back on the next visit"
 	} else if got.Sel == "" {
 		say = tip("need shield", "Removed for now. The site gives this part no name to know it by, so it may come back")
 	}
 	a.toWin(win, "notice", say.with("Undo", map[string]any{"cmd": "goneUndo"}))
+}
+
+// lookOf returns a picture of the part that is about to go, to crumple it up. It is "" when
+// there is nothing to show, or the user wants less movement.
+func (a *App) lookOf(ctx context.Context, tab int, x, y float64) string {
+	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	var p struct{ X, Y, W, H float64 }
+	if (control{a}).Call(ctx, tab, 0, "part", map[string]any{"x": x, "y": y}, &p) != nil || p.W < 8 || p.H < 8 {
+		return ""
+	}
+	b, err := a.Host.Region(ctx, tab, platform.Rect{X: p.X, Y: p.Y, W: p.W, H: p.H}, min(1600, 2*p.W))
+	if err != nil {
+		return ""
+	}
+	return base64.StdEncoding.EncodeToString(b)
 }
 
 // unremove takes back the last one. Call with mu held.

@@ -319,7 +319,9 @@ func (a *App) paneCommand(t *tab, cmd string, id int, value json.RawMessage) boo
 	case "paneEven":
 		w.sized = sizes{}
 	case "paneStay":
-		t.Stay, t.spot = !t.Stay, max(0, slices.Index(w.panes, t.ID))
+		if t.Stay, t.spot = !t.Stay, max(0, slices.Index(w.panes, t.ID)); t.Stay {
+			a.chime("pin")
+		}
 	case "paneFit":
 		t.Fit = !t.Fit
 	case "paneMute":

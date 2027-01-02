@@ -19,7 +19,7 @@ import (
 
 // A backup is for moving to another Mac. What this Mac keeps is locked to its Secure
 // Enclave, so a backup is encrypted with a password instead. It holds bookmarks,
-// settings, saved computers and the start page, never the API key, sign-ins, tabs or chats.
+// settings, saved computers, notes and the start page, never the API key, sign-ins, tabs or chats.
 
 type backupFile struct {
 	App    string `json:"app"`
@@ -32,11 +32,12 @@ type backupFile struct {
 }
 
 type backupData struct {
-	Made      time.Time       `json:"made"`
-	Settings  json.RawMessage `json:"settings"`
-	Bookmarks string          `json:"bookmarks"`
-	Computers []computer      `json:"computers"`
-	Start     string          `json:"start,omitempty"`
+	Made      time.Time            `json:"made"`
+	Settings  json.RawMessage      `json:"settings"`
+	Bookmarks string               `json:"bookmarks"`
+	Computers []computer           `json:"computers"`
+	Start     string               `json:"start,omitempty"`
+	Notes     map[string]*memoSite `json:"notes,omitempty"`
 }
 
 const (
@@ -66,9 +67,9 @@ func (a *App) backup(password string) ([]byte, error) {
 	d := backupData{Made: time.Now(), Bookmarks: a.Book.Save(), Start: a.habits.Save()}
 	d.Settings, _ = json.Marshal(s)
 	a.mu.Lock()
-	d.Computers = append(d.Computers, a.computers...)
-	a.mu.Unlock()
+	d.Computers, d.Notes = append(d.Computers, a.computers...), a.memos
 	plain, err := json.Marshal(d)
+	a.mu.Unlock()
 	if err != nil {
 		return nil, err
 	}
@@ -136,6 +137,7 @@ func (a *App) restore(password string, file []byte) (added int, err error) {
 		}
 	}
 	a.saveComputers()
+	a.mergeMemos(d.Notes)
 	return added, err
 }
 

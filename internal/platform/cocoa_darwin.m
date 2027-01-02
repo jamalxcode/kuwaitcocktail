@@ -64,6 +64,7 @@ static NSEvent *lastDown;
 @property BOOL popover; // the UI shows through part of the page and takes its clicks
 @property NSEdgeInsets insets;
 @property BOOL loaded;
+- (void)tellTyping;
 @end
 static NSMutableDictionary<NSNumber *, Win *> *wins;
 static void nameWindows(void);
@@ -792,8 +793,16 @@ static void endLoad(WKDownload *d, NSString *state, NSString *error) {
   o.allowsMultipleSelection = p.allowsMultipleSelection;
   [o beginSheetModalForWindow:self.win completionHandler:^(NSModalResponse r) { done(r == NSModalResponseOK ? o.URLs : nil); }];
 }
+// The interface shows where the keyboard goes: to the page, or to itself.
+- (void)observeValueForKeyPath:(NSString *)k ofObject:(id)o change:(NSDictionary *)c context:(void *)x { [self tellTyping]; }
+- (void)tellTyping {
+  NSResponder *r = self.win.firstResponder;
+  BOOL page = [r isKindOfClass:NSView.class] && [(NSView *)r isDescendantOf:self.stage];
+  [self.ui evaluateJavaScript:page ? @"window.kc?.typing(true)" : @"window.kc?.typing(false)" completionHandler:nil];
+}
 - (void)windowDidBecomeKey:(NSNotification *)n { emit("winfront", self.ident, @""); }
 - (void)windowWillClose:(NSNotification *)n {
+  [self.win removeObserver:self forKeyPath:@"firstResponder"];
   [self.ui.configuration.userContentController removeAllScriptMessageHandlers];
   self.ui.navigationDelegate = nil;
   self.ui.UIDelegate = nil;
@@ -925,6 +934,7 @@ static void buildMenu(void) {
   [m addItem:NSMenuItem.separatorItem];
   item(m, @"Summarize Page", @"summarize", @"s", C | Ct);
   item(m, @"Translate Page…", @"translate", @"l", C | Ct);
+  item(m, @"Notes Beside This Page", @"memo", @"n", C | Ct);
   item(m, @"Read an Archived Copy", @"archive", @"y", C | Ct);
   item(m, @"Allow Copying and Right-Click", @"freeCopy", @"", 0);
   [m addItem:NSMenuItem.separatorItem];
@@ -1035,6 +1045,7 @@ static void openWindow(int ident) {
   stage.hidden = YES;
   win.contentView = root;
   win.delegate = w;
+  [win addObserver:w forKeyPath:@"firstResponder" options:0 context:NULL];
   wins[@(ident)] = w;
   nameWindows();
   [w.ui loadHTMLString:uiHTML baseURL:nil];
@@ -1521,6 +1532,7 @@ void kcCloseWindow(int win) { onMain(^{ [wins[@(win)].win close]; }); }
 void kcInsets(int win, double t, double r, double b, double l) {
   onMain(^{
     wins[@(win)].insets = NSEdgeInsetsMake(t, l, b, r);
+    [wins[@(win)] tellTyping]; // also after the interface has loaded
     wins[@(win)].win.contentView.needsLayout = YES;
   });
 }
@@ -2263,6 +2275,16 @@ void kcRegion(int tab, double x, double y, double wide, double high, double widt
                      NSData *d = [[[NSBitmapImageRep alloc] initWithCGImage:cg] representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
                      reply(token, [d base64EncodedStringWithOptions:0], nil);
                    }];
+  });
+}
+void kcPlay(const void *wav, int n) {
+  NSData *d = [NSData dataWithBytes:wav length:n];
+  onMain(^{
+    static NSMutableArray<NSSound *> *on; // it stops when it is let go
+    if (!on) on = [NSMutableArray new];
+    [on filterUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSSound *s, NSDictionary *b) { return s.playing; }]];
+    NSSound *s = on.count < 4 ? [[NSSound alloc] initWithData:d] : nil;
+    if ([s play]) [on addObject:s];
   });
 }
 void kcCopy(const char *text) {

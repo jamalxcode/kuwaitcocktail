@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.21.0 – 2027-01-02
+
+- **Notes beside pages.** Write sticky notes that belong to a website. They show up next to the page whenever you come back. The new *Notes* button in the tools bar (⌃⌘N) starts one, puts them away and counts them. Four paper colors, *Undo* after removing one, and ⌘K finds them. They are encrypted on this Mac, and neither the site nor the AI can read them. Backups include them.
+- **The page in use glows** in the color of its tab while it gets what you type. When you type in the address bar, the assistant or a note, the glow goes out and only a thin ring stays.
+- **Removing something for good is more fun.** It crumples into a ball and flies away, and the message counts everything you removed so far. Settings and the shield show the count too. With *Reduce motion* on, it just disappears.
+- **Small sounds**, off until you turn them on with one switch in Settings: a tab closes, a download finishes, a page is pinned, something is removed for good.
+- **Tab previews** come after half a second and now also for tabs on screen. A sleeping tab shows how it last looked; that picture is only in memory.
+
 ## 0.20.0 – 2027-01-02
 
 - **New buttons above each page** when several are shown: one floating group, with *Close* apart from it. The button under the pointer lights up, and *Close* turns red. After 0.4 seconds a note says what a button does.

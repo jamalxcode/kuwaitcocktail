@@ -339,13 +339,14 @@ func (a *App) Doze(now time.Time) {
 		left := &leftRoom{} // for an update, which cannot ask a page that is closed
 		left.origin, left.items, left.dbs, _ = a.readRoom(ctx, t.ID)
 		if a.idle(ctx, t.ID) {
+			snap, _ := a.Host.Screenshot(ctx, t.ID)
 			a.mu.Lock()
 			if a.get(t.ID) == t && now.Sub(t.seen) >= wait && !t.asleep {
 				a.mu.Unlock()
 				ok, _ := a.Host.Sleep(ctx, t.ID)
 				a.mu.Lock()
 				if t.asleep = ok; ok {
-					t.left = left
+					t.left, t.snap = left, snap
 				}
 				a.show() // in case the user came back just now
 			}
@@ -370,7 +371,7 @@ func (a *App) idle(ctx context.Context, id int) bool {
 func (a *App) wake(t *tab) {
 	s := a.Store.Get()
 	a.Host.OpenTab(t.ID, t.container, s.BlockTrackers, s.FraudWarnings)
-	t.asleep, t.Loading, t.filled, t.left, t.seen = false, true, false, nil, time.Now()
+	t.asleep, t.Loading, t.filled, t.left, t.snap, t.seen = false, true, false, nil, nil, time.Now()
 	a.furnish(t)
 	a.Host.Wake(t.ID, t.URL)
 }

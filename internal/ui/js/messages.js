@@ -81,7 +81,7 @@ window.kc = {
     const here = (on, name, cmd) => [el('dt', {}, name), el('dd', {}, on ? 'On ' : 'Off ', el('button.btn', { onclick: () => { $('#site').hidden = true; layout(); post(cmd); } }, on ? 'Turn off for this site' : 'Turn on'))];
     $('#site dl').append(...(S.blockAds ? here(!d.ads, 'Ad blocker', 'siteAds') : []), ...(S.hideBanners ? here(!d.banners, 'Cookie banners', 'siteBanners') : []), ...(S.disguise ? here(!d.plain, 'Disguise this Mac', 'sitePlain') : []));
     if (d.stored.length && !d.stay && /^https?:/.test(cur().url) && !cur().once) $('#site dl').append(el('dt', {}, 'When you quit'), el('dd', {}, 'Forgotten ', el('button.btn', { onclick: () => { $('#site').hidden = true; layout(); post('stay'); toast(`What ${d.site} saves is kept encrypted on this Mac`, 'good key', 'Undo', () => post('unstay', { text: d.site })); } }, 'Keep what it saves')));
-    if (d.gone) $('#site dl').append(el('dt', {}, 'Removed by you'), el('dd', {}, `${d.gone} `, el('button.btn', { onclick: () => { $('#site').hidden = true; layout(); post('goneAll', { text: d.site }); } }, 'Show again')));
+    if (d.gone) $('#site dl').append(el('dt', {}, 'Removed by you'), el('dd', {}, `${d.gone} here, ${goneAll()} in all `, el('button.btn', { onclick: () => { $('#site').hidden = true; layout(); post('goneAll', { text: d.site }); } }, 'Show again')));
     $('#site').hidden = false; layout();
   },
   download(d) {
@@ -90,7 +90,9 @@ window.kc = {
     if (inLoads()) drawLoads(); markLoads();
   },
   work(d) { job(d.key, d.end ? null : d, d.end); },
-  notice(d) { toast(d.text, d.look, d.label, () => { for (const x of d.do) post(x.cmd, x); }); },
+  notice(d) { toast(d.text, d.look, d.label, () => { for (const x of d.do) post(x.cmd, x); }, d.count); },
+  typing(on) { pageKeys = on; showKeys(); },
+  memos(d) { memoSites = d.sites || {}; layout(); if (panel === 'settings' && !$('#settings').contains(document.activeElement?.closest('input,textarea'))) drawSettings(); },
   shield(d) { const was = shield.own; shield = d; if (!ownBox.value.trim() || ownBox.value === was) ownBox.value = d.own; if (panel === 'settings') drawSettings(); },
   media: drawMedia,
   floating(on) { const b = $('#floatb'); b.classList.toggle('on', on); b.title = on ? 'Put the video back in its page (⌥⌘P)' : 'Float the video over other windows (⌥⌘P)'; },
@@ -103,7 +105,7 @@ window.kc = {
   erased() { jobs.clear(); ticks.clear(); summing = false; drawJobs(); untoast(); handoff = making = waiting = recTo = briefed = null; afterMade = ''; for (const i of [ta, fi, $('#picker input'), $('#hform input'), bkPw, bkPw2, bkIn]) i.value = ''; report = null; ta.oninput(); dropLoads(true); $('#loadb i:not(.ring)')?.remove(); past = []; drawQuote(null); clearChat(); closeForm(); closePanels(); toast('Erased', 'good trash'); },
   menu(c) {
     const bar = BARS.find(b => b.key === c); if (bar) return save({ [c]: S[c] === 'off' ? bar.home : 'off' });
-    if (c === 'palette') palette(); else if (c === 'translate') askTranslate(); else if (c === 'attach') runTool('clip'); else if (c === 'archive') runTool('arch'); else if (c === 'freeCopy') runTool('copy'); else if (c === 'summarize') { if (cur().url) summarize(); else toast('Open a web page first', 'need globe'); } else if (c === 'dup' || c === 'pin') post(c, { tab: active }); else if (c === 'others') post('closeOthers', { tab: active }); else if (c === 'location') focusUrl(); else if (c === 'update') $('#upd').click(); else if (c === 'bookmark') $('#star').click(); else if (c === 'remote') runTool('remote'); else if (c === 'settings' || c === 'ledger') show(c); else if (c === 'downloads') show('loads'); else if (c === 'media') openMedia(); else if (c === 'float') runTool('float'); else if (c === 'sidebar') toggleSide(); else if (c === 'erase') erase();
+    if (c === 'palette') palette(); else if (c === 'memo') runTool('memo'); else if (c === 'translate') askTranslate(); else if (c === 'attach') runTool('clip'); else if (c === 'archive') runTool('arch'); else if (c === 'freeCopy') runTool('copy'); else if (c === 'summarize') { if (cur().url) summarize(); else toast('Open a web page first', 'need globe'); } else if (c === 'dup' || c === 'pin') post(c, { tab: active }); else if (c === 'others') post('closeOthers', { tab: active }); else if (c === 'location') focusUrl(); else if (c === 'update') $('#upd').click(); else if (c === 'bookmark') $('#star').click(); else if (c === 'remote') runTool('remote'); else if (c === 'settings' || c === 'ledger') show(c); else if (c === 'downloads') show('loads'); else if (c === 'media') openMedia(); else if (c === 'float') runTool('float'); else if (c === 'sidebar') toggleSide(); else if (c === 'erase') erase();
     else if (c === 'find') { find.hidden = false; layout(); raw('focus'); setTimeout(() => { fi.focus(); fi.select(); }, 60); } else if (c === 'findnext') doFind(); else if (c === 'findprev') doFind(1);
   },
   agent(e) {

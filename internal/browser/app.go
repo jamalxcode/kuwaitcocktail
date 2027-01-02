@@ -3,6 +3,7 @@
 package browser
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -31,6 +32,7 @@ type tab struct {
 	ID       int            `json:"id"`
 	URL      string         `json:"url"`
 	Title    string         `json:"title"`
+	Site     string         `json:"site"` // for the interface: what its notes belong to
 	Loading  bool           `json:"loading"`
 	Progress float64        `json:"progress"`
 	Back     bool           `json:"back"`
@@ -75,6 +77,7 @@ type tab struct {
 	heading     string    // the origin it is going to
 	look        time.Time // when its storage is next worth reading
 	left        *leftRoom // what its page stored before it was put to sleep
+	snap        []byte    // how it looked then; only in memory
 	seen        time.Time // last on screen
 	video       string    // whose sponsors were looked up
 	pending     bool      // URL is where the user or the AI is going, not yet where the tab is
@@ -167,6 +170,7 @@ func New(h platform.Host, st *settings.Store, sec platform.Secrets, api string) 
 	a.openIcons()
 	a.openShield()
 	a.openComputers()
+	a.openMemos()
 	a.openResults()
 	a.openHome()
 	a.openStart()
@@ -234,7 +238,7 @@ func (a *App) push() {
 			tabs := make([]tab, len(l))
 			for i, t := range l {
 				tabs[i] = *t
-				tabs[i].Doze = t.asleep
+				tabs[i].Doze, tabs[i].Site = t.asleep, privacy.Site(cmp.Or(t.web, t.URL))
 				kept := a.stays[privacy.Site(t.web)] != nil
 				tabs[i].Entered, tabs[i].Kept, tabs[i].Unsaved = a.entered[t.container] && !t.Once && !kept, kept && !t.Once, kept && a.unsaved
 			}
@@ -868,6 +872,7 @@ func (a *App) menu(cmd string) {
 		a.newWindow(nil)
 	case "close":
 		if !a.holdsTerm(a.active) {
+			a.chime("close")
 			a.closeTab(a.active)
 		}
 	case "terminal":
@@ -948,7 +953,7 @@ func (a *App) sendSettings() {
 func (a *App) HandleUI(raw string) { a.handle(0, raw) }
 
 // passive messages come from windows by themselves; any other means the user is there.
-var passive = []string{"layout", "popover", "note", "ready", "termAck", "termSize", "termText", "estimate", "uiError", "kept", "peek"}
+var passive = []string{"layout", "popover", "note", "ready", "termAck", "termSize", "termText", "estimate", "uiError", "kept", "peek", "memoSet"}
 
 func (a *App) handle(win int, raw string) {
 	var c struct {
@@ -970,7 +975,7 @@ func (a *App) handle(win int, raw string) {
 	}
 	w := a.wins[win]
 	a.mu.Unlock()
-	if a.signCommand(win, c.Cmd, c.Tab, c.ID, c.Text) || a.extraCommand(win, c.Cmd, c.ID) || a.docCommand(win, c.Cmd, c.Text, c.Value) || a.helpCommand(win, c.Cmd, c.Text, c.Value) || a.chatCommand(c.Cmd, c.ID, c.Text, c.On, c.Value) || a.backupCommand(c.Cmd, c.Text, c.Value) || a.startCommand(win, c.Cmd, c.Text, c.On, c.Value) || a.termCommand(c.Cmd, c.Tab, c.ID, c.Text, c.Value) || a.makeCommand(win, c.Cmd, c.ID, c.Text, c.Value) || a.mediaCommand(win, c.Cmd, c.ID, c.Text, c.On) || a.torrentCommand(win, c.Cmd, c.Text) {
+	if a.signCommand(win, c.Cmd, c.Tab, c.ID, c.Text) || a.extraCommand(win, c.Cmd, c.ID) || a.docCommand(win, c.Cmd, c.Text, c.Value) || a.helpCommand(win, c.Cmd, c.Text, c.Value) || a.chatCommand(c.Cmd, c.ID, c.Text, c.On, c.Value) || a.backupCommand(c.Cmd, c.Text, c.Value) || a.startCommand(win, c.Cmd, c.Text, c.On, c.Value) || a.termCommand(c.Cmd, c.Tab, c.ID, c.Text, c.Value) || a.makeCommand(win, c.Cmd, c.ID, c.Text, c.Value) || a.mediaCommand(win, c.Cmd, c.ID, c.Text, c.On) || a.torrentCommand(win, c.Cmd, c.Text) || a.memoCommand(c.Cmd, c.ID, c.Text, c.On, c.Value) {
 		return
 	}
 	switch c.Cmd {
@@ -1113,6 +1118,7 @@ func (a *App) handle(win int, raw string) {
 		go a.remind()
 		a.sendShield()
 		a.toUI("computers", map[string]any{"list": a.computers})
+		a.sendMemos()
 		a.toUI("results", map[string]any{"results": a.results, "tips": a.tips()})
 	case "layout":
 		var i platform.Insets
@@ -1165,6 +1171,7 @@ func (a *App) handle(win int, raw string) {
 		a.open("", true, 0)
 	case "close":
 		if !a.holdsTerm(c.Tab) {
+			a.chime("close")
 			a.closeTab(c.Tab)
 		}
 	case "activate":
@@ -1271,6 +1278,9 @@ func (a *App) loading(data string) {
 		first := !slices.ContainsFunc(slices.Collect(maps.Values(a.loads)), func(l json.RawMessage) bool { return strings.Contains(string(l), `"state":"going"`) })
 		film := a.playing != nil && a.playing.id == d.ID // saved as it plays, so its page stays on screen
 		a.openLoads(first && !busy && !film)             // nor does a second one, or one while the AI works, take the user away
+	}
+	if d.State == "done" && !strings.Contains(string(a.loads[d.ID]), `"state":"done"`) {
+		a.chime("done")
 	}
 	a.loads[d.ID] = json.RawMessage(data)
 	a.mu.Unlock()
@@ -1560,6 +1570,9 @@ func (c control) AnswerDialog(id int, ok bool, text string) {
 
 // settingsChanged does what new settings ask for. It must not hold mu.
 func (a *App) settingsChanged(was settings.Settings) {
+	if !was.Sounds {
+		a.chime("pin") // so that turning them on lets one be heard
+	}
 	a.sendSettings()
 	go a.listsChanged(was)
 	if !a.Store.Get().AutoBookmarks {

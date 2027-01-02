@@ -119,6 +119,7 @@ type Settings struct {
 	Seen          map[string]bool   `json:"seen"`          // tips already shown
 	Bubble        bool              `json:"bubble"`        // offer help with selected text
 	Previews      bool              `json:"previews"`      // show a tab when it is pointed at
+	Sounds        bool              `json:"sounds"`        // small ones when something is done
 	NoTranslate   map[string]bool   `json:"noTranslate"`   // languages never to offer translation from
 	Favorites     []Favorite        `json:"favorites"`     // moved to the encrypted bookmarks; read once
 }

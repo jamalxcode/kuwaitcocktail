@@ -7,6 +7,7 @@ type note struct {
 	Look  string           `json:"look,omitempty"`
 	Label string           `json:"label,omitempty"` // of a button that puts it right
 	Do    []map[string]any `json:"do,omitempty"`    // what the button asks for
+	Count int              `json:"count,omitempty"` // a total that just went up
 }
 
 func tip(look, text string) note { return note{Text: text, Look: look} }

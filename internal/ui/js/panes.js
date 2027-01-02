@@ -16,6 +16,10 @@ function sayFor(e, of) {
   const show = () => { unsay(); sayT = setTimeout(() => { if (!e.isConnected || hauling) return; const [name, about] = of(); light('say', spot(e), [el('b', {}, name), about && el('small', {}, about)]); }, 400); };
   e.onpointerenter = m => { if (!m.buttons) show(); }; e.onpointerleave = e.onblur = unsay; e.onfocus = () => { if (e.matches(':focus-visible')) show(); };
 }
+// The page in use has a ring in its colour, which glows while it gets what is typed.
+let pageKeys = false;
+const showKeys = () => document.body.classList.toggle('keys', pageKeys || !!document.activeElement?.closest?.('#terms'));
+for (const k of ['focusin', 'focusout']) addEventListener(k, () => setTimeout(showKeys));
 const UNDER = 10; // the bar goes on beneath the round corners of its page
 // On the left the page's name; on the right a raised group of buttons, with Close apart from it.
 function newBar(id) {

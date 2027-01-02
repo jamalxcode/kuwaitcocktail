@@ -353,6 +353,11 @@ func (cocoa) Region(ctx context.Context, tab int, r Rect, width float64) ([]byte
 	return base64.StdEncoding.DecodeString(s)
 }
 func (cocoa) Copy(s string) { with(s, func(c *C.char) { C.kcCopy(c) }) }
+func (cocoa) Play(wav []byte) {
+	if len(wav) > 0 {
+		C.kcPlay(unsafe.Pointer(&wav[0]), C.int(len(wav)))
+	}
+}
 
 // Press clicks at a point of the window the way the user would, for tests.
 func (cocoa) Press(x, y float64) { C.kcPress(C.double(x), C.double(y), 0) }

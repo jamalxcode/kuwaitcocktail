@@ -24,6 +24,7 @@ type terminals struct {
 	reads     map[int]chan string // text asked of the interface
 	nextRead  int
 	computers []computer
+	memos     map[string]*memoSite // notes beside pages, by site
 }
 
 type session struct {

@@ -395,6 +395,13 @@ func make(_ name: String) -> (SCNNode, V) {
         n.addChildNode(node(box(1.72, 0.62, 0.2, 0.1), gloss(0xff7a1a), V(0, -0.72, 0.12)))
         n.addChildNode(node(box(1.2, 0.13, 0.05, 0.02), mat(0xffffff, rough: 0.5), V(0, -0.72, 0.24)))
         return (n, V(0.1, -0.35, 0))
+    case "memo": // two sheets of a pad, and a pin
+        for (i, c) in [0x8fd0f7, 0xffd83f].enumerated() {
+            let k = CGFloat(i); n.addChildNode(node(box(2.1, 2.1, 0.12, 0.05), mat(c, rough: 0.5, coat: 0.25), V(0.22 - k * 0.34, 0.16 - k * 0.3, -0.22 + k * 0.3), V(0, 0, -0.16 + k * 0.24)))
+        }
+        for (i, w) in ([1.3, 1.3, 0.8] as [CGFloat]).enumerated() { n.addChildNode(node(box(w, 0.13, 0.05, 0.02), mat(0x8a6a10, rough: 0.5), V(-0.1 - (1.3 - w) / 2, 0.12 - CGFloat(i) * 0.38, 0.16), V(0, 0, 0.08))) }
+        n.addChildNode(node(SCNSphere(radius: 0.27), gloss(0xe0244f), V(-0.2, 0.72, 0.36)))
+        return (n, V(0.12, -0.3, 0))
     case "arch":
         n.addChildNode(node(box(2.3, 1.55, 1.5, 0.12), mat(0xd9a05b, rough: 0.5, coat: 0.3), V(0, -0.4, 0)))
         n.addChildNode(node(box(2.6, 0.62, 1.75, 0.12), mat(0xb97a35, rough: 0.45, coat: 0.4), V(0, 0.62, 0)))
@@ -536,7 +543,7 @@ let studio = NSImage(size: NSSize(width: 1024, height: 512), flipped: false) { r
 }
 
 let out = CommandLine.arguments[1], big = 512
-let bar = ["find", "out", "in", "print", "spark", "term", "remote", "undo", "list", "trash", "update", "tabs-low", "tabs-top", "side-left", "side-right", "view-one", "view-grid", "view-cols", "view-rows", "view-main", "gram", "load", "film", "float", "window", "lang", "sum", "arch", "more",
+let bar = ["find", "out", "in", "print", "spark", "term", "remote", "undo", "list", "trash", "update", "tabs-low", "tabs-top", "side-left", "side-right", "view-one", "view-grid", "view-cols", "view-rows", "view-main", "gram", "load", "film", "float", "window", "lang", "sum", "memo", "arch", "more",
     "news", "day", "layer", "bars", "compass", "kinds", "hist", "moon", "sun", "part", "cloud", "rain", "snow", "storm", "fog", "place", "chip", "leaf", "ball", "atom", "medic", "lock", "free", "sand"]
 let small = ["back", "fwd", "down", "up", "x", "plus", "ok", "stop", "re", "shield", "shield-bad", "star", "star-on", "clock", "ghost", "key", "bell", "no", "gear", "new", "chat", "house", "globe", "mic", "folder", "compare", "chats", "clip", "heart", "tiles", "apps", "pin", "copy"]
 let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)

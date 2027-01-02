@@ -269,6 +269,16 @@ func extraChecks(r *rig) {
 	wait(300)
 	check(early == "false" && peek(fmt.Sprintf("tabs.find(t => t.id === %d).doze", id)) == "true", "an unused tab goes to sleep")
 	pic("asleep")
+	r.host.EvalUI(fmt.Sprintf(`$('#tabs [data-id="%d"]').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))`, id))
+	look := ""
+	for range 30 {
+		if look = peek("$('#bub .shot')?.style.backgroundImage.length > 500"); look == "true" {
+			break
+		}
+		time.Sleep(60 * time.Millisecond)
+	}
+	check(look == "true" && peek(fmt.Sprintf("tabs.find(t => t.id === %d).doze", id)) == "true", "pointing at it shows how it looked, without waking it", look)
+	r.host.EvalUI("unpeek()")
 	eval(fmt.Sprintf("post('activate', { tab: %d })", id))
 	wait(1500)
 	txt = call("article", map[string]any{})

@@ -506,6 +506,7 @@ func main() {
 			}
 			if os.Getenv("KC_PART") == "panes" {
 				panesChecks(r)
+				memosChecks(r)
 				return
 			}
 			if os.Getenv("KC_PART") == "later" {

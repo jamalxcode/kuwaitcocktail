@@ -226,6 +226,7 @@ type Host interface {
 	// Region is a picture of part of a page, in points of the page, drawn width pixels wide.
 	Region(ctx context.Context, tab int, r Rect, width float64) ([]byte, error)
 	Copy(text string) // to the clipboard
+	Play(wav []byte)  // a small sound
 	// Show puts these tabs on screen and the rest away; where none is, the UI beneath
 	// shows. The keyboard goes to front, or to the UI if that is not among them.
 	Show(win int, views []View, front int)

@@ -90,6 +90,7 @@ func (a *App) groupCommand(t *tab, cmd, text string, value string) bool {
 		}
 	case "pin":
 		if t.Pin = !t.Pin; t.Pin {
+			a.chime("pin")
 			t.Group = ""
 		}
 	case "dup":

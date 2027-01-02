@@ -65,7 +65,8 @@ function layout() {
       : { left: '8px', right: '8px', top: at === 'top' ? px(box.top - 3) : 'auto', bottom: at === 'bottom' ? px(box.bottom - 2) : 'auto', height: px(size - 2), width: 'auto' });
     box[at] += size;
   }
-  const edge = box.right, right = sideOpen ? edge + width + 24 : edge, split = !panel && (panes.length > 1 || bigOn);
+  const edge = box.right, split = !panel && (panes.length > 1 || bigOn); let right = sideOpen ? edge + width + 24 : edge;
+  const noted = memoRoom(split) && innerWidth - box.left - right - MEMO >= 300; if (noted) right += MEMO;
   // The same sums as placeTabs in the native layer.
   const W = Math.max(0, innerWidth - box.left - right) + 8, H = Math.max(0, innerHeight - box.top - box.bottom) + 8;
   const put = (e, p, by = 0, bar = 0) => { const x = Math.round(p.x * W), y = Math.round(p.y * H) + bar; Object.assign(e.style, { left: box.left + x - by + 'px', top: box.top + y - by + 'px', width: Math.max(0, Math.round((p.x + p.w) * W) - 8 - x) + 2 * by + 'px', height: Math.max(0, Math.round((p.y + p.h) * H) - 8 - y) + 2 * by + 'px', right: 'auto', bottom: 'auto' }); };
@@ -73,6 +74,7 @@ function layout() {
   area = new DOMRect(box.left, box.top, W - 8, H - 8);
   document.body.classList.toggle('split', split);
   put($('#page'), where(active) || all, 0, where(active)?.bar); put($('#rim'), all); $('#rim').hidden = split; $('#rim').classList.toggle('dark', !!cur().term && !panel);
+  $('#rim').classList.toggle('lit', !split && !panel && (!!cur().url || !!cur().term)); $('#rim').style.setProperty('--c', cur().url ? hue(cur().url) : 'var(--accent)');
   const glow = busy && !panel && where(aiTab); $('#glow').hidden = !glow; if (glow) put($('#glow'), glow, 3);
   $('#panes').replaceChildren(...(split ? panes : []).map(p => {
     const t = tabs.find(t => t.id === p.tab) || {}, on = p.tab === active, blank = !on && !t.term && (!t.url || t.err);
@@ -87,6 +89,7 @@ function layout() {
   Object.assign($('#side').style, { top: box.top + 'px', bottom: box.bottom + 16 + 'px', right: edge + 8 + 'px', width: width + 'px' });
   Object.assign($('#grip').style, { top: box.top + 'px', bottom: box.bottom + 'px', right: edge + width + 8 + 'px' });
   $('#aside').classList.toggle('on', sideOpen);
+  drawMemos(noted ? { top: box.top + 'px', bottom: box.bottom + 'px', right: right - MEMO + (sideOpen ? 6 : 2) + 'px', width: MEMO - 14 + 'px' } : null);
   post('layout', { value: { Top: box.top, Right: right, Bottom: box.bottom, Left: box.left } });
   fitTerm(); placeToast(); recut();
 }

@@ -20,6 +20,7 @@ import (
 	"github.com/jamalxcode/kuwaitcocktail/internal/guard"
 	"github.com/jamalxcode/kuwaitcocktail/internal/platform"
 	"github.com/jamalxcode/kuwaitcocktail/internal/settings"
+	smallsound "github.com/jamalxcode/kuwaitcocktail/internal/sound"
 )
 
 // saving answers the save panel, so that nobody has to.
@@ -31,6 +32,10 @@ type saving struct {
 var copied atomic.Value // what would be on the clipboard; the real one is left alone
 
 func (s saving) Copy(text string) { copied.Store(text) }
+
+var played atomic.Int32 // small sounds, which nobody hears in a test
+
+func (s saving) Play(wav []byte) { played.Add(1) }
 
 func (s saving) SavePath(_ context.Context, name, _ string) (string, error) {
 	return filepath.Join(s.dir, name), nil
@@ -322,12 +327,34 @@ func mediaPart(out string) {
 			return false
 		}
 		gone := "Remove This for Good"
+		still := slices.Clone(smallsound.Get("pin"))
+		clear(still[44:])
+		native.Play(still) // for real, but without a sound
+		quiet := played.Load()
+		ui("settings", "value", map[string]any{"sounds": true})
+		time.Sleep(300 * time.Millisecond)
+		check(quiet == 0 && played.Load() == 1, "sounds are off at first, and turning them on plays one", quiet, played.Load())
 		m = menuOf(native, post, "#join", gone)
 		check(strings.HasSuffix(m, "|"+gone), "a right-click anywhere offers to remove it", m)
 		check(shown("0 1 1 1 1 auto"), "a window over the page goes, and the page scrolls again")
+		check(played.Load() == 2, "with a small sound", played.Load())
+		check(strings.Contains(eval("$('#toast').textContent"), "Your first"), "and a count", eval("$('#toast').textContent"))
 		shot(host, 0, out+"/removed.jpg")
 		menuOf(native, post, "#buy", gone)
 		check(shown("0 0 1 1 1 auto"), "an advert goes as a whole")
+		for i := range 6 { // it crumples and flies away
+			time.Sleep(90 * time.Millisecond)
+			shot(native, post, fmt.Sprintf("%s/crumple-%d.jpg", out, i))
+		}
+		check(strings.Contains(eval("$('#toast').textContent"), "2 so far"), "the count goes up", eval("$('#toast').textContent"))
+		left := ""
+		for range 20 {
+			if left, _ = native.RunScript(context.Background(), post, "return document.documentElement.children.length"); left == "2" {
+				break
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		check(left == "2", "and leaves nothing on the page", left)
 		menuOf(native, post, "iframe", gone)
 		check(shown("0 0 0 1 1 auto"), "a frame of another site goes too")
 		menuOf(native, post, "li:nth-child(2)", gone)

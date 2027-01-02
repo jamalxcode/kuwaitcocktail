@@ -65,9 +65,9 @@ $('#tabs').addEventListener('mouseover', e => {
   const b = e.target.closest('.tab'), id = b ? +b.dataset.id : 0; if (id === peekAt) return;
   const open = bubFor === 'peek'; unpeek(); if (!id || !S?.previews || e.buttons) return; peekAt = id;
   peekT = setTimeout(() => {
-    const t = tabs.find(t => t.id === id), b = $(`#tabs [data-id="${id}"]`); if (!t || !b || peekAt !== id) return; const seen = id === active || panes.length > 1 && panes.some(p => p.tab === id), why = t.once ? 'Visit once' : t.doze ? 'Asleep. It loads when you open it' : '';
-    if (light('peek', spot(b), [seen || !t.url || t.once || t.doze || t.err ? null : el('div.shot', {}, fav(t.url)), el('div', {}, el('b', { dir: 'auto' }, t.title || host(t.url) || 'New tab'), el('small', {}, [host(t.url), t.group, why].filter(Boolean).join(' · ')))], 270) && $('#bub .shot')) post('peek', { tab: id });
-  }, open ? 60 : 550);
+    const t = tabs.find(t => t.id === id), b = $(`#tabs [data-id="${id}"]`); if (!t || !b || peekAt !== id) return; const why = t.once ? 'Visit once' : t.doze ? 'Asleep. It loads when you open it' : '';
+    if (light('peek', spot(b), [!t.url || t.once || t.err ? null : el('div.shot', {}, fav(t.url)), el('div', {}, el('b', { dir: 'auto' }, t.title || host(t.url) || 'New tab'), el('small', {}, [host(t.url), t.group, why].filter(Boolean).join(' · ')))], 270) && $('#bub .shot')) post('peek', { tab: id });
+  }, open ? 60 : 500);
 });
 $('#tabs').addEventListener('mouseleave', unpeek); $('#tabs').addEventListener('pointerdown', unpeek, true);
 // ---- what this page calls for, in the address bar

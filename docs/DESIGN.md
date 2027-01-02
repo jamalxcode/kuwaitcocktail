@@ -179,6 +179,12 @@ It was off until chosen, which was the most private and, in daily use, mostly a 
 ### An update is not quitting
 Sign-ins end when the browser quits. An update also restarts it, but the user did not mean to leave. So the sessions of open tabs travel in one encrypted file, which the new version deletes before it opens anything and ignores after ten minutes. Versions from before this exists would leave the file, so going back to one of them signs the user out. **Cost:** a tab that was asleep brings its cookies but not its local storage.
 
+### Notes lie beside the page, not on it
+A note stuck onto the page itself would look nicer, but it would be part of the page: the site could read it, and so could the AI, which reads pages. So notes are drawn by the interface in a strip of their own. **Cost:** the page gets narrower while they show, and in a small window there is no room for them.
+
+### What was removed is thrown away out of reach
+The ball of paper is made from a picture of the removed part, which can show a frame of another site. It is drawn in a closed shadow root, so the page cannot read that picture.
+
 ## Testing
 
 - **Unit tests** cover policy, consent, routing, bookmarks, cookie rules and settings, and run with Go's race detector.

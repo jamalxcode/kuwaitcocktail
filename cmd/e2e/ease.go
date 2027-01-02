@@ -89,7 +89,7 @@ func easeChecks(r *rig) {
 	ui("new")
 	check(until("$('#marks').hidden"), "the bookmark bar waits for a bookmark")
 	got := peek("[...$('#tools').querySelectorAll('.ib:not([hidden]) span')].map(s => s.textContent).join() + ' ' + !!$('#tools [data-tool=trash]')")
-	check(got == "Find,Smaller,Larger,Save,Float,Translate,Print,Summarize,Terminal,Remote,Window,Telegram,Downloads,Reopen,Ledger,More,Update false", "tools have names, and erasing is not among them", got)
+	check(got == "Find,Smaller,Larger,Save,Float,Translate,Print,Summarize,Notes,Terminal,Remote,Window,Telegram,Downloads,Reopen,Ledger,More,Update false", "tools have names, and erasing is not among them", got)
 	got = peek("[...$('#tools').querySelectorAll('.ib:not([hidden])')].filter(b => b.scrollWidth > b.clientWidth + 1 || b.querySelector('span').scrollWidth > b.querySelector('span').clientWidth).map(b => b.textContent).join()")
 	check(got == "", "and the names fit", got)
 	pic("start")
@@ -309,7 +309,7 @@ func easeChecks(r *rig) {
 	// Few tools at first, and the rest as they are used.
 	eval("save({ simple: true, tools: Object.fromEntries(TOOLS.filter(Boolean).map(t => [t[0], 0])) })")
 	bar := "[...$('#tools').querySelectorAll('.ib:not([hidden]) span')].map(s => s.textContent).join()"
-	check(until(bar+" === 'Find,Save,Translate,Summarize,Telegram,Downloads,Ledger,More,Update'"), "a new bar has seven tools", peek(bar))
+	check(until(bar+" === 'Find,Save,Translate,Summarize,Notes,Telegram,Downloads,Ledger,More,Update'"), "a new bar has eight tools", peek(bar))
 	eval("$('#moreb').click()")
 	wait(150)
 	pic("more")

@@ -94,13 +94,14 @@ function drawSettings() {
     el('h2', {}, 'Bars'),
     el('p', {}, 'You can also right-click a bar.'),
     row('Show downloads in a tab', 'When a download starts, a tab opens with how far it is. The Downloads button opens it at any time.', sw('loadsTab', S.loadsTab)),
-    row('Keep it simple', 'The tools bar starts with seven tools. Others join once you use them, and recording and torrents show up once you need them. Everything stays within reach under More, in the menus and with ⌘K.', sw('simple', S.simple)),
+    row('Small sounds', 'Soft clicks when a tab closes, a download finishes, a page is pinned or something is removed for good.', sw('sounds', S.sounds)),
+    row('Keep it simple', 'The tools bar starts with eight tools. Others join once you use them, and recording and torrents show up once you need them. Everything stays within reach under More, in the menus and with ⌘K.', sw('simple', S.simple)),
     row('Tabs', '', choose('tabBar', [['bottom', 'Bottom'], ['top', 'Top']])),
     row('Bookmark bar', 'Shows once you have a bookmark. Drag its handle to move it to another side.', choose('bookmarkBar', SIDES)),
     row('Tools bar', 'Drag its handle to move it. Attach, Archive and Copying join it once you have used them three times.', choose('toolsBar', SIDES), el('button.btn', { onclick: e => chooseTools(e.currentTarget.getBoundingClientRect()) }, 'Choose tools')),
     row('Icons of websites', 'Made from pages you have open, without asking anyone. Many sites show their icon only when asked for it, which is one more request to the site you are on. Kept encrypted for bookmarks and pinned sites.', choose('siteIcons', [['seen', 'From the page'], ['ask', 'Ask the site'], ['off', 'Letters only']])),
     adv(row('Names under the tools', '', sw('barLabels', S.barLabels))),
-    adv(row('Look at a tab by pointing at it', 'Shows a small picture of it, made on the spot and not kept. Visit once tabs are left out.', sw('previews', S.previews))),
+    adv(row('Look at a tab by pointing at it', 'Shows a small picture of it after half a second, made on the spot and not kept. A sleeping tab shows how it last looked. Visit once tabs are left out.', sw('previews', S.previews))),
     adv(row('Help with selected text', 'Selecting text on a page shows Explain, Translate and Ask. Nothing is sent until you press one.', sw('bubble', S.bubble))),
     row('Tips', 'One short tip when a feature first becomes useful.', el('button.btn', { onclick: () => { const all = Object.fromEntries(Object.keys(S.seen || {}).map(k => [k, false])); hintedAt = 0; save({ tips: true, toured: false, seen: all }); toast('Tips will appear again', 'good'); } }, 'Show them again'), sw('tips', S.tips)),
     el('h2', {}, 'AI permissions'),
@@ -132,6 +133,7 @@ function drawSettings() {
     el('h2', {}, 'Ads, trackers and bookmarks'),
     row('Block ads', 'Stops ads before they load and closes the gaps they leave. If a site does not work, turn it off there with the shield in the address bar.', sw('blockAds', S.blockAds)),
     ...shield.ads.map(h => adv(row(h, 'Ads are allowed here.', el('button.btn', { onclick: () => post('siteAds', { text: h }) }, 'Block again')))),
+    (shield.gone || []).length > 1 && row('Removed by you', `${goneAll()} things on ${shield.gone.length} sites. Right-click something on a page and choose Remove This for Good.`),
     ...(shield.gone || []).map(([h, n]) => row(h, `You removed ${n === 1 ? 'one thing' : n + ' things'} here.`, el('button.btn', { onclick: () => post('goneAll', { text: h }) }, 'Show again'))),
     row('Block cookie banners', 'Hides the questions about cookies. Banners of well-known makers are answered too, always with no. If a page seems stuck, its banner may be waiting; turn this off there with the shield.', sw('hideBanners', S.hideBanners)),
     ...shield.banners.map(h => adv(row(h, 'Cookie banners are shown here.', el('button.btn', { onclick: () => post('siteBanners', { text: h }) }, 'Hide again')))),
@@ -144,10 +146,11 @@ function drawSettings() {
     adv(row('Import bookmarks', imported || 'From another browser on this Mac, with its folders. Only its bookmarks are read, once, and nothing leaves this Mac. Ones you already have are skipped.', found ? el('div.stack', {}, ...found.map(b => el('button.btn', { onclick: () => { imported = 'Reading the bookmarks of ' + b.name; post('import', { text: b.id }); drawSettings(); } }, 'From ' + b.name)), el('button.btn', { onclick: () => imFile.click() }, 'From a file'), imFile) : el('button.btn.pri', { onclick: () => post('importList') }, 'Import'))),
     adv(row('Export bookmarks', 'A standard file that Safari, Chrome, Firefox, Opera and others can import. It is not encrypted.', el('button.btn', { disabled: !book.items.length, onclick: () => post('export') }, 'Export'))),
     adv(row('Delete all bookmarks', `${book.items.length} saved, encrypted on this Mac.`, el('button.btn.danger', { onclick: wipe }, 'Delete'))),
+    Object.keys(memoSites).length > 0 && row('Notes beside pages', (n => `${n === 1 ? 'One note' : n + ' notes'} on ${Object.keys(memoSites).length === 1 ? 'one site' : Object.keys(memoSites).length + ' sites'}, encrypted on this Mac. Find them with ⌘K.`)(Object.values(memoSites).reduce((a, m) => a + m.list.length, 0)), el('button.btn.danger', { onclick: wipeMemos }, 'Delete')),
     ...homeRow(),
     row('Search engine', '', choose('search', [['duckduckgo', 'DuckDuckGo'], ['brave', 'Brave Search'], ['startpage', 'Startpage'], ['kagi', 'Kagi'], ['google', 'Google'], ['bing', 'Bing']])),
-    row('Erase everything', 'Closes all tabs and forgets cookies, every chat, the ledger, sites visited once, what the start page learned and every kept sign-in. A recording is stopped and its file saved. Bookmarks and settings stay.', el('button.btn.danger', { onclick: erase }, 'Erase now')),
-    el('h2', {}, 'Move to another Mac'), el('p', {}, 'A backup holds your bookmarks, settings, start page and saved computers, encrypted with a password you choose. It never holds your API key, sign-ins, tabs or chats. Without the password nobody can open it, not even you.'),
+    row('Erase everything', 'Closes all tabs and forgets cookies, every chat, the ledger, sites visited once, what the start page learned and every kept sign-in. A recording is stopped and its file saved. Bookmarks, notes and settings stay.', el('button.btn.danger', { onclick: erase }, 'Erase now')),
+    el('h2', {}, 'Move to another Mac'), el('p', {}, 'A backup holds your bookmarks, notes, settings, start page and saved computers, encrypted with a password you choose. It never holds your API key, sign-ins, tabs or chats. Without the password nobody can open it, not even you.'),
     adv(row('Save a backup', 'At least 10 characters.', el('div.stack', {}, bkPw, bkPw2), el('button.btn', { onclick: () => { if (bkPw.value !== bkPw2.value) return toast('The two passwords are not the same', 'need key'); if ([...bkPw.value].length < 10) return toast('Use a password of at least 10 characters', 'need key'); post('backup', { text: bkPw.value }); bkPw.value = bkPw2.value = ''; } }, 'Save backup'))),
     adv(row('Restore a backup', 'Adds its bookmarks and start page to yours and replaces your settings.', bkIn, el('button.btn', { onclick: () => bkIn.value ? bkFile.click() : toast('Write the password of the backup first', 'need key') }, 'Choose file'), bkFile)),
     el('h2', {}, 'About'),
@@ -172,7 +175,10 @@ const askUpdate = () => { job('upd', { tool: 'upd', say: 'Asking GitHub for the 
 const getUpdate = () => post('updateGet');
 $('#upd').onclick = () => newVer ? getUpdate() : askUpdate();
 let version = '', upd = '', newVer = false, eraseArmed = 0, wipeArmed = 0;
+const goneAll = () => (shield.gone || []).reduce((a, [, n]) => a + n, 0); // how much the user removed for good
 function wipe() { if (Date.now() - wipeArmed < 4000) { wipeArmed = 0; post('bookDelete'); } else { wipeArmed = Date.now(); toast('Press again to delete every bookmark and reminder', 'need trash'); } }
+let memoArmed = 0;
+function wipeMemos() { if (Date.now() - memoArmed < 4000) { memoArmed = 0; post('memosDelete'); } else { memoArmed = Date.now(); toast('Press again to delete every note', 'need trash'); } }
 function erase() { if (Date.now() - eraseArmed < 4000) { eraseArmed = 0; post('erase'); } else { eraseArmed = Date.now(); toast('Press again to close all tabs and erase this session', 'need trash'); } }
 const folds = new Set(), when2 = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 function drawLedger() {

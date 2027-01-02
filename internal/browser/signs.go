@@ -111,18 +111,27 @@ func (a *App) picked(t *tab, data string) {
 	a.toWin(w.id, "bubble", map[string]any{"x": r.X, "y": r.Y, "w": r.W, "h": r.H})
 }
 
-// peek sends a small picture of a tab the pointer rests on. It is not kept.
+// peek sends a small picture of a tab the pointer rests on. It is not kept. A sleeping tab
+// shows how it looked when it fell asleep.
 func (a *App) peek(win, id int) {
 	a.mu.Lock()
 	t := a.get(id)
-	ok := t != nil && t.Win == win && t.container != 0 && !t.asleep && !t.Once && t.Err == "" && t.Warn == nil && a.Store.Get().Previews
+	ok := t != nil && t.Win == win && t.container != 0 && !t.Once && t.Err == "" && t.Warn == nil && a.Store.Get().Previews
+	var b []byte
+	asleep := ok && t.asleep
+	if asleep {
+		b = t.snap
+	}
 	a.mu.Unlock()
-	if !ok {
+	if !ok || asleep && b == nil {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	if b, err := a.Host.Screenshot(ctx, id); err == nil && len(b) > 0 {
+	if !asleep {
+		b, _ = a.Host.Screenshot(ctx, id)
+	}
+	if len(b) > 0 {
 		a.toWin(win, "peeked", map[string]any{"tab": id, "image": base64.StdEncoding.EncodeToString(b)})
 	}
 }
@@ -158,7 +167,9 @@ func (a *App) shutTabs(win int, which func(*tab) bool) {
 		n := len(a.closed)
 		a.closeTab(ids[i])
 		if len(a.closed) > n {
-			shut++
+			if shut++; shut == 1 {
+				a.chime("close")
+			}
 		}
 		a.mu.Unlock()
 	}

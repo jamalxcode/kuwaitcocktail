@@ -3,9 +3,9 @@
 // does not fit, another one. label and f make a button that puts things right.
 const SAYS = { good: 'ok', need: 'bell', bad: 'no', wait: 'sand' };
 let toastT = 0, toastAt = '', toastFor = 0, signFor = ''; // signFor: the job whose message is shown
-function toast(text, look = '', label = '', f = null) {
+function toast(text, look = '', label = '', f = null, count = 0) {
   signFor = ''; const e = $('#toast'), [kind, pic] = look.split(' '), shows = pic || SAYS[kind];
-  e.replaceChildren(...[shows && icon(shows), el('span', { dir: 'auto' }, text), label && el('button.btn', { onclick: () => { untoast(); f(); } }, label)].filter(Boolean));
+  e.replaceChildren(...[shows && icon(shows), el('span', { dir: 'auto' }, text), count > 0 && el('b.tally', { title: 'Everything you removed for good' }, count === 1 ? 'Your first' : `${count} so far`), label && el('button.btn', { onclick: () => { untoast(); f(); } }, label)].filter(Boolean));
   e.className = [kind, cur().url && !panel && 'over'].filter(Boolean).join(' '); e.hidden = false; void e.offsetWidth; e.classList.add('in'); toastAt = ''; placeToast();
   toastFor = Math.max(label ? 8000 : 4000, text.length * 70); stayToast();
 }

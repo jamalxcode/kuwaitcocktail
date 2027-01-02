@@ -458,6 +458,40 @@
     return '';
   };
 
+  // Crumples a picture of what was removed into a ball and throws it away. It is drawn in a
+  // closed shadow root, where the page cannot reach it: the picture may show a frame of
+  // another site.
+  function crumple(img, x0, y0, x1, y1) {
+    const w = x1 - x0, h = y1 - y0, box = document.createElement('div'), c = document.createElement('canvas'), k = Math.min(2, devicePixelRatio || 1), g = c.getContext('2d');
+    box.style.cssText = 'all:initial!important;position:fixed!important;inset:0!important;z-index:2147483647!important;pointer-events:none!important'; box.setAttribute('aria-hidden', 'true');
+    c.width = innerWidth * k; c.height = innerHeight * k; c.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%'; box.attachShadow({ mode: 'closed' }).append(c); document.documentElement.append(box);
+    const nx = Math.max(3, Math.min(10, Math.round(w / 45))), ny = Math.max(3, Math.min(9, Math.round(h / 40))), R = Math.max(16, Math.min(58, Math.sqrt(w * h) * .13)), cx = x0 + w / 2, cy = y0 + h / 2, rnd = (a, b) => a + Math.random() * (b - a);
+    const pts = [], tris = [];
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+      // The edges fold in first and end on the outside of the ball.
+      const u = i / nx, v = j / ny, far = Math.hypot(u - .5, v - .5) / .71, a = Math.atan2(v - .5, u - .5) + rnd(-.9, .9), q = R * Math.sqrt(rnd(.1, 1));
+      pts.push({ u: u * img.width, v: v * img.height, x: u * w - w / 2, y: v * h - h / 2, bx: Math.cos(a) * q, by: Math.sin(a) * q, late: (1 - far) * .3, jx: rnd(-1, 1), jy: rnd(-1, 1) });
+    }
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, d = a + nx + 1, e = d + 1; for (const t of (i + j) % 2 ? [[a, b, d], [b, e, d]] : [[a, b, e], [a, e, d]]) tris.push({ t, shade: rnd(-.42, .3) }); }
+    const CRUSH = 430, FLY = 520, way = cx < innerWidth / 2 ? 1 : -1, began = performance.now(), ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const gone = () => { box.remove(); img.close(); }; setTimeout(gone, CRUSH + FLY + 1500); // also in a page that is not on screen
+    (function step() {
+      const ms = performance.now() - began, f = Math.max(0, Math.min(1, (ms - CRUSH) / FLY)); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, innerWidth, innerHeight); if (f >= 1) return gone();
+      const on = Math.min(1, ms / CRUSH), turn = on * .35 * way + f * 5 * way, size = 1 - f * .55, mx = cx + way * f * innerWidth * .34, my = cy - Math.sin(Math.min(1, f * 1.15) * Math.PI * .62) * Math.min(260, innerHeight * .4) - f * f * 40, cs = Math.cos(turn) * size, sn = Math.sin(turn) * size;
+      for (const p of pts) { const t = ease(Math.max(0, Math.min(1, (on - p.late) / .7))), wob = Math.sin(t * Math.PI) * Math.min(w, h) * .09, x = p.x + (p.bx - p.x) * t + p.jx * wob, y = p.y + (p.by - p.y) * t + p.jy * wob; p.px = mx + x * cs - y * sn; p.py = my + x * sn + y * cs; }
+      g.globalAlpha = f > .7 ? (1 - f) / .3 : 1; 
+      for (const { t: [a, b, d], shade } of tris) {
+        const A = pts[a], B = pts[b], D = pts[d], mxx = (A.px + B.px + D.px) / 3, myy = (A.py + B.py + D.py) / 3, out = p => { const l = Math.hypot(p.px - mxx, p.py - myy) || 1; return [p.px + (p.px - mxx) / l * .7, p.py + (p.py - myy) / l * .7]; };
+        g.save(); g.beginPath(); g.moveTo(...out(A)); g.lineTo(...out(B)); g.lineTo(...out(D)); g.closePath(); g.clip();
+        const q = (B.u - A.u) * (D.v - A.v) - (D.u - A.u) * (B.v - A.v), m = (s, e, z) => [((e - s) * (D.v - A.v) - (z - s) * (B.v - A.v)) / q, ((z - s) * (B.u - A.u) - (e - s) * (D.u - A.u)) / q], [ax, cx2] = m(A.px, B.px, D.px), [by, dy] = m(A.py, B.py, D.py);
+        g.transform(ax, by, cx2, dy, A.px - ax * A.u - cx2 * A.v, A.py - by * A.u - dy * A.v); g.drawImage(img, 0, 0); g.restore();
+        const back = (B.px - A.px) * (D.py - A.py) - (D.px - A.px) * (B.py - A.py) < 0, s = (back ? -.3 : 0) + shade * on; // folds catch the light or lie in the dark
+        if (Math.abs(s) > .02) { g.fillStyle = s < 0 ? `rgba(10,20,30,${-s})` : `rgba(255,255,255,${s})`; g.beginPath(); g.moveTo(A.px, A.py); g.lineTo(B.px, B.py); g.lineTo(D.px, D.py); g.fill(); }
+      }
+      requestAnimationFrame(step);
+    })();
+  }
+
   // Long numbers and codes in an address, which a stream often shares with its picture.
   const codes = s => (String(s).match(/[A-Za-z0-9_-]{10,}/g) || []).filter(t => !t.startsWith('eyJ') && (t.match(/\d/g) || []).length > 3);
   const clues = v => { const l = [v.poster]; for (let e = around(v), n = 0; e && n < 5 && e.querySelectorAll('video').length < 2; e = around(e), n++) for (const i of e.querySelectorAll('img')) l.push(i.currentSrc || i.src); return new Set(l.flatMap(codes)); };
@@ -913,12 +947,19 @@
       return { url: location.href, agent: navigator.userAgent, title: named(v) || clean(v.title) || pageName(), at, player: { ...f, ...(/^http/.test(f.src) ? {} : streamsOf(v)) } };
     },
     conceal({ list, back }) { if (back) for (const [e, was] of back === 'last' ? goneNow.splice(-1) : goneNow.splice(0)) e.style.display = was; conceal(list); },
-    remove({ x, y }) {
+    part({ x, y }) { // what remove would take, as far as it is on screen
+      const r = partAt(x, y)?.getBoundingClientRect(); if (!r || matchMedia('(prefers-reduced-motion: reduce)').matches) return {};
+      const l = Math.max(0, r.left), t = Math.max(0, r.top); return { x: l, y: t, w: Math.min(innerWidth, r.right) - l, h: Math.min(innerHeight, r.bottom) - t };
+    },
+    async remove({ x, y, pic }) {
       const e = partAt(x, y); if (!e) return { done: false };
+      const r = e.getBoundingClientRect(); let img = null;
+      if (pic) try { img = await createImageBitmap(new Blob([Uint8Array.from(atob(pic), c => c.charCodeAt(0))], { type: 'image/png' })); } catch { }
       const over = /fixed/.test(getComputedStyle(e).position) && space(e) > innerWidth * innerHeight * .2, stuck = [document.body, document.documentElement].some(b => getComputedStyle(b).overflowY === 'hidden');
       let sel = ruleFor(e); if (sel && over && stuck) sel = '!' + sel;
       goneNow.push([e, e.style.display]); e.style.setProperty('display', 'none', 'important');
       if (sel) conceal([...goneList, sel]);
+      if (img) crumple(img, Math.max(0, r.left), Math.max(0, r.top), Math.min(innerWidth, r.right), Math.min(innerHeight, r.bottom));
       return { done: true, sel };
     },
     picked({ ref }) {
