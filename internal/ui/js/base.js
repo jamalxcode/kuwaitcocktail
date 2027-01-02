@@ -74,7 +74,7 @@ function layout() {
   const glow = busy && !panel && where(aiTab); $('#glow').hidden = !glow; if (glow) put($('#glow'), glow, 3);
   $('#panes').replaceChildren(...(split ? panes : []).map(p => {
     const t = tabs.find(t => t.id === p.tab) || {}, on = p.tab === active, blank = !on && !t.term && (!t.url || t.err);
-    const e = el('div.pane' + (on ? '.on' : '') + (t.term ? '.dark' : ''), { style: `--c: ${t.url ? hue(t.url) : 'var(--accent)'}` }, blank ? el('button.rest', { onclick: () => post('activate', { tab: p.tab }) }, t.err ? null : el('img', { src: $('#home img').src, alt: '' }), el('span', { dir: 'auto' }, t.err ? 'This page didn’t load' : 'New tab')) : null);
+    const e = el('div.pane' + (on ? '.on' : '') + (t.term ? '.dark' : ''), { style: `--c: ${t.url ? hue(t.url) : 'var(--accent)'}` }, blank ? el('button.rest', { onclick: () => post('activate', { tab: p.tab }) }, t.err ? null : el('img', { src: $('#home img').src, alt: '' }), el('span', { dir: 'auto' }, t.err ? 'This page didn’t load' : t.shows ? 'Downloads' : 'New tab')) : null);
     put(e, p); return e;
   }));
   for (const [id, t] of T) { const p = !panel && where(id); t.box.hidden = !p; if (p) put(t.box, p); }

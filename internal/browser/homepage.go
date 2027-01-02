@@ -49,7 +49,7 @@ func (a *App) web() {
 		a.toUI("askHome", nil)
 		return
 	}
-	if t == nil || t.Term != "" {
+	if t == nil || t.own() {
 		a.open(u, true, a.active)
 		return
 	}
@@ -64,15 +64,15 @@ func (a *App) web() {
 // terminal keeps its tab. Call with mu held.
 func (a *App) home() {
 	t := a.get(a.active)
-	if t == nil || t.URL == "" && t.Term == "" {
+	if t == nil || t.URL == "" && !t.own() {
 		a.show()
 		return
 	}
-	if i := slices.Index(a.panes, t.ID); i >= 0 && t.Term == "" {
+	if i := slices.Index(a.panes, t.ID); i >= 0 && !t.own() {
 		a.panes[i] = a.nextTab + 1 // the same place on screen
 	}
 	a.open("", true, t.ID)
-	if t.Term == "" {
+	if !t.own() {
 		a.closeTab(t.ID)
 	}
 }

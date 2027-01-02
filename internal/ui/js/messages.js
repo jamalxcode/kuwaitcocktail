@@ -80,9 +80,9 @@ window.kc = {
     $('#site').hidden = false; layout();
   },
   download(d) {
-    const was = loads.get(d.id)?.state; loads.set(d.id, d); const n = [...loads.values()].filter(x => x.state === 'going').length, b = $('#loadb'); b.querySelector('i')?.remove(); if (n) b.append(el('i', {}, n));
+    const was = loads.get(d.id)?.state; loads.set(d.id, d); clockLoad(d); if (was === 'going' && ended(d) && !inLoads()) fresh++; const n = [...loads.values()].filter(x => x.state === 'going').length, b = $('#loadb'); b.querySelector('i')?.remove(); if (n) b.append(el('i', {}, n));
     if (was !== d.state) { if (d.state === 'going') toast('Downloading ' + d.name); else if (d.state === 'failed') toast(`Download failed: ${d.error}`); else if (d.state !== 'stopped') toast((d.state === 'saved' ? 'Saved ' : 'Downloaded ') + d.name); }
-    if (panel === 'loads') drawLoads();
+    if (inLoads()) drawLoads(); markLoads();
   },
   notice: toast,
   shield(d) { const was = shield.own; shield = d; if (!ownBox.value.trim() || ownBox.value === was) ownBox.value = d.own; if (panel === 'settings') drawSettings(); },

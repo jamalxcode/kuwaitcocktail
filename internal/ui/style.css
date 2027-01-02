@@ -329,6 +329,9 @@ kbd { font: inherit; font-size: 12px; color: var(--dim); margin-left: auto; padd
 #fail .pic svg { width: 84px; height: 84px; } #fail .adr { font: 13px ui-monospace, monospace; overflow-wrap: anywhere; max-width: 620px; user-select: text; -webkit-user-select: text; } #fail .acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; }
 /* downloads */
 .ld { padding: 11px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; gap: 3px 14px; align-items: center; } .ld b { text-align: left; overflow-wrap: anywhere; font-weight: 600; } .ld small { color: var(--dim); grid-column: 1; } .ld .btn { grid-column: 2; grid-row: 1 / span 2; }
+.ld.ok small { color: light-dark(#1d7a3e, #6fd08c); }
+/* how far the downloads are, along the bottom of their tab */
+.tab.dl::after { content: ''; position: absolute; left: 0; right: auto; bottom: 0; height: 3px; width: var(--part, 0%); background: var(--accent); transition: width .3s; }
 .ld progress { grid-column: 1 / -1; width: 100%; height: 7px; accent-color: var(--accent); }
 #loadb { position: relative; } #loadb i { position: absolute; right: 1px; bottom: 1px; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: light-dark(#fff, #1c0d02); font: 700 10px/16px -apple-system; }
 /* what goes with the next message */

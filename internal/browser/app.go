@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -41,6 +42,8 @@ type tab struct {
 
 	Term   string `json:"term"` // the computer, if this is a terminal
 	Remote bool   `json:"remote"`
+
+	Shows string `json:"shows"` // one of the browser's own pages: "loads" is the list of downloads
 
 	Once  bool   `json:"once"` // forget everything when this tab closes
 	Group string `json:"group"`
@@ -275,6 +278,7 @@ func (a *App) navigate(t *tab, url string) {
 		return
 	}
 	fresh := false
+	t.Shows = ""
 	if t.container == 0 {
 		// A new tab on a site that is already open shares its session, so the user
 		// stays signed in; any other site starts with an empty cookie jar.
@@ -1073,7 +1077,7 @@ func (a *App) handle(win int, raw string) {
 		a.overlay = c.On
 		a.show()
 	case "go":
-		if t.Term != "" { // a terminal keeps its tab
+		if t.own() { // a terminal keeps its tab, and so do the downloads
 			a.open(Resolve(c.Text, a.Store.Get().Search), true, t.ID)
 			return
 		}
@@ -1085,6 +1089,8 @@ func (a *App) handle(win int, raw string) {
 		if c.Text != "" {
 			a.openIn(Resolve(c.Text, a.Store.Get().Search), c.On, t.ID, t.Once)
 		}
+	case "loads":
+		a.openLoads(true)
 	case "open":
 		if l := strings.ToLower(c.Text); strings.HasPrefix(l, "https://") || strings.HasPrefix(l, "http://") {
 			a.open(c.Text, true, a.active)
@@ -1161,10 +1167,41 @@ func (a *App) findLocal(addr string) {
 }
 
 // loading keeps the download list for windows opened later. Memory only.
+// own tells whether the browser itself draws what is in the tab.
+func (t *tab) own() bool { return t.Term != "" || t.Shows != "" }
+
+// openLoads shows the downloads in a tab of their own, one for each window. Call with mu held.
+func (a *App) openLoads(front bool) {
+	l := a.mine()
+	i := slices.IndexFunc(l, func(t *tab) bool { return t.Shows == "loads" })
+	var t *tab
+	if i >= 0 {
+		t = l[i]
+	} else {
+		a.nextTab++
+		t = &tab{ID: a.nextTab, Shows: "loads", Title: "Downloads"}
+		a.insert(t, a.active)
+	}
+	if front {
+		a.active, a.overlay = t.ID, false
+		a.toWin(a.window.id, "closePanels", nil)
+	}
+	a.show()
+}
+
 func (a *App) loading(data string) {
-	var d struct{ ID int }
+	var d struct {
+		ID    int
+		State string
+	}
 	json.Unmarshal([]byte(data), &d)
+	busy, _ := a.Agent.Busy()
 	a.mu.Lock()
+	if a.loads[d.ID] == nil && d.State == "going" && a.Store.Get().LoadsTab {
+		first := !slices.ContainsFunc(slices.Collect(maps.Values(a.loads)), func(l json.RawMessage) bool { return strings.Contains(string(l), `"state":"going"`) })
+		film := a.playing != nil && a.playing.id == d.ID // saved as it plays, so its page stays on screen
+		a.openLoads(first && !busy && !film)             // nor does a second one, or one while the AI works, take the user away
+	}
 	a.loads[d.ID] = json.RawMessage(data)
 	a.mu.Unlock()
 	a.toUI("download", json.RawMessage(data))

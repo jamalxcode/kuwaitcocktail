@@ -1,5 +1,5 @@
 // ---- panels
-function show(p) { closeMenu(); panel = panel === p ? '' : p; if (panel === 'settings') { setFind.value = setAt = ''; drawSettings(); post('kept'); } if (panel === 'ledger') drawLedger(); if (panel === 'loads') drawLoads(); if (panel === 'tour') drawTour(0); else unpoint(); if (panel === 'remote') { drawRemote(); if (Date.now() - nearAt > 30000) scan(); } if (!find.hidden) { find.hidden = true; unfind(); } $('#page').scrollTop = 0; post('overlay', { on: !!panel }); draw(); }
+function show(p) { closeMenu(); if (p === 'loads') { closePanels(); return post('loads'); } panel = panel === p ? '' : p; if (panel === 'settings') { setFind.value = setAt = ''; drawSettings(); post('kept'); } if (panel === 'ledger') drawLedger(); if (panel === 'tour') drawTour(0); else unpoint(); if (panel === 'remote') { drawRemote(); if (Date.now() - nearAt > 30000) scan(); } if (!find.hidden) { find.hidden = true; unfind(); } $('#page').scrollTop = 0; post('overlay', { on: !!panel }); draw(); }
 function closePanels() { if (panel) show(panel); }
 // Opens the settings at one of them.
 let setAt = ''; // stays marked when the page is drawn again
@@ -93,6 +93,7 @@ function drawSettings() {
     adv(row('Dictation', 'The AI that turns your voice into text. The recording goes to it through OpenRouter when you press Done, and is not saved.', specials.transcription ? choose('voice', [['', 'Automatic'], ...specials.transcription.filter(m => m.zdr || !S.zdr).map(m => [m.id, m.name])]) : el('button.btn', { onclick: () => post('specials', { text: 'transcription' }) }, S.voice ? shortName(S.voice) : 'Automatic'))),
     el('h2', {}, 'Bars'),
     el('p', {}, 'You can also right-click a bar.'),
+    row('Show downloads in a tab', 'When a download starts, a tab opens with how far it is. The Downloads button opens it at any time.', sw('loadsTab', S.loadsTab)),
     row('Keep it simple', 'The tools bar starts with seven tools. Others join once you use them, and recording and torrents show up once you need them. Everything stays within reach under More, in the menus and with ⌘K.', sw('simple', S.simple)),
     row('Tabs', '', choose('tabBar', [['bottom', 'Bottom'], ['top', 'Top']])),
     row('Bookmark bar', 'Shows once you have a bookmark. Drag its handle to move it to another side.', choose('bookmarkBar', SIDES)),

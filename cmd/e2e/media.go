@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -89,6 +90,21 @@ func mediaPart(out string) {
 				return
 			}
 			http.ServeFile(w, r, "internal/media/testdata/v.mp4")
+		case "/slow":
+			html(`<!doctype html><title>Slow</title><video src="/slow.mp4" width="640" height="360" controls preload="none"></video>`)
+		case "/slow.mp4": // takes its time, as large files do
+			b, _ := os.ReadFile("internal/media/testdata/v.mp4")
+			w.Header().Set("Content-Type", "video/mp4")
+			w.Header().Set("Content-Length", fmt.Sprint(len(b)))
+			for i := range 40 {
+				w.Write(b[len(b)*i/40 : len(b)*(i+1)/40])
+				w.(http.Flusher).Flush()
+				select {
+				case <-r.Context().Done():
+					return
+				case <-time.After(150 * time.Millisecond):
+				}
+			}
 		case "/hls":
 			html(`<!doctype html><title>Stream</title><video src="/ts.m3u8" width="640" height="360" controls></video>`)
 		case "/mse":
@@ -126,7 +142,7 @@ func mediaPart(out string) {
 	}))
 	other = strings.Replace(srv.URL, "127.0.0.1", "localhost", 1)
 	st, _ := settings.Open(dir)
-	st.Update(func(s *settings.Settings) { s.Toured = true })
+	st.Update(func(s *settings.Settings) { s.Toured, s.LoadsTab = true, false })
 	native, err := platform.New()
 	if err != nil {
 		fmt.Println(err)
@@ -237,6 +253,39 @@ func mediaPart(out string) {
 		time.Sleep(900 * time.Millisecond)
 		l := eval("[...loads.values()].at(-1).error")
 		check(strings.Contains(l, "protects"), "a protected stream is refused", l)
+
+		// A download opens a tab of its own, which tells how far it is.
+		open("/slow")
+		st.Update(func(s *settings.Settings) { s.LoadsTab = true })
+		had := len(app.Agent.Browser.Tabs())
+		look()
+		ui("mediaSave", "id", 0)
+		time.Sleep(3500 * time.Millisecond)
+		got := eval("[cur().shows, !$('#loads').hidden, $('#home').hidden, document.querySelector('.tab.dl .ttl').textContent, $('#loads .ld small').textContent, $('#url').value].join('|')")
+		check(regexp.MustCompile(`^loads\|true\|true\|\d+% · Slow\.mp4\|127\.0\.0\.1[:\d]* · \d+% · .* of .*/s · (about|less).*left\|Downloads$`).MatchString(got) && len(app.Agent.Browser.Tabs()) == had+1, "a download opens a tab that says how far it is", got)
+		shot(host, 0, out+"/loads.jpg")
+		native.EvalUI("window.kept = $('#loads .ld .btn')")
+		ui("activate", "tab", app.Agent.Browser.Tabs()[0].ID)
+		wait("Slow.mp4")
+		time.Sleep(400 * time.Millisecond)
+		got = eval("[cur().shows, $('#loads').hidden, document.querySelector('.tab.dl .ttl').textContent].join('|')")
+		check(got == "|true|✓ Downloads done", "and says so when it is done, from behind", got)
+		shot(host, 0, out+"/loads-done.jpg")
+		native.EvalUI("show('loads')")
+		time.Sleep(400 * time.Millisecond)
+		got = eval("[cur().shows, tabs.length, document.querySelector('.tab.dl .ttl').textContent, $('#loads .ld').innerText].join('|')")
+		check(strings.HasPrefix(got, fmt.Sprintf("loads|%d|Downloads|Slow.mp4", had+1)) && strings.Contains(got, "Done") && strings.Contains(got, "Show in Finder"), "the Downloads button goes to the same tab", got)
+		shot(host, 0, out+"/loads-list.jpg")
+		ui("go", "text", srv.URL+"/file")
+		time.Sleep(900 * time.Millisecond)
+		got = eval("[tabs.length, !!tabs.find(t => t.shows), cur().title].join('|')")
+		check(got == fmt.Sprintf("%d|true|A / film", had+2), "an address typed there opens beside it", got)
+		for _, t := range app.Agent.Browser.Tabs()[1:] {
+			ui("close", "tab", t.ID)
+		}
+		time.Sleep(600 * time.Millisecond)
+		check(eval("[tabs.length, !!cur().shows].join('|')") == fmt.Sprintf("%d|false", 1), "it closes like any tab")
+		st.Update(func(s *settings.Settings) { s.LoadsTab = false })
 
 		open("/tor") // offered only; nothing is fetched from anyone
 		tab := app.Agent.Browser.Tabs()[0].ID

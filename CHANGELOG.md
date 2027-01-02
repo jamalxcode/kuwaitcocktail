@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.5 – 2027-01-02
+
+- **Downloads open in a tab of their own** when one starts, torrents and saved videos too. It shows the percentage, speed and time left, and says so when nothing is coming in. The tab itself shows the percentage and when everything is done, so you see it from any page. *Settings → Show downloads in a tab* turns this off.
+
 ## 0.17.4 – 2027-01-02
 
 - **⌘-click opens a new tab everywhere:** also where a website handles its own links, on words and pictures that only act like links, and for suggestions, trending words and saved pages in the browser itself. The new tab stays behind; with ⇧ it comes to the front. The middle mouse button does the same, and so does ⌘↩ in the address bar.

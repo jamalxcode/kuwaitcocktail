@@ -161,8 +161,9 @@ func newChecks(r *rig) {
 	wait(200)
 	pic("downloads")
 	got = peek("[...document.querySelectorAll('#loads .ld')].map(e => e.innerText.replace(/\\s+/g, ' ')).join('|') + $('#loadb i')?.textContent")
-	check(got == "صورة.png b.example · 200 KB Show in Finder|Report.pdf a.example · 3.0 MB of 9.0 MB Cancel1", "downloads are listed with progress", got)
-	eval("loads.clear(); $('#loadb i').remove(); closePanels()")
+	check(got == "صورة.png b.example · ✓ Done · 200 KB Show in Finder|Report.pdf a.example · 33% · 3.0 MB of 9.0 MB Cancel1", "downloads are listed with progress", got)
+	eval("loads.clear(); loadRows.clear(); $('#loadb i').remove(); post('close', { tab: active })")
+	wait(300)
 
 	// Compare, then carry on with one.
 	eval("clearChat(); cmp = ['anthropic/claude-sonnet-5.6', 'openai/gpt-6.2-sol']; drawCmp()")

@@ -21,8 +21,8 @@ function drawTabs() {
   spread(); const seen = new Set();
   $('#tabs').replaceChildren(...tabs.flatMap((t, i) => {
     const h = t.group && !seen.has(t.group) ? head(t.group) : null; seen.add(t.group); if (t.group && folded.has(t.group) && t.id !== active) return h ? [h] : [];
-    const e = el('div.tab' + (t.id === active ? '.on' : panes.length > 1 && panes.some(p => p.tab === t.id) ? '.seen' : '') + (t.loading ? '.load' : '') + (busy && t.id === aiTab ? '.ai' : '') + (t.group ? '.ing' : '') + (t.doze ? '.doze' : '') + (t.pin ? '.pin' : ''), { 'data-id': t.id, 'aria-label': t.title || host(t.url) || 'New tab', style: `--c: ${hue(t.url)}; --g: ${t.group ? tint(t.group) : ''}`, role: 'tab', 'aria-selected': t.id === active, draggable: false },
-      t.term ? icon(t.remote ? 'remote' : 'term') : fav(t.url), busy && t.id === aiTab ? icon('spark') : t.once ? icon('ghost') : null, el('span.ttl', { dir: 'auto' }, t.title || host(t.url) || 'New tab', twin(t) ? el('small', {}, ' ' + host(t.url)) : null),
+    const e = el('div.tab' + (t.id === active ? '.on' : panes.length > 1 && panes.some(p => p.tab === t.id) ? '.seen' : '') + (t.loading ? '.load' : '') + (busy && t.id === aiTab ? '.ai' : '') + (t.group ? '.ing' : '') + (t.doze ? '.doze' : '') + (t.pin ? '.pin' : '') + (t.shows ? '.dl' : ''), { 'data-id': t.id, 'aria-label': t.title || host(t.url) || 'New tab', style: `--c: ${hue(t.url)}; --g: ${t.group ? tint(t.group) : ''}`, role: 'tab', 'aria-selected': t.id === active, draggable: false },
+      t.term ? icon(t.remote ? 'remote' : 'term') : t.shows ? icon('load') : fav(t.url), busy && t.id === aiTab ? icon('spark') : t.once ? icon('ghost') : null, el('span.ttl', { dir: 'auto' }, t.title || host(t.url) || 'New tab', twin(t) ? el('small', {}, ' ' + host(t.url)) : null),
       el('button.x', { 'aria-label': 'Close tab', onclick: ev => { ev.stopPropagation(); post('close', { tab: t.id }); } }, icon('x')));
     e.onauxclick = ev => ev.button === 1 && post('close', { tab: t.id }); e.oncontextmenu = ev => { ev.preventDefault(); tabMenu(t, ev); };
     e.onpointerdown = ev => {
@@ -38,10 +38,11 @@ function drawTabs() {
     };
     return h ? [h, e] : [e];
   }));
+  markLoads();
 }
 function drawBar() {
   const t = cur(), u = $('#url');
-  if (document.activeElement !== u) u.value = t.term ? 'Terminal on ' + t.term : t.url ? host(t.url) || t.url : '';
+  if (document.activeElement !== u) u.value = t.term ? 'Terminal on ' + t.term : t.shows ? 'Downloads' : t.url ? host(t.url) || t.url : '';
   $('#back').disabled = !t.back && !(t.err && t.url); $('#fwd').disabled = !t.forward;
   $('#reload').firstChild.firstChild.setAttribute('href', t.loading ? '#i-x' : '#i-re');
   $('#reload').disabled = $('#star').disabled = $('#shield').disabled = !t.url;
@@ -49,7 +50,7 @@ function drawBar() {
   const open = t.url && !t.secure && !t.loading && t.url.startsWith('http:');
   $('#shield').querySelector('use').setAttribute('href', open ? '#i-shield-bad' : '#i-shield'); $('#shield').title = open ? 'Not encrypted' : 'Site privacy';
   Object.assign($('#prog').style, { width: (t.loading ? Math.max(8, t.progress * 100) : 100) + '%', opacity: t.loading ? 1 : 0 });
-  $('#home').hidden = !!panel || !!t.url || !!t.term; for (const n of ['remote', 'loads', 'tour']) $('#' + n).hidden = panel !== n; $('#fail').hidden = !!panel || !t.err;
+  $('#home').hidden = !!panel || !!t.url || !!t.term || !!t.shows; for (const n of ['remote', 'tour']) $('#' + n).hidden = panel !== n; $('#fail').hidden = !!panel || !t.err; $('#loads').hidden = !inLoads(); if (inLoads()) { if (fresh) setTimeout(markLoads); drawLoads(); }
   if (!$('#home').hidden && !homeSeen && S) post('start'); homeSeen = !$('#home').hidden && !!S;
   $('#settings').hidden = panel !== 'settings'; $('#ledger').hidden = panel !== 'ledger';
   drawTools(); drawOffer(); drawKey(); askStay(); if (!$('#empty').hidden) drawEmpty();
