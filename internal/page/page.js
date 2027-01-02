@@ -366,6 +366,7 @@
   addEventListener('input', e => { const t = e.composedPath()[0]; if (t?.tagName === 'INPUT' && isSecret(t)) signin(t.type === 'password'); }, true);
   addEventListener('submit', e => { const l = [...(e.target.elements || [])].filter(x => x.tagName === 'INPUT' && isSecret(x) && x.value); if (l.length) signin(l.some(x => x.type === 'password')); }, true);
 
+  let hurried = null; // the player that is being saved, and whether it was silent
   let out = null, quiet = false; // the video in a window of its own; we took it back ourselves
   const say = s => webkit.messageHandlers.kc.postMessage(s);
   const worth = v => { const r = v.getBoundingClientRect(); return (r.width * r.height || 1) * (v.paused ? 1 : 1e7); };
@@ -378,14 +379,14 @@
   // Streams this page loaded, oldest first. The browser's own list is soon full on a long feed.
   const streams = [], heard = l => { for (const e of l) if (/\.m3u8(\?|#|$)/i.test(e.name) && !streams.includes(e.name)) { streams.push(e.name); if (streams.length > 300) streams.shift(); } };
   try { new PerformanceObserver(l => heard(l.getEntries())).observe({ type: 'resource', buffered: true }); } catch { }
-  const over_ = e => e.parentElement || e.getRootNode?.().host || null; // the element around this one, also out of a shadow
+  const around = e => e.parentElement || e.getRootNode?.().host || null; // the element around this one, also out of a shadow
   const films = (kinds = /^VIDEO$/) => { const l = [], scan = r => { for (const e of r.querySelectorAll('*')) { if (e.shadowRoot) scan(e.shadowRoot); if (kinds.test(e.tagName)) l.push(e); } }; scan(document); return l; };
   const START = '[data-testid=playButton], button[aria-label^="Play" i], [role=button][aria-label^="Play" i]';
   // The video under a point, also when the site laid something over it, or what stands in its
   // place until it is started. A window that merely covers it does not count.
   const filmAt = (x, y, hit) => {
-    const up = []; for (let e = hit; e; e = over_(e)) up.push(e);
-    const near = v => { for (let e = v; e; e = over_(e)) { const i = up.indexOf(e); if (i >= 0) return i; } return 1e9; }, area = e => { const r = e.getBoundingClientRect(); return r.width * r.height; };
+    const up = []; for (let e = hit; e; e = around(e)) up.push(e);
+    const near = v => { for (let e = v; e; e = around(e)) { const i = up.indexOf(e); if (i >= 0) return i; } return 1e9; }, area = e => { const r = e.getBoundingClientRect(); return r.width * r.height; };
     const v = films().filter(v => { const r = v.getBoundingClientRect(); return r.width >= 80 && r.height >= 50 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom && v.checkVisibility({ visibilityProperty: true }); })
       .filter(v => { const i = near(v); return i === 0 || i < 1e9 && area(up[i]) < area(v) * 3; }).sort((a, b) => near(a) - near(b) || worth(b) - worth(a))[0];
     if (v) return v;
@@ -394,18 +395,19 @@
   };
   addEventListener('contextmenu', e => {
     if (!e.isTrusted || e.shiftKey) return; // with Shift the site's own menu comes
-    const v = filmAt(e.clientX, e.clientY, e.composedPath()[0]); if (!v) return;
+    const hit = e.composedPath()[0], v = filmAt(e.clientX, e.clientY, hit) || hit.closest?.(WATCH); if (!v) return;
     e.stopImmediatePropagation();
     say('clip:' + JSON.stringify({ ref: String(idOf(v)), locked: !!(v.mediaKeys || v.webkitKeys) }));
   }, true);
   // Long numbers and codes in an address, which a stream often shares with its picture.
   const codes = s => (String(s).match(/[A-Za-z0-9_-]{10,}/g) || []).filter(t => !t.startsWith('eyJ') && (t.match(/\d/g) || []).length > 3);
-  const clues = v => { const l = [v.poster]; for (let e = over_(v), n = 0; e && n < 5 && e.querySelectorAll('video').length < 2; e = over_(e), n++) for (const i of e.querySelectorAll('img')) l.push(i.currentSrc || i.src); return new Set(l.flatMap(codes)); };
+  const clues = v => { const l = [v.poster]; for (let e = around(v), n = 0; e && n < 5 && e.querySelectorAll('video').length < 2; e = around(e), n++) for (const i of e.querySelectorAll('img')) l.push(i.currentSrc || i.src); return new Set(l.flatMap(codes)); };
   const streamsOf = v => { const mine = clues(v), l = streams.filter(s => codes(s).some(c => mine.has(c))); return { lists: l.length ? l : streams.slice(), sure: l.length > 0 }; };
   // What to call it: who posted it, the words with it and the day, when it is in a post.
   const named = v => {
-    for (let e = over_(v), n = 0; e && e !== document.body && n < 30 && e.querySelectorAll('video').length < 5; e = over_(e), n++) {
+    for (let e = around(v), n = 0; e && e !== document.body && n < 16 && e.querySelectorAll('video').length < 5; e = around(e), n++) {
       const t = e.querySelector('time'), l = (e.innerText || '').split('\n').map(clean).filter(s => s.length > 1), i = l.findIndex(s => /^@\w{2,}/.test(s));
+      if (e.querySelectorAll('time').length > 2 || l.filter(s => /^@\w{2,}/.test(s)).length > 2) break; // no longer one post
       if (t || i > 0) {
         const who = i > 0 ? l[i - 1] : clean(e.querySelector('[rel=author], [itemprop=author], .author')?.innerText), said = l.slice(i + 1).filter(s => s !== who && s.length > 7 && /\p{L}{2}/u.test(s) && !/^@\w+$|^\d{1,2} \p{L}+ \d{4}$/u.test(s)), what = said.find(s => s.length > 15) || said[0] || '', day = /^\d{4}-\d\d-\d\d/.exec(t?.dateTime || '')?.[0] || '';
         if (who || what) return [who && [...who].slice(0, 30).join(''), what && (what.length > 60 ? what.slice(0, 61).replace(/\s+\S*$/, '') : what).slice(0, 60), day].filter(Boolean).join(' - ');
@@ -414,6 +416,10 @@
     }
     return '';
   };
+  // The name of the page, without the site's own and a count of messages. What a page tells
+  // other sites about itself can be that of the page before.
+  const pageName = () => { const o = clean(document.querySelector('meta[property="og:title"]')?.content), t = clean(document.title).replace(/^\(\d+\+?\) /, ''); return o && t.includes(o) ? o : t.replace(/ [-|–] [^-|–]{2,20}$/, '') || t; };
+  const WATCH = 'a[href*="youtube.com/watch?"], a[href^="/watch?"], a[href^="/shorts/"], a[href*="youtube.com/shorts/"], a[href*="youtu.be/"]';
   const sourceOf = m => { if (m.currentSrc || m.src) return m.currentSrc || m.src; const s = m.querySelector('source')?.getAttribute('src'); try { return s ? new URL(s, location.href).href : ''; } catch { return ''; } };
   const facts = m => ({ sound: m.tagName === 'AUDIO' || (m.readyState > 0 && !m.videoWidth), src: sourceOf(m), live: !!m.srcObject && !sourceOf(m) || m.duration === Infinity, secs: isFinite(m.duration) ? m.duration : 0, locked: !!(m.mediaKeys || m.webkitKeys), high: m.videoHeight || 0 });
 
@@ -823,18 +829,38 @@
     // The video the user right-clicked. One that has not begun is started, without sound, so
     // that the page says where it comes from.
     async clip({ ref }) {
-      let v = get(ref); const nap = () => new Promise(r => setTimeout(r, 150)), til = Date.now() + 9000, box = v.tagName === 'VIDEO' ? null : v;
+      let v = get(ref); const way = v.tagName === 'A' ? v : v.closest('a[href]') || around(v)?.closest('ytd-video-preview, ytm-video-preview')?.querySelector(WATCH);
+      // A preview or a picture in a list: the video has a page of its own.
+      if (way && (v.tagName === 'A' || !/^(http|data)/.test(sourceOf(v))) && /^https?:/.test(way.href) && way.href.split('#')[0] !== location.href.split('#')[0]) return { link: way.href, player: {} };
+      const nap = () => new Promise(r => setTimeout(r, 150)), til = Date.now() + 9000, box = v.tagName === 'VIDEO' ? null : v;
       if (box) { box.querySelector(START)?.click(); while (Date.now() < til && !(v = films().find(x => box.contains(x)) || (box.isConnected ? null : films().find(x => !x.paused)))) await nap(); if (!v) throw new Error('it did not start'); }
       heard(performance.getEntriesByType('resource'));
-      const idle = v.paused, mute = v.muted, ready = () => v.readyState > 0 && (/^(http|data)/.test(sourceOf(v)) || streams.length || v.srcObject);
+      const idle = v.paused, mute = v.muted, at = v.currentTime || 0, ready = () => v.readyState > 0;
       if (!ready() && !/^(http|data)/.test(sourceOf(v))) {
         if (idle) { v.muted = true; v.play().catch(() => { }); }
         while (Date.now() < til && !ready()) await nap();
-        if (idle) { v.pause(); v.muted = mute; }
+        if (idle) { v.pause(); v.muted = mute; v.currentTime = at; }
       }
       const f = facts(v);
-      return { url: location.href, agent: navigator.userAgent, title: named(v) || clean(v.title || document.querySelector('meta[property="og:title"]')?.content || document.title), player: { ...f, ...(/^http/.test(f.src) ? {} : streamsOf(v)) } };
+      return { url: location.href, agent: navigator.userAgent, title: named(v) || clean(v.title) || pageName(), at, player: { ...f, ...(/^http/.test(f.src) ? {} : streamsOf(v)) } };
     },
+    // The video a page is about, once it has begun to load.
+    async main() { for (let n = 0; n < 60; n++) { const v = videos()[0]; if (v) return String(idOf(v)); await new Promise(r => setTimeout(r, 200)); } return ''; },
+    // Brings a player to load all it has, from the start and without sound: as soon as a part
+    // is there it goes to the end of it. Another length than expected is an advertisement.
+    hasten({ secs }) {
+      const v = videos().find(v => !/^(http|data)/.test(sourceOf(v)) && isFinite(v.duration)); if (!v) return { end: 0, all: 0 };
+      if (!hurried) hurried = { v, mute: v.muted }; v.muted = true;
+      if (hurried.src !== v.currentSrc) { hurried.src = v.currentSrc; if (v.currentTime > 1) v.currentTime = 0; }
+      if (v.paused && !v.ended) v.play().catch(() => { });
+      v.playbackRate = 2; let end = 0;
+      for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + .3 && v.buffered.end(i) >= v.currentTime - .3) end = v.buffered.end(i);
+      const ours = !secs || Math.abs(v.duration - secs) < 3, done = ours && end > v.duration - .6;
+      if (!done && !v.seeking && end - v.currentTime > 3) v.currentTime = end - 1.5;
+      return { end: ours ? end : 0, all: ours ? v.duration : 0, done };
+    },
+    // Afterwards the page is as the user left it.
+    rest({ at }) { const h = hurried; hurried = null; if (!h) return; h.v.pause(); h.v.playbackRate = 1; h.v.muted = h.mute; h.v.currentTime = at || 0; },
     // How good a video is for the floating window: the one that plays, then the largest.
     floatable() { const v = videos()[0]; return v ? worth(v) : 0; },
     async float() {

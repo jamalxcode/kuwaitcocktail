@@ -26,6 +26,15 @@ const all=await Promise.all(['v.mp4','a.mp4'].map(f=>fetch('/'+f).then(r=>r.arra
 const bufs=[ms.addSourceBuffer('video/mp4; codecs="avc1.64000c"'),ms.addSourceBuffer('audio/mp4; codecs="mp4a.40.2"')];
 await Promise.all(bufs.map((b,i)=>new Promise(r=>{b.onupdateend=r;b.appendBuffer(all[i])})));ms.endOfStream()}})()</script>`
 
+// mixedPage has a player that gets the second half in a lower quality.
+const mixedPage = `<!doctype html><title>Mixed</title><video id="v" muted width="640" height="360"></video><script>
+const ms=new MediaSource();v.src=URL.createObjectURL(ms);ms.onsourceopen=async()=>{
+const [hi,lo]=await Promise.all(['/v.mp4','/low.mp4'].map(f=>fetch(f).then(r=>r.arrayBuffer()).then(b=>new Uint8Array(b))));
+const cut=(u,a,z)=>{const d=new DataView(u.buffer),head=[],parts=[];for(let i=0;i<u.length;){const n=d.getUint32(i),k=String.fromCharCode(...u.slice(i+4,i+8)),b=u.slice(i,i+n);if(k==='moof')parts.push([b]);else if(k==='mdat')parts.at(-1)?.push(b);else if(/ftyp|moov/.test(k))head.push(b);i+=n}
+const m=parts.length/2|0;return new Blob([...head,...parts.slice(a?m:0,z?parts.length:m).flat()]).arrayBuffer()};
+const b=ms.addSourceBuffer('video/mp4; codecs="avc1.64000c"');for(const x of [await cut(hi,0,0),await cut(lo,1,1)])await new Promise(r=>{b.onupdateend=r;b.appendBuffer(x)});
+ms.endOfStream()}</script>`
+
 // feed serves what feedPage needs, and says whether the address was one of those.
 func feed(w http.ResponseWriter, r *http.Request, other string) bool {
 	dir := "internal/media/testdata/"
@@ -36,6 +45,15 @@ func feed(w http.ResponseWriter, r *http.Request, other string) bool {
 	case p == "/feed-in":
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		fmt.Fprint(w, `<!doctype html><title>Framed</title><body style="margin:0"><video muted src="/v.mp4" width="480" height="270"></video>`)
+	case p == "/mixed":
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, mixedPage)
+	case p == "/shelf":
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<!doctype html><title>Shelf</title><a href="/watch?v=1"><img src="/x.png" style="display:block;width:320px;height:180px;background:#888"></a>`)
+	case p == "/watch":
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, strings.Replace(playerPage, "<title>Player", "<title>(3) A day at sea - SomeTube", 1))
 	case p == "/short.m3u8":
 		fmt.Fprint(w, "#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\nts0.ts\n#EXT-X-ENDLIST\n")
 	case p == "/told/fi.mp4": // a header that tells the length, as some sites send

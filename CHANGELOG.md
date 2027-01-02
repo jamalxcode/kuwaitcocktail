@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.8 – 2027-01-02
+
+- **Right-click saving works on YouTube**, on the video itself and on its picture in a list, in up to 1080p with sound. A list opens the video in a tab of its own, which closes when it is done.
+- **No more waiting for the end.** Players that are fed in parts now run through by themselves, without sound, as fast as the site sends the video. Ten minutes take about one. Then the page is back where you were. Before, you had to let it play and press *Save now*.
+- **One quality throughout.** A video whose player changed its quality on the way is made into one picture of one size.
+
 ## 0.18.7 – 2027-01-02
 
 - **Right-click a video to save it.** *Save Video…* and *Save Only Its Sound…* are at the top of the menu, also on X and other sites that cover their videos or have a menu of their own. Hold ⇧ for the site's menu.

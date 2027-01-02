@@ -218,10 +218,17 @@ func restartChecks(r *rig) {
 	out.Store(false)
 	r.ui("go", "text", site+"/home")
 	text("Welcome")
-	r.ui("go", "text", site+"/stuck")
-	until("cur().url.endsWith('/stuck') && !cur().loading && cur().kept")
-	r.app.FindStuck(ctxFor(5))
-	time.Sleep(200 * time.Millisecond)
+	for i := range 3 { // the browser's own look, every 20 seconds, may come in between
+		r.host.EvalUI("$('#toast').hidden = true; $('#toast').textContent = ''")
+		page := fmt.Sprint("/stuck?", i)
+		r.ui("go", "text", site+page)
+		until("cur().url.endsWith('" + page + "') && !cur().loading && cur().kept")
+		r.app.FindStuck(ctxFor(5))
+		time.Sleep(200 * time.Millisecond)
+		if !strings.Contains(r.peek("$('#toast').textContent"), "stuck") {
+			break
+		}
+	}
 	check(!strings.Contains(r.peek("$('#toast').textContent"), "stuck"), "a page gets some time before it counts as stuck", r.peek("$('#toast').textContent"))
 	r.app.FindStuck(ctxFor(5))
 	check(until("!$('#toast').hidden && $('#toast').textContent.includes('localhost seems to be stuck')"), "one that stays empty is noticed", r.peek("$('#toast').textContent + JSON.stringify(cur())"))

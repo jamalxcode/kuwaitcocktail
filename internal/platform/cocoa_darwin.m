@@ -1155,10 +1155,16 @@ void kcRules(const char *name, const char *ident, const char *rules, int token) 
 static NSString *const captureJS = @"(()=>{"
 "if(window.__kcp)return;Object.defineProperty(window,'__kcp',{value:1});"
 "const post=o=>{try{webkit.messageHandlers.kcPlay.postMessage(o)}catch(e){}},ids=new WeakMap();let next=1+Math.floor(Math.random()*1e12);"
+// YouTube starts low and goes up, which would leave a file of two qualities. It is told to
+// begin with the best, and gets its own choice back once it has.
+"let back=()=>{};try{if(/(^|\\.)youtube\\.com$/.test(location.hostname)){const k='yt-player-quality',was=localStorage.getItem(k),now=Date.now();"
+"localStorage.setItem(k,JSON.stringify({data:JSON.stringify({quality:1080,previousQuality:1080}),expiration:now+864e5,creation:now}));"
+"back=()=>{back=()=>{};setTimeout(()=>{try{was===null?localStorage.removeItem(k):localStorage.setItem(k,was)}catch(e){}},3000)};setTimeout(()=>back(),20000);"
+"let n=0;const hold=setInterval(()=>{const p=document.querySelector('#movie_player, #shorts-player'),q=p&&p.getAvailableQualityLevels&&p.getAvailableQualityLevels().find(x=>!/^(hd1440|hd2160|highres|auto)$/.test(x));if(q)p.setPlaybackQualityRange(q,q);if(q||++n>200)clearInterval(hold)},50)}}catch(e){}"
 "const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};"
 "for(const M of [window.MediaSource,window.ManagedMediaSource]){if(!M)continue;"
-"const ok=M.isTypeSupported.bind(M);M.isTypeSupported=t=>!/webm/i.test(t)&&ok(t);" // so that the site sends MP4
-"const add=M.prototype.addSourceBuffer;M.prototype.addSourceBuffer=function(t){const b=add.call(this,t);ids.set(b,next);post({id:next++,type:String(t)});return b};"
+"const ok=M.isTypeSupported.bind(M);M.isTypeSupported=t=>!/webm|av01|vp0?9/i.test(t)&&ok(t);" // so that the site sends MP4 that plays anywhere
+"const add=M.prototype.addSourceBuffer;M.prototype.addSourceBuffer=function(t){const b=add.call(this,t);ids.set(b,next);post({id:next++,type:String(t)});back();return b};"
 "const end=M.prototype.endOfStream;M.prototype.endOfStream=function(...a){if(!a.length)post({end:1});return end.apply(this,a)}}"
 "const S=window.SourceBuffer&&SourceBuffer.prototype,T=window.ManagedSourceBuffer&&ManagedSourceBuffer.prototype;"
 "for(const P of [S,T]){if(!P||!Object.hasOwn(P,'appendBuffer'))continue;const f=P.appendBuffer;P.appendBuffer=function(d){"
@@ -1392,6 +1398,9 @@ void kcConvert(const char *js, const char *out, bool sound, int token) {
     AVMutableCompositionTrack *v = nil, *a = nil;
     NSMutableDictionary<NSNumber *, NSValue *> *ends = [NSMutableDictionary new];
     NSError *e = nil;
+    NSMutableSet<NSString *> *sizes = [NSMutableSet new];
+    NSMutableArray<NSArray *> *shots = [NSMutableArray new]; // when each piece of picture begins, and its size
+    CGSize big = CGSizeZero;
     double first = -1;
     for (NSDictionary *p in pieces) {
       double at = [p[@"at"] doubleValue];
@@ -1421,13 +1430,33 @@ void kcConvert(const char *js, const char *out, bool sound, int token) {
         if (CMTimeCompare(t, CMTimeRangeGetEnd(d.timeRange)) < 0 && d.segments.count) t = CMTimeRangeGetEnd(d.timeRange);
         NSError *x1 = nil;
         if (![d insertTimeRange:s.timeRange ofTrack:s atTime:t error:&x1]) e = x1;
+        if (pic) {
+          CGSize z = s.naturalSize;
+          [sizes addObject:NSStringFromSize(z)];
+          [shots addObject:@[ [NSValue valueWithCMTime:t], [NSValue valueWithSize:z] ]];
+          if (z.width * z.height > big.width * big.height) big = z;
+        }
         last = CMTimeMaximum(last, CMTimeAdd(t, s.timeRange.duration));
       }
       ends[p[@"track"]] = [NSValue valueWithCMTime:last];
     }
+    AVMutableVideoComposition *even = nil;
+    if (v && !sound && sizes.count > 1) { // pieces of several sizes become one picture; few players cope with a file that changes
+      even = [AVMutableVideoComposition videoCompositionWithPropertiesOfAsset:c];
+      AVMutableVideoCompositionLayerInstruction *l = [AVMutableVideoCompositionLayerInstruction videoCompositionLayerInstructionWithAssetTrack:v];
+      for (NSArray *x in shots) {
+        CGSize z = [x[1] sizeValue];
+        if (z.width > 0 && z.height > 0) [l setTransform:CGAffineTransformMakeScale(big.width / z.width, big.height / z.height) atTime:[x[0] CMTimeValue]];
+      }
+      AVMutableVideoCompositionInstruction *all = [AVMutableVideoCompositionInstruction videoCompositionInstruction];
+      all.timeRange = CMTimeRangeMake(kCMTimeZero, c.duration);
+      all.layerInstructions = @[ l ];
+      even.instructions = @[ all ];
+      even.renderSize = big;
+    }
     if (!v && !a) return reply(token, nil, e ? e.localizedDescription : sound ? @"There is no sound in it that this Mac can read" : @"This Mac can’t read this kind of video");
 #pragma clang diagnostic pop
-    NSArray *ways = sound ? @[ AVAssetExportPresetAppleM4A ] : @[ AVAssetExportPresetPassthrough, AVAssetExportPresetHighestQuality ];
+    NSArray *ways = sound ? @[ AVAssetExportPresetAppleM4A ] : even ? @[ AVAssetExportPresetHighestQuality, AVAssetExportPresetPassthrough ] : @[ AVAssetExportPresetPassthrough, AVAssetExportPresetHighestQuality ];
     __block void (^try)(NSUInteger) = nil;
     void (^go)(NSUInteger) = ^(NSUInteger i) {
       [NSFileManager.defaultManager removeItemAtURL:to error:nil];
@@ -1435,6 +1464,7 @@ void kcConvert(const char *js, const char *out, bool sound, int token) {
       s.outputURL = to;
       s.outputFileType = sound ? AVFileTypeAppleM4A : AVFileTypeMPEG4;
       s.shouldOptimizeForNetworkUse = YES;
+      if (even && i == 0) s.videoComposition = even;
       if (!s) {
         try = nil;
         return reply(token, nil, @"This Mac can’t convert this");

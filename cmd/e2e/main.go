@@ -5,6 +5,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -102,9 +103,13 @@ func ctxFor(seconds int) context.Context {
 func clipLive(ctx context.Context, host platform.Host, app *browser.App, id int, dir string) {
 	ctx = context.Background()
 	os.MkdirAll(dir, 0o755)
-	for n := range 3 {
+	most := 3
+	if os.Getenv("KC_PICK") != "" { // such as pictures that lead to videos
+		most = 1
+	}
+	for n := range most {
 		app.HandleUI(fmt.Sprintf(`{"cmd":"activate","tab":%d}`, id)) // the list of downloads came to the front
-		s, err := host.RunScript(ctx, id, fmt.Sprintf("const v=document.querySelectorAll('video')[%d];if(!v)return 0;v.scrollIntoView({block:'center'});await new Promise(r=>setTimeout(r,3000));const r=v.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/3,v.duration]", n))
+		s, err := host.RunScript(ctx, id, fmt.Sprintf("const v=document.querySelectorAll(%q)[%d];if(!v)return 0;v.scrollIntoView({block:'center'});await new Promise(r=>setTimeout(r,3000));const r=v.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/3,v.duration||0]", cmp.Or(os.Getenv("KC_PICK"), "video"), n))
 		var at []float64
 		if json.Unmarshal([]byte(s), &at) != nil || len(at) < 2 {
 			fmt.Println("no more videos", s, err)
@@ -115,8 +120,12 @@ func clipLive(ctx context.Context, host platform.Host, app *browser.App, id int,
 		}).Menu(ctx, id, at[0], at[1], "Save Video…")
 		fmt.Println("video", n, at, "menu:", menu, err)
 		had := 0
-		for range 200 { // until it is there
+		for i := range 400 { // until it is there
 			time.Sleep(200 * time.Millisecond)
+			if i%25 == 24 {
+				s, _ := host.RunScript(ctx, id, "const v=document.querySelector('video');return v&&[v.currentTime,v.duration,v.playbackRate,v.paused,[...Array(v.buffered.length)].map((_,i)=>[v.buffered.start(i),v.buffered.end(i)]).join(' | '),v.videoHeight]")
+				fmt.Println(s)
+			}
 			if l, _ := os.ReadDir(dir); len(l) > n {
 				had = len(l)
 				break

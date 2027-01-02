@@ -3,7 +3,7 @@ const clock = s => { s = Math.round(s); const h = s / 3600 | 0, m = (s / 60 | 0)
 function openMedia() { if (wasPop === 'media') return closeMenu(); post('media'); }
 function drawMedia(d) {
   const at = spot($('#filmb').offsetParent ? $('#filmb') : $('#star')), go = (c, v) => () => { closeMenu(); post(c, v); };
-  const NOTE = { locked: 'Protected by the site. It can’t be saved.', live: 'Live. It can be recorded.', played: 'Saved as it plays: the page reloads, and you let it run.' };
+  const NOTE = { locked: 'Protected by the site. It can’t be saved.', live: 'Live. It can be recorded.', played: 'Saved as it plays: the page starts over and runs through without sound.' };
   const rec = v => () => { used('record'); go('record', v)(); };
   const two = (a, b) => el('div.acts', {}, a, b), one = c => el('div.clip', {}, el('b', { dir: 'auto' }, c.title || c.host), el('small', {}, [c.sound ? 'Sound' : 'Video', c.secs && clock(c.secs), c.high && c.high + 'p', c.host].filter(Boolean).join(' · ')), NOTE[c.kind] && el('small', {}, NOTE[c.kind]),
     c.kind === 'locked' || c.kind === 'live' ? null : two(c.sound ? null : el('button.btn.pri', { disabled: d.busy && c.kind === 'played', onclick: go('mediaSave', { id: c.id }) }, 'Save video'), el('button.btn', { disabled: d.busy && c.kind === 'played', onclick: go('mediaSave', { id: c.id, on: true }) }, 'Save sound')));

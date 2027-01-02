@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -277,6 +278,30 @@ func mediaPart(out string) {
 		m = menuOf(native, post, "#words", "")
 		time.Sleep(300 * time.Millisecond)
 		check(!strings.Contains(m, "Save Video") && eval("cur().title") == "the site’s own menu", "and keeps the rest of its page", m, eval("cur().title"))
+
+		// A player that is fed in parts runs through by itself, and the page is given back.
+		open("/mse")
+		native.RunScript(context.Background(), post, "const v=document.querySelector('video');v.muted=false;v.pause();v.currentTime=2;await new Promise(r=>setTimeout(r,300))")
+		os.Remove(filepath.Join(host.dir, "Player.mp4"))
+		menuOf(native, post, "#v", "Save Video…")
+		sound(wait("Player.mp4"), "6.", "va", "a player fed in parts is saved without waiting for it")
+		time.Sleep(500 * time.Millisecond)
+		got1, _ := native.RunScript(context.Background(), post, "const v=document.querySelector('video');return [v.paused,v.muted,v.playbackRate,Math.round(v.currentTime)].join()")
+		check(got1 == `"true,true,1,2"` && eval("$('#capt').hidden") == "true", "and the page is back where it was", got1) // this page starts silent
+		open("/mixed")
+		menuOf(native, post, "#v", "Save Video…")
+		mixed := wait("Mixed.mp4")
+		sound(mixed, "6.", "v", "one that changes its quality is saved")
+		if noProbe == nil {
+			b, _ := exec.Command("ffprobe", "-v", "error", "-show_entries", "frame=width", "-of", "csv=p=0", mixed).Output()
+			w := strings.Fields(strings.ReplaceAll(string(b), ",", ""))
+			check(len(w) > 100 && len(slices.Compact(w)) == 1, "as one picture of one size", len(w), slices.Compact(w))
+		}
+		open("/shelf")
+		menuOf(native, post, "a", "Save Video…")
+		sound(wait("A day at sea.mp4"), "6.", "va", "a picture that leads to a video saves that video")
+		time.Sleep(600 * time.Millisecond)
+		check(eval("tabs.length+' '+cur().title") == "1 Shelf", "and its page closes again", eval("tabs.length+' '+cur().title"))
 
 		// A download opens a tab of its own, which tells how far it is.
 		open("/slow")

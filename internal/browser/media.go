@@ -39,6 +39,8 @@ type found struct {
 	src, page, agent string
 	lists            []string // streams it may be, oldest first
 	sure             bool     // they are this video's own
+	at               float64  // how far the user had watched
+	own              bool     // its tab was opened only to save it
 	tab, box, frame  int
 }
 
@@ -67,6 +69,7 @@ type capture struct {
 	files map[int64]*fed
 	got   int64
 	drm   bool
+	part  float64 // how much of it is there
 	told  time.Time
 }
 
@@ -171,6 +174,7 @@ func (a *App) saveClip(tab int, data string) {
 		Ref   string
 		Frame int
 		Sound bool
+		Own   bool // the tab was opened for it
 	}
 	a.mu.Lock()
 	t := a.get(tab)
@@ -184,8 +188,9 @@ func (a *App) saveClip(tab int, data string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
 	var p struct {
-		URL, Title, Agent string
-		Player            struct {
+		URL, Title, Agent, Link string
+		At                      float64
+		Player                  struct {
 			Src                       string
 			Sound, Live, Locked, Sure bool
 			Secs                      float64
@@ -198,8 +203,26 @@ func (a *App) saveClip(tab int, data string) {
 		a.toWin(win, "notice", tip("need film", "This video can’t be read yet. Start playing it, then right-click it again"))
 		return
 	}
+	if p.Link != "" {
+		if d.Own {
+			end(false)
+			return
+		}
+		ref := ""
+		id := control{a}.Open(p.Link, false)
+		(control{a}).Settle(ctx, id)
+		if (control{a}).Call(ctx, id, 0, "main", map[string]any{}, &ref); ref == "" {
+			end(false)
+			a.toWin(win, "notice", tip("need film", "The video has not started on its page. Start playing it, then right-click it"))
+			return
+		}
+		end(true)
+		b, _ := json.Marshal(map[string]any{"ref": ref, "sound": d.Sound, "own": true})
+		a.saveClip(id, string(b))
+		return
+	}
 	x := p.Player
-	c := found{Title: p.Title, Secs: x.Secs, High: x.High, src: x.Src, page: p.URL, agent: p.Agent, tab: tab, box: box, frame: d.Frame, lists: x.Lists, sure: x.Sure}
+	c := found{Title: p.Title, Secs: x.Secs, High: x.High, src: x.Src, page: p.URL, agent: p.Agent, tab: tab, box: box, frame: d.Frame, lists: x.Lists, sure: x.Sure, at: p.At, own: d.Own}
 	c.sort(x.Locked, x.Live)
 	c = a.pinned(ctx, c)
 	end(true)
@@ -337,7 +360,7 @@ func (a *App) saveFound(c found, sound bool) {
 	}
 	msg := "Save from " + c.Host
 	if c.Kind == "played" {
-		msg += ". The page reloads and is saved as it plays."
+		msg += ". Its page starts over and runs through without sound. Keep it open until it is done."
 	}
 	to, err := a.Host.SavePath(context.Background(), fileName(c.Title, ext), msg)
 	if err != nil || to == "" {
@@ -640,6 +663,53 @@ func (a *App) startCapture(c found, sound bool, n int, to string) {
 	a.progress(n, c, to, "going", 0, 0, "")
 	a.toUI("capture", map[string]any{"got": 0})
 	a.Host.Capture(c.tab, true)
+	go a.hasten(c, n)
+}
+
+// hasten has the player load everything, then puts it together. If the player does not go
+// along, the user still can let it run and press Save now.
+func (a *App) hasten(c found, n int) {
+	last, moved := 0.0, time.Now()
+	time.Sleep(1500 * time.Millisecond) // the old page goes
+	for time.Since(moved) < 2*time.Minute {
+		time.Sleep(400 * time.Millisecond)
+		a.mu.Lock()
+		p := a.playing
+		mine := p != nil && p.id == n
+		a.mu.Unlock()
+		if !mine {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		var s struct {
+			End, All float64
+			Done     bool
+		}
+		err := (control{a}).Call(ctx, c.tab, max(0, c.frame), "hasten", map[string]any{"secs": c.Secs}, &s)
+		cancel()
+		if err != nil {
+			continue
+		}
+		if s.End > last {
+			last, moved = s.End, time.Now()
+		}
+		if s.All > 0 {
+			a.mu.Lock()
+			p.part = min(1, s.End/s.All)
+			a.mu.Unlock()
+		}
+		if s.Done {
+			time.Sleep(700 * time.Millisecond) // the last parts are on their way
+			a.endCapture(true)
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			(control{a}).Call(ctx, c.tab, max(0, c.frame), "rest", map[string]any{"at": c.at}, nil)
+			cancel()
+			if c.own {
+				(control{a}).Close(c.tab)
+			}
+			return
+		}
+	}
 }
 
 // played keeps a part. Call with mu held.
@@ -680,8 +750,12 @@ func (a *App) played(tab int, data string) {
 		c.got += int64(len(p.Data))
 		if time.Since(c.told) > 500*time.Millisecond {
 			c.told = time.Now()
-			go a.toUI("capture", map[string]any{"got": c.got})
-			go a.progress(c.id, c.found, c.path, "going", c.got, 0, "")
+			size := int64(0)
+			if c.part > .01 {
+				size = int64(float64(c.got) / c.part)
+			}
+			go a.toUI("capture", map[string]any{"got": c.got, "part": c.part})
+			go a.progress(c.id, c.found, c.path, "going", c.got, size, "")
 		}
 	}
 }
