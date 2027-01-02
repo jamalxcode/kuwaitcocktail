@@ -647,6 +647,9 @@ func (a *App) onEvent(e platform.Event) {
 	case platform.EvSelect:
 		go a.aboutSelection(e.Tab, e.Data)
 		return
+	case platform.EvGone:
+		go a.remove(e.Tab, e.Data)
+		return
 	case platform.EvClip:
 		go a.saveClip(e.Tab, e.Data)
 		return
@@ -730,6 +733,7 @@ func (a *App) onEvent(e platform.Event) {
 			a.arrived(t)
 			a.movedIn(t, e.Data)
 			a.loosen(t)
+			a.conceal(t, "")
 			t.video, t.signs = "", signs{}
 		}
 		a.push()
@@ -1308,6 +1312,7 @@ func (a *App) siteReport() {
 	t := *a.get(a.active)
 	stay := a.stays[privacy.Site(t.URL)] != nil
 	lifted := a.eased(t.URL)
+	gone := len(a.gone[privacy.Site(t.URL)])
 	a.mu.Unlock()
 	if t.container == 0 {
 		return
@@ -1328,7 +1333,7 @@ func (a *App) siteReport() {
 		stored = []string{}
 	}
 	a.toUI("site", map[string]any{"site": site, "stay": stay, "third": third, "stored": stored, "minutes": a.Store.Get().CookieMinutes,
-		"ads": strings.Contains(lifted, "a"), "banners": strings.Contains(lifted, "c"), "plain": strings.Contains(lifted, "n")})
+		"ads": strings.Contains(lifted, "a"), "banners": strings.Contains(lifted, "c"), "plain": strings.Contains(lifted, "n"), "gone": gone})
 }
 
 // control is the agent's view of the browser.

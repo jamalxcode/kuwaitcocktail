@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jamalxcode/kuwaitcocktail/internal/adblock"
+	"github.com/jamalxcode/kuwaitcocktail/internal/agent"
 	"github.com/jamalxcode/kuwaitcocktail/internal/guard"
 	"github.com/jamalxcode/kuwaitcocktail/internal/platform"
 	"github.com/jamalxcode/kuwaitcocktail/internal/privacy"
@@ -33,19 +34,23 @@ type shield struct {
 	listsTry                         time.Time // used by the ticker only
 	loaded                           chan struct{}
 	ruleOnce                         sync.Once
-	ruleMu                           sync.Mutex    // one change of rules at a time
-	adsReady                         chan struct{} // closed once the ad blocker is in use; nil before it is started
-	adSites, bannerSites, plainSites []string      // where ads, cookie banners, or no disguise, are wanted
+	ruleMu                           sync.Mutex          // one change of rules at a time
+	adsReady                         chan struct{}       // closed once the ad blocker is in use; nil before it is started
+	gone                             map[string][]string // parts of pages the user removed, by site
+	removed                          removal
+	inPicture                        *agent.Quote // the words copied last from a picture
+	adSites, bannerSites, plainSites []string     // where ads, cookie banners, or no disguise, are wanted
 }
 
 const guardName = "guard"
 
 type sealed struct {
-	Allow   []string `json:"allow"`
-	Own     string   `json:"own"`
-	Ads     []string `json:"ads,omitempty"`
-	Plain   []string `json:"plain,omitempty"`
-	Banners []string `json:"banners,omitempty"`
+	Allow   []string            `json:"allow"`
+	Own     string              `json:"own"`
+	Ads     []string            `json:"ads,omitempty"`
+	Plain   []string            `json:"plain,omitempty"`
+	Banners []string            `json:"banners,omitempty"`
+	Gone    map[string][]string `json:"gone,omitempty"`
 }
 
 func (a *App) openShield() {
@@ -62,6 +67,7 @@ func (a *App) openShield() {
 		a.traps.Allow(h, true)
 	}
 	a.own, a.adSites, a.bannerSites, a.plainSites = s.Own, s.Ads, s.Banners, s.Plain
+	a.gone = s.Gone
 	lists := a.Store.Get().Lists
 	go func() {
 		defer close(a.loaded)
@@ -78,8 +84,8 @@ func (a *App) saveShield() {
 	a.persist(guardName, func() string {
 		a.mu.Lock()
 		defer a.mu.Unlock()
-		s := sealed{a.traps.Allowed(), a.own, a.adSites, a.plainSites, a.bannerSites}
-		if len(s.Allow)+len(s.Ads)+len(s.Banners)+len(s.Plain) == 0 && s.Own == "" {
+		s := sealed{a.traps.Allowed(), a.own, a.adSites, a.plainSites, a.bannerSites, a.gone}
+		if len(s.Gone)+len(s.Allow)+len(s.Ads)+len(s.Banners)+len(s.Plain) == 0 && s.Own == "" {
 			return ""
 		}
 		b, _ := json.Marshal(s)
@@ -372,6 +378,11 @@ func (a *App) shieldCommand(t *tab, cmd, text string) bool {
 			a.ease(what, privacy.Site(t.web), !strings.Contains(a.eased(t.web), what))
 			a.command(t.ID, "reload")
 		}
+	case "goneUndo":
+		a.unremove()
+	case "goneAll":
+		delete(a.gone, text)
+		a.showAgain(text, "all")
 	case "listsNow":
 		go a.refresh(true)
 	case "shield":
@@ -407,7 +418,7 @@ func (a *App) sendShield() {
 	for _, s := range guard.Sources {
 		l = append(l, guard.State{Source: s, On: on[s.ID], Count: meta[s.ID].Count, Time: meta[s.ID].Time, Error: a.listsErr[s.ID]})
 	}
-	a.toUI("shield", map[string]any{"lists": l, "allowed": append([]string{}, a.traps.Allowed()...), "ads": append([]string{}, a.adSites...), "banners": append([]string{}, a.bannerSites...), "plain": append([]string{}, a.plainSites...), "own": a.own, "busy": a.listsBusy})
+	a.toUI("shield", map[string]any{"lists": l, "allowed": append([]string{}, a.traps.Allowed()...), "ads": append([]string{}, a.adSites...), "banners": append([]string{}, a.bannerSites...), "plain": append([]string{}, a.plainSites...), "own": a.own, "busy": a.listsBusy, "gone": a.goneCounts()})
 }
 
 // listsDue reports whether the daily download should run. Like the update check, builds

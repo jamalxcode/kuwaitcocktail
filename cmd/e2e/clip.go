@@ -35,6 +35,16 @@ const m=parts.length/2|0;return new Blob([...head,...parts.slice(a?m:0,z?parts.l
 const b=ms.addSourceBuffer('video/mp4; codecs="avc1.64000c"');for(const x of [await cut(hi,0,0),await cut(lo,1,1)])await new Promise(r=>{b.onupdateend=r;b.appendBuffer(x)});
 ms.endOfStream()}</script>`
 
+// clutterPage has an advert, a frame of another site, a window over everything, a list whose
+// parts have made-up names, and a picture with words.
+const clutterPage = `<!doctype html><title>Clutter</title><style>.promo-box{width:300px;height:90px;background:#fc8}.a1b2c3d{height:30px}#win{position:fixed;inset:0;background:#0008;z-index:9}body{overflow:hidden}</style>
+<main><h1 id="h">The harbour</h1><p id="p">Opens again</p></main>
+<section><div class="promo-box"><p id="buy">Buy shoes now</p></div></section>
+<iframe id="slot-48213" src="OTHER/feed-in" width="300" height="100"></iframe>
+<ul><li class="a1b2c3d">One</li><li class="a1b2c3d">Two</li><li class="a1b2c3d">Three</li><li class="a1b2c3d">Four</li><li class="a1b2c3d">Five</li><li class="a1b2c3d">Six</li></ul>
+<div style="position:relative;width:260px;height:80px"><img id="pic" src="/words.svg" width="260" height="80"><div id="cover" style="position:absolute;inset:0"></div></div>
+<div id="win"><div style="margin:60px;background:#fff">Join our list <b id="join">Yes</b></div></div>`
+
 // feed serves what feedPage needs, and says whether the address was one of those.
 func feed(w http.ResponseWriter, r *http.Request, other string) bool {
 	dir := "internal/media/testdata/"
@@ -48,6 +58,12 @@ func feed(w http.ResponseWriter, r *http.Request, other string) bool {
 	case p == "/mixed":
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		fmt.Fprint(w, mixedPage)
+	case p == "/clutter":
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, strings.Replace(clutterPage, "OTHER", other, 1))
+	case p == "/words.svg":
+		w.Header().Set("Content-Type", "image/svg+xml")
+		fmt.Fprint(w, `<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="320"><rect width="1040" height="320" fill="#fff"/><text x="40" y="120" font-family="Helvetica" font-size="64">The harbour opens at nine</text><text x="40" y="230" font-family="Helvetica" font-size="40">Bring your own boat</text></svg>`)
 	case p == "/shelf":
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		fmt.Fprint(w, `<!doctype html><title>Shelf</title><a href="/watch?v=1"><img src="/x.png" style="display:block;width:320px;height:180px;background:#888"></a>`)

@@ -395,10 +395,68 @@
   };
   addEventListener('contextmenu', e => {
     if (!e.isTrusted || e.shiftKey) return; // with Shift the site's own menu comes
-    const hit = e.composedPath()[0], v = filmAt(e.clientX, e.clientY, hit) || hit.closest?.(WATCH); if (!v) return;
+    const hit = e.composedPath()[0], v = filmAt(e.clientX, e.clientY, hit) || hit.closest?.(WATCH);
+    if (!v) { const p = pictureAt(e.clientX, e.clientY, hit); if (p) say('clip:' + JSON.stringify({ ref: String(idOf(p)), pic: true })); return; }
     e.stopImmediatePropagation();
     say('clip:' + JSON.stringify({ ref: String(idOf(v)), locked: !!(v.mediaKeys || v.webkitKeys) }));
   }, true);
+  const drawn = e => e.tagName === 'IMG' || e.tagName === 'CANVAS' || e.tagName === 'image' || /url\(/.test(getComputedStyle(e).backgroundImage);
+  // The picture under a point, also below a cover; one large enough to hold words.
+  const pictureAt = (x, y, hit) => {
+    const fits = e => { const r = e.getBoundingClientRect(); return r.width >= 50 && r.height >= 16 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; };
+    for (let e = hit, n = 0; e && e !== document.body && n < 6; e = around(e), n++) { if (drawn(e) && fits(e)) return e; const i = [...e.querySelectorAll('img, canvas')].slice(0, 40).find(fits); if (i) return i; }
+    return null;
+  };
+
+  // ---- parts of pages the user wants gone
+  let goneSheet = null, goneList = [], goneNow = []; // the rules in use; parts without a lasting name, for now
+  const conceal = list => {
+    goneList = list;
+    const drop = s => document.adoptedStyleSheets = document.adoptedStyleSheets.filter(x => x !== s); if (goneSheet) drop(goneSheet);
+    const s = goneSheet = new CSSStyleSheet();
+    // A rule that starts with ! was a window over the page, which then also could not be scrolled.
+    for (const l of list) for (const r of l[0] === '!' ? [`${l.slice(1)}{display:none!important}`, `html:has(${l.slice(1)}), body:has(${l.slice(1)}){overflow:auto!important}`] : [`${l}{display:none!important}`]) try { s.insertRule(r, s.cssRules.length); } catch { }
+    const put = () => { if (goneSheet === s && !document.adoptedStyleSheets.includes(s)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; };
+    put(); for (const t of [300, 1500, 4000, 10000]) setTimeout(put, t); // some sites set their own in place of all
+  };
+  const ADVERT = /(^|[-_\s])(ads?|adv|advert\w*|sponsor\w*|promo\w*|banner\w*|dfp|gpt|taboola|outbrain|newsletter|popup|modal|overlay)([-_\s\d]|$)/i;
+  const advert = e => ADVERT.test((e.id || '') + ' ' + (e.getAttribute('class') || '')) || /^(iframe|ins)$/i.test(e.tagName);
+  const space = e => { const r = e.getBoundingClientRect(); return Math.max(0, r.width) * Math.max(0, r.height); };
+  const core = e => e === document.body || e === document.documentElement || e.matches('main, [role=main]') || !!e.querySelector('main, [role=main], h1');
+  // What a person means by "this": the advert or window around the point, else the part itself
+  // with the boxes that only wrap it.
+  const partAt = (x, y) => {
+    const hit = document.elementFromPoint(x, y); if (!hit || core(hit)) return null;
+    const up = []; for (let e = hit; e && !core(e) && up.length < 12; e = e.parentElement) up.push(e);
+    const all = innerWidth * innerHeight, over = up.findLast(e => /fixed|sticky/.test(getComputedStyle(e).position) && !e.matches('header, nav') && !e.querySelector('header, nav'));
+    let e = up.find(e => advert(e) && space(e) < all * .7) || over || hit;
+    for (let p; (p = e.parentElement) && !core(p) && (space(p) <= space(e) * 1.35 || p.children.length === 1); ) e = p;
+    return e === over || space(e) < all * .7 ? e : null;
+  };
+  // A name that is likely to be the same tomorrow: not one made up by a program.
+  const lasting = s => s.length > 2 && s.length < 50 && /^[a-z][\w-]*$/i.test(s) && !/\d{3}|\d[a-z]+\d|^(css|sc|jsx|r|emotion)-|^x[a-z0-9]{5,}$|__?[A-Za-z0-9]{5,6}$/.test(s) && !(/[a-z]/.test(s) && /[A-Z]/.test(s) && /\d/.test(s));
+  const namesOf = e => {
+    const t = e.tagName.toLowerCase(), l = [], q = s => s.replace(/["\\]/g, '\\$&');
+    if (e.id) { if (lasting(e.id)) l.push('#' + CSS.escape(e.id)); else { const p = e.id.match(/^[a-z][a-z_-]{5,}(?=[\d/])/i)?.[0]; if (p) l.push(`${t}[id^="${p}"]`); } }
+    for (const k of ['data-testid', 'data-test', 'data-component', 'data-ad', 'aria-label', 'name', 'role']) { const v = e.getAttribute(k); if (v && v.length < 60 && !/\d{3}/.test(v)) l.push(`${t}[${k}="${q(v)}"]`); }
+    const c = [...e.classList].filter(lasting); if (c.length) l.push(t + c.slice(0, 4).map(x => '.' + CSS.escape(x)).join(''));
+    if (t === 'iframe') try { const u = new URL(e.src); if (/^http/.test(u.protocol)) l.push(`iframe[src^="${q(u.origin)}/"]`); } catch { }
+    return l;
+  };
+  const ruleFor = e => {
+    const count = s => { try { return document.querySelectorAll(s).length; } catch { return 0; } }, many = advert(e) ? 15 : 1;
+    const good = s => { const n = count(s); return n > 0 && n <= many && ![...document.querySelectorAll(s)].some(core); };
+    const mine = namesOf(e), own = mine.find(good); if (own) return own;
+    for (let a = e.parentElement, path = '', c = e, n = 0; a && n < 8; c = a, a = a.parentElement, n++) {
+      const same = [...a.children].filter(x => x.tagName === c.tagName); // in a list, the next visit has something else in this place
+      path = path === null || same.length > 4 || n > 4 ? null : ' > ' + c.tagName.toLowerCase() + (same.length > 1 ? `:nth-of-type(${same.indexOf(c) + 1})` : '') + path;
+      const anchor = a === document.body ? 'body' : namesOf(a).find(s => count(s) === 1); if (!anchor) continue;
+      const s = mine.map(m => anchor + ' ' + m).find(good); if (s) return s;
+      if (path && good(anchor + path)) return anchor + path;
+    }
+    return '';
+  };
+
   // Long numbers and codes in an address, which a stream often shares with its picture.
   const codes = s => (String(s).match(/[A-Za-z0-9_-]{10,}/g) || []).filter(t => !t.startsWith('eyJ') && (t.match(/\d/g) || []).length > 3);
   const clues = v => { const l = [v.poster]; for (let e = around(v), n = 0; e && n < 5 && e.querySelectorAll('video').length < 2; e = around(e), n++) for (const i of e.querySelectorAll('img')) l.push(i.currentSrc || i.src); return new Set(l.flatMap(codes)); };
@@ -843,6 +901,20 @@
       }
       const f = facts(v);
       return { url: location.href, agent: navigator.userAgent, title: named(v) || clean(v.title) || pageName(), at, player: { ...f, ...(/^http/.test(f.src) ? {} : streamsOf(v)) } };
+    },
+    conceal({ list, back }) { if (back) for (const [e, was] of back === 'last' ? goneNow.splice(-1) : goneNow.splice(0)) e.style.display = was; conceal(list); },
+    remove({ x, y }) {
+      const e = partAt(x, y); if (!e) return { done: false };
+      const over = /fixed/.test(getComputedStyle(e).position) && space(e) > innerWidth * innerHeight * .2, stuck = [document.body, document.documentElement].some(b => getComputedStyle(b).overflowY === 'hidden');
+      let sel = ruleFor(e); if (sel && over && stuck) sel = '!' + sel;
+      goneNow.push([e, e.style.display]); e.style.setProperty('display', 'none', 'important');
+      if (sel) conceal([...goneList, sel]);
+      return { done: true, sel };
+    },
+    picked({ ref }) {
+      const e = get(ref), r = e.getBoundingClientRect(), web = u => { try { const x = new URL(u, location.href); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
+      const src = e.tagName === 'IMG' ? [e.currentSrc, e.src] : [getComputedStyle(e).backgroundImage.match(/url\(["']?([^"')]+)/)?.[1] || ''];
+      return { url: location.href, agent: navigator.userAgent, src: [...new Set(src.map(web).filter(Boolean))], x: r.x, y: r.y, w: r.width, h: r.height, wide: e.naturalWidth || e.width || 0, whole: r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 };
     },
     // The video a page is about, once it has begun to load.
     async main() { for (let n = 0; n < 60; n++) { const v = videos()[0]; if (v) return String(idOf(v)); await new Promise(r => setTimeout(r, 200)); } return ''; },

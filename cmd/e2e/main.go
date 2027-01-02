@@ -117,8 +117,15 @@ func clipLive(ctx context.Context, host platform.Host, app *browser.App, id int,
 		}
 		menu, err := host.(interface {
 			Menu(context.Context, int, float64, float64, string) (string, error)
-		}).Menu(ctx, id, at[0], at[1], "Save Video…")
+		}).Menu(ctx, id, at[0], at[1], cmp.Or(os.Getenv("KC_MENU"), "Save Video…"))
 		fmt.Println("video", n, at, "menu:", menu, err)
+		if os.Getenv("KC_MENU") != "" {
+			time.Sleep(4 * time.Second)
+			rules, _ := app.Secrets.Get("guard")
+			fmt.Println("rules", rules, "copied", copied.Load())
+			shot(host, 0, dir+"/after.jpg")
+			return
+		}
 		had := 0
 		for i := range 400 { // until it is there
 			time.Sleep(200 * time.Millisecond)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.19.0 – 2027-01-02
+
+- **Remove this for good.** Right-click an ad banner, a pop-up or anything else you don't want, and it stays away on that site. *Undo* is in the message, and *Show again* under the shield in the address bar and in Settings. What you removed is kept encrypted on this Mac. Where a site gives a part no lasting name, it goes only for now, and the message says so.
+- **Copy the text in a picture.** Right-click a picture and choose *Copy Text in Picture*. The words are read on this Mac; nothing is sent to an AI. *Translate* in the message passes them on if you want.
+
 ## 0.18.8 – 2027-01-02
 
 - **Right-click saving works on YouTube**, on the video itself and on its picture in a list, in up to 1080p with sound. A list opens the video in a tab of its own, which closes when it is done.

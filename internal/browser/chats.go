@@ -233,6 +233,10 @@ func (a *App) aboutSelection(id int, what string) {
 		return
 	}
 	q := &agent.Quote{Tab: id, URL: s.URL, Text: s.Text, Name: "Selection from " + privacy.Site(s.URL)}
+	a.askAbout(q, what)
+}
+
+func (a *App) askAbout(q *agent.Quote, what string) {
 	lang := a.Store.Get().Language
 	other := map[bool]string{true: "Arabic", false: "English"}[lang == "English"]
 	task := map[string]string{
@@ -265,6 +269,13 @@ func (a *App) chatCommand(cmd string, id int, text string, on bool, value json.R
 			q.URL, q.Tab = "", 0 // from the chat itself; only a page has an address
 		}
 		a.setQuote(q)
+	case "picTranslate":
+		a.mu.Lock()
+		q := a.inPicture
+		a.mu.Unlock()
+		if q != nil {
+			go a.askAbout(q, "translate")
+		}
 	case "selection":
 		a.mu.Lock()
 		t := a.active

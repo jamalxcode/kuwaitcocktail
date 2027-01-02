@@ -52,6 +52,7 @@ const (
 	EvPicked   = "picked"   // text was selected, where as JSON in fractions of the page; "" when no longer
 	EvNoCopy   = "nocopy"   // the page kept the user from selecting or copying
 	EvQuit     = "quit"     // the user quits; waits for Leave, but not for long
+	EvGone     = "gone"     // the user wants what lies at a point of the page gone
 	EvClip     = "clip"     // the user chose to save the video that was right-clicked
 	EvPlayed   = "played"   // data the page gave its player, while Capture is on
 )
@@ -220,6 +221,10 @@ type Host interface {
 	// Text reads a PDF, Word, RTF or OpenDocument file on this computer. Pages of a PDF
 	// that are only pictures are recognised. It returns the words and how many pages.
 	Text(ctx context.Context, name string, data []byte) (string, int, error)
+
+	// Region is a picture of part of a page, in points of the page, drawn width pixels wide.
+	Region(ctx context.Context, tab int, r Rect, width float64) ([]byte, error)
+	Copy(text string) // to the clipboard
 	// Show puts these tabs on screen and the rest away; where none is, the UI beneath
 	// shows. The keyboard goes to front, or to the UI if that is not among them.
 	Show(win int, views []View, front int)

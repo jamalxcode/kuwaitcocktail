@@ -28,6 +28,10 @@ type saving struct {
 	dir string
 }
 
+var copied atomic.Value // what would be on the clipboard; the real one is left alone
+
+func (s saving) Copy(text string) { copied.Store(text) }
+
 func (s saving) SavePath(_ context.Context, name, _ string) (string, error) {
 	return filepath.Join(s.dir, name), nil
 }
@@ -302,6 +306,63 @@ func mediaPart(out string) {
 		sound(wait("A day at sea.mp4"), "6.", "va", "a picture that leads to a video saves that video")
 		time.Sleep(600 * time.Millisecond)
 		check(eval("tabs.length+' '+cur().title") == "1 Shelf", "and its page closes again", eval("tabs.length+' '+cur().title"))
+
+		// What the user removes stays away.
+		open("/clutter")
+		shown := func(want string) bool {
+			got := ""
+			for range 20 {
+				got, _ = native.RunScript(context.Background(), post, "const s=q=>document.querySelector(q)?.getClientRects().length?1:0;return [s('#win'),s('.promo-box'),s('iframe'),s('li:nth-child(2)'),s('#p'),getComputedStyle(document.body).overflowY].join(' ')")
+				if strings.Trim(got, `"`) == want {
+					return true
+				}
+				time.Sleep(100 * time.Millisecond)
+			}
+			fmt.Println("shown", got, "want", want)
+			return false
+		}
+		gone := "Remove This for Good"
+		m = menuOf(native, post, "#join", gone)
+		check(strings.HasSuffix(m, "|"+gone), "a right-click anywhere offers to remove it", m)
+		check(shown("0 1 1 1 1 auto"), "a window over the page goes, and the page scrolls again")
+		shot(host, 0, out+"/removed.jpg")
+		menuOf(native, post, "#buy", gone)
+		check(shown("0 0 1 1 1 auto"), "an advert goes as a whole")
+		menuOf(native, post, "iframe", gone)
+		check(shown("0 0 0 1 1 auto"), "a frame of another site goes too")
+		menuOf(native, post, "li:nth-child(2)", gone)
+		check(shown("0 0 0 0 1 auto"), "a part without a lasting name goes for now")
+		note := eval("$('#toast').textContent")
+		check(strings.Contains(note, "may come back") && strings.Contains(note, "Undo"), "and the message says so", note)
+		all, _ := native.Call(context.Background(), post, 0, "remove", map[string]any{"x": 2, "y": 2})
+		check(strings.Contains(all, `"done":false`) && shown("0 0 0 0 1 auto"), "the page itself stays", all)
+		open("/clutter")
+		check(shown("0 0 0 1 1 auto"), "all with a name are gone on the next visit")
+		menuOf(native, post, "#p", gone)
+		check(shown("0 0 0 1 0 auto"), "a piece of text can go")
+		native.EvalUI("$('#toast button').click()")
+		check(shown("0 0 0 1 1 auto"), "Undo brings the last one back, only that")
+		ui("site")
+		time.Sleep(500 * time.Millisecond)
+		check(strings.Contains(eval("$('#site').innerText"), "Removed by you"), "the shield counts them", eval("$('#site').innerText"))
+		native.EvalUI("[...document.querySelectorAll('#site button')].find(b => b.textContent === 'Show again').click()")
+		check(shown("1 1 1 1 1 hidden"), "and shows them all again")
+		native.RunScript(context.Background(), post, "document.querySelector('#win').remove()")
+		m = menuOf(native, post, "#cover", "Copy Text in Picture")
+		began := time.Now()
+		for range 300 {
+			if copied.Load() != nil {
+				break
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		words, _ := copied.Load().(string)
+		check(words == "The harbour opens at nine\nBring your own boat", "the words in a picture are copied, also below a cover", words, m, time.Since(began))
+		fmt.Println("reading took", time.Since(began).Round(100*time.Millisecond))
+		time.Sleep(200 * time.Millisecond)
+		note = eval("$('#toast').textContent")
+		check(strings.Contains(note, "Copied 9 words") && strings.Contains(note, "Translate"), "with an offer to translate them", note)
+		shot(host, 0, out+"/words.jpg")
 
 		// A download opens a tab of its own, which tells how far it is.
 		open("/slow")

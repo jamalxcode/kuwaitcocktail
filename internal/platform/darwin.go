@@ -343,6 +343,17 @@ func (cocoa) Screenshot(ctx context.Context, tab int) ([]byte, error) {
 	return base64.StdEncoding.DecodeString(s)
 }
 
+func (cocoa) Region(ctx context.Context, tab int, r Rect, width float64) ([]byte, error) {
+	s, err := await(ctx, func(t C.int) {
+		C.kcRegion(C.int(tab), C.double(r.X), C.double(r.Y), C.double(r.W), C.double(r.H), C.double(width), t)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return base64.StdEncoding.DecodeString(s)
+}
+func (cocoa) Copy(s string) { with(s, func(c *C.char) { C.kcCopy(c) }) }
+
 // Press clicks at a point of the window the way the user would, for tests.
 func (cocoa) Press(x, y float64) { C.kcPress(C.double(x), C.double(y), 0) }
 func (cocoa) Drag(x, y, x2, y2 float64) {

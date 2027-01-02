@@ -175,6 +175,7 @@ func (a *App) saveClip(tab int, data string) {
 		Frame int
 		Sound bool
 		Own   bool // the tab was opened for it
+		Words bool // read the words in this picture instead
 	}
 	a.mu.Lock()
 	t := a.get(tab)
@@ -184,6 +185,10 @@ func (a *App) saveClip(tab int, data string) {
 	}
 	win, box := a.winOf(t).id, t.container
 	a.mu.Unlock()
+	if d.Words {
+		a.copyPicture(tab, d.Frame, d.Ref)
+		return
+	}
 	end := a.working(win, "clip", "film", tab, "Finding this video…")
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()

@@ -180,12 +180,19 @@ static void placeTabs(Win *w);
 static NSString *menuPick; // what a test chooses
 static int menuToken;
 @implementation Page
+- (void)removeIt:(NSMenuItem *)i { emitJ("gone", self.ident, i.representedObject); }
 - (void)saveClip:(NSMenuItem *)i { emitJ("clip", self.ident, i.representedObject); }
 - (void)askAI:(NSMenuItem *)i { emit("select", self.ident, i.representedObject); }
 - (void)willOpenMenu:(NSMenu *)m withEvent:(NSEvent *)e {
   [super willOpenMenu:m withEvent:e];
   [self addClip:m];
   [self addAI:m];
+  NSPoint at = [self convertPoint:e.locationInWindow fromView:nil];
+  NSMenuItem *off = [[NSMenuItem alloc] initWithTitle:@"Remove This for Good" action:@selector(removeIt:) keyEquivalent:@""];
+  off.target = self;
+  off.representedObject = @{@"x" : @(at.x / self.pageZoom), @"y" : @((self.isFlipped ? at.y : self.bounds.size.height - at.y) / self.pageZoom)};
+  if (m.itemArray.lastObject && !m.itemArray.lastObject.separatorItem) [m addItem:NSMenuItem.separatorItem];
+  [m addItem:off];
   if (!menuPick) return;
   NSString *pick = menuPick;
   menuPick = nil;
@@ -203,6 +210,13 @@ static int menuToken;
   NSDictionary *c = self.clip;
   self.clip = nil;
   if (!c || NSProcessInfo.processInfo.systemUptime - self.clipAt > 2) return;
+  if ([c[@"pic"] boolValue]) {
+    NSMenuItem *i = [[NSMenuItem alloc] initWithTitle:@"Copy Text in Picture" action:@selector(saveClip:) keyEquivalent:@""];
+    i.target = self;
+    i.representedObject = @{@"ref" : c[@"ref"] ?: @"", @"frame" : c[@"frame"] ?: @0, @"words" : @YES};
+    [m insertItem:i atIndex:0];
+    return [m insertItem:NSMenuItem.separatorItem atIndex:1];
+  }
   for (NSMenuItem *i in m.itemArray)
     if ([i.identifier isEqual:@"WKMenuItemIdentifierDownloadMedia"]) i.hidden = YES; // ours also saves streams
   if ([c[@"locked"] boolValue]) {
@@ -1659,13 +1673,7 @@ void kcSeed(int tab, const char *js) {
 // ---- documents
 
 // Words in a picture of a page, in reading order from top to bottom.
-static NSString *recognised(PDFPage *p) {
-  NSRect b = [p boundsForBox:kPDFDisplayBoxMediaBox];
-  if (b.size.width < 1 || b.size.height < 1) return @"";
-  CGFloat k = MIN(3, 2400 / MAX(b.size.width, b.size.height));
-  NSImage *i = [p thumbnailOfSize:NSMakeSize(b.size.width * k, b.size.height * k) forBox:kPDFDisplayBoxMediaBox];
-  CGImageRef g = [i CGImageForProposedRect:NULL context:nil hints:nil];
-  if (!g) return @"";
+static NSString *wordsIn(CGImageRef g) {
   VNRecognizeTextRequest *r = [VNRecognizeTextRequest new];
   r.recognitionLevel = VNRequestTextRecognitionLevelAccurate;
   r.automaticallyDetectsLanguage = YES;
@@ -1674,6 +1682,14 @@ static NSString *recognised(PDFPage *p) {
   for (VNRecognizedTextObservation *o in r.results)
     if ([o topCandidates:1].firstObject) [l addObject:[o topCandidates:1].firstObject.string];
   return [l componentsJoinedByString:@"\n"];
+}
+static NSString *recognised(PDFPage *p) {
+  NSRect b = [p boundsForBox:kPDFDisplayBoxMediaBox];
+  if (b.size.width < 1 || b.size.height < 1) return @"";
+  CGFloat k = MIN(3, 2400 / MAX(b.size.width, b.size.height));
+  NSImage *i = [p thumbnailOfSize:NSMakeSize(b.size.width * k, b.size.height * k) forBox:kPDFDisplayBoxMediaBox];
+  CGImageRef g = [i CGImageForProposedRect:NULL context:nil hints:nil];
+  return g ? wordsIn(g) : @"";
 }
 void kcText(const char *name, const void *data, long n, int token) {
   NSString *ext = S(name).pathExtension.lowercaseString;
@@ -1696,6 +1712,14 @@ void kcText(const char *name, const void *data, long n, int token) {
         if (s.length) [out appendFormat:@"[Page %lu]\n%@\n\n", (unsigned long)i + 1, s];
       }
       return reply(token, J(@{@"text" : out, @"pages" : @(doc.pageCount)}), nil);
+    }
+    if ([ext isEqual:@"png"]) { // any picture
+      CGImageSourceRef s = CGImageSourceCreateWithData((__bridge CFDataRef)d, NULL);
+      CGImageRef g = s ? CGImageSourceCreateImageAtIndex(s, 0, NULL) : NULL;
+      NSString *text = g ? wordsIn(g) : nil;
+      if (g) CGImageRelease(g);
+      if (s) CFRelease(s);
+      return text ? reply(token, J(@{@"text" : text, @"pages" : @0}), nil) : reply(token, nil, @"this picture is damaged");
     }
     NSString *kind = @{@"docx" : NSOfficeOpenXMLTextDocumentType, @"doc" : NSDocFormatTextDocumentType, @"rtf" : NSRTFTextDocumentType, @"odt" : NSOpenDocumentTextDocumentType}[ext];
     if (!kind) return reply(token, nil, @"this kind of file cannot be read");
@@ -2216,6 +2240,31 @@ void kcShot(int tab, int token) {
                      NSData *d = [rep representationUsingType:NSBitmapImageFileTypeJPEG properties:@{NSImageCompressionFactor : @0.7}];
                      reply(token, [d base64EncodedStringWithOptions:0], nil);
                    }];
+  });
+}
+void kcRegion(int tab, double x, double y, double wide, double high, double width, int token) {
+  onMain(^{
+    WKWebView *w = tabs[@(tab)].wv;
+    if (!w) return reply(token, nil, @"that tab is closed or blank");
+    WKSnapshotConfiguration *c = [WKSnapshotConfiguration new];
+    CGFloat z = w.pageZoom;
+    c.rect = NSIntersectionRect(NSMakeRect(x * z, y * z, wide * z, high * z), w.bounds);
+    if (NSIsEmptyRect(c.rect)) return reply(token, nil, @"it is not on screen");
+    c.snapshotWidth = @(width / (w.window.backingScaleFactor ?: 1));
+    [w takeSnapshotWithConfiguration:c
+                   completionHandler:^(NSImage *img, NSError *e) {
+                     CGImageRef cg = [img CGImageForProposedRect:NULL context:nil hints:nil];
+                     if (!cg) return reply(token, nil, e.localizedDescription ?: @"could not capture the page");
+                     NSData *d = [[[NSBitmapImageRep alloc] initWithCGImage:cg] representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+                     reply(token, [d base64EncodedStringWithOptions:0], nil);
+                   }];
+  });
+}
+void kcCopy(const char *text) {
+  NSString *s = S(text);
+  onMain(^{
+    [NSPasteboard.generalPasteboard clearContents];
+    [NSPasteboard.generalPasteboard setString:s forType:NSPasteboardTypeString];
   });
 }
 void kcMouse(int tab, double x, double y, int clicks) {

@@ -80,6 +80,7 @@ window.kc = {
       el('dt', {}, 'Data in memory'), el('dd', {}, d.stored.length ? `${d.stored.join(', ')}. ${d.stay ? 'You stay signed in here, so it is kept encrypted.' : `Removed ${d.minutes} min after you leave, or when the tab closes.`}` : 'None'));
     const here = (on, name, cmd) => [el('dt', {}, name), el('dd', {}, on ? 'On ' : 'Off ', el('button.btn', { onclick: () => { $('#site').hidden = true; layout(); post(cmd); } }, on ? 'Turn off for this site' : 'Turn on'))];
     $('#site dl').append(...(S.blockAds ? here(!d.ads, 'Ad blocker', 'siteAds') : []), ...(S.hideBanners ? here(!d.banners, 'Cookie banners', 'siteBanners') : []), ...(S.disguise ? here(!d.plain, 'Disguise this Mac', 'sitePlain') : []));
+    if (d.gone) $('#site dl').append(el('dt', {}, 'Removed by you'), el('dd', {}, `${d.gone} `, el('button.btn', { onclick: () => { $('#site').hidden = true; layout(); post('goneAll', { text: d.site }); } }, 'Show again')));
     $('#site').hidden = false; layout();
   },
   download(d) {

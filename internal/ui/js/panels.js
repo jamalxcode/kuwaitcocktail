@@ -132,6 +132,7 @@ function drawSettings() {
     el('h2', {}, 'Ads, trackers and bookmarks'),
     row('Block ads', 'Stops ads before they load and closes the gaps they leave. If a site does not work, turn it off there with the shield in the address bar.', sw('blockAds', S.blockAds)),
     ...shield.ads.map(h => adv(row(h, 'Ads are allowed here.', el('button.btn', { onclick: () => post('siteAds', { text: h }) }, 'Block again')))),
+    ...(shield.gone || []).map(([h, n]) => row(h, `You removed ${n === 1 ? 'one thing' : n + ' things'} here.`, el('button.btn', { onclick: () => post('goneAll', { text: h }) }, 'Show again'))),
     row('Block cookie banners', 'Hides the questions about cookies. Banners of well-known makers are answered too, always with no. If a page seems stuck, its banner may be waiting; turn this off there with the shield.', sw('hideBanners', S.hideBanners)),
     ...shield.banners.map(h => adv(row(h, 'Cookie banners are shown here.', el('button.btn', { onclick: () => post('siteBanners', { text: h }) }, 'Hide again')))),
     row('Block trackers', 'Blocks about 12,000 known trackers, and all third-party cookies. Trackers on no list can still get through. Applies to new tabs.', sw('blockTrackers', S.blockTrackers)),
